@@ -1,0 +1,58 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import type { AppService } from '../lib/service';
+import type { PublicState } from '../types';
+
+interface AuctionValue {
+  state: PublicState | null;
+  loading: boolean;
+  error: string | null;
+  refresh: () => Promise<void>;
+  service: AppService;
+}
+
+const AuctionContext = createContext<AuctionValue | null>(null);
+
+export function AuctionProvider({ service, children }: { service: AppService; children: ReactNode }) {
+  const [state, setState] = useState<PublicState | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const inFlight = useRef(false);
+  const queued = useRef(false);
+
+  const refresh = useCallback(async () => {
+    if (inFlight.current) { queued.current = true; return; }
+    inFlight.current = true;
+    try {
+      const next = await service.getPublicState();
+      setState(next);
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not load the auction.');
+    } finally {
+      inFlight.current = false;
+      setLoading(false);
+      if (queued.current) { queued.current = false; window.setTimeout(() => { void refresh(); }, 80); }
+    }
+  }, [service]);
+
+  useEffect(() => {
+    void refresh();
+    const off = service.subscribe(() => { void refresh(); });
+    const tick = window.setInterval(() => {
+      if (service.mode === 'local') void service.tick();
+      else void refresh();
+    }, 1000);
+    const onVisible = () => { if (document.visibilityState === 'visible') void refresh(); };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => { off(); window.clearInterval(tick); document.removeEventListener('visibilitychange', onVisible); };
+  }, [service, refresh]);
+
+  const value = useMemo(() => ({ state, loading, error, refresh, service }), [state, loading, error, refresh, service]);
+  return <AuctionContext.Provider value={value}>{children}</AuctionContext.Provider>;
+}
+
+export function useAuction(): AuctionValue {
+  const ctx = useContext(AuctionContext);
+  if (!ctx) throw new Error('useAuction must be used inside AuctionProvider');
+  return ctx;
+}

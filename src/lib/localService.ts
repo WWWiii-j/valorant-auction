@@ -1,0 +1,1199 @@
+import type {
+  ActivityEvent, AdminState, Auction, AuctionPlayer, AuctionPlayerView, AuctionStatus, AuditEntry, Bid,
+  ImportLeaderRow, ImportPlayerRow, Leader, LeaderInput, LeaderView, Lot, Player, PlayerInput, PoolStatus, PublicState,
+  Team, TeamInput, Transaction, TransactionType, Viewer,
+} from '../types';
+import { ROLE_LABELS, ROLE_ORDER, basePriceForRank } from '../types';
+import {
+  bidConstraintError, computeExtendedEndsAt, effectiveMaxSquad, nextMinBid, squadPlayers, teamRequirementIssues,
+} from './format';
+import { createSeedDatabase, type LocalDatabase } from './seed';
+import type { AppService } from './service';
+
+const STORAGE_KEY = 'vca:db:v2';
+const SESSION_KEY = 'vca:session:v2';
+const nowMs = () => Date.now();
+const iso = (ms = nowMs()) => new Date(ms).toISOString();
+const uid = (prefix: string) => `${prefix}-${crypto.randomUUID()}`;
+const money = (n: number) => Math.round(n * 100) / 100;
+
+/** Pure-JS salted key-stretching hash so it works in both secure (HTTPS/localhost) and LAN HTTP contexts. */
+function hashPassword(password: string, salt: string): string {
+  const input = `${salt}:${password}:vca-auth-v2`;
+  let h1 = 0x811c9dc5;
+  let h2 = 0x9e3779b9;
+  for (let round = 0; round < 1000; round += 1) {
+    const str = round === 0 ? input : `${h1.toString(16)}:${h2.toString(16)}:${input}`;
+    for (let i = 0; i < str.length; i += 1) {
+      const c = str.charCodeAt(i);
+      h1 ^= c;
+      h1 = Math.imul(h1, 0x01000193);
+      h2 ^= c + ((round + i) & 0xff);
+      h2 = Math.imul(h2, 0x85ebca6b);
+    }
+  }
+  return `${(h1 >>> 0).toString(16).padStart(8, '0')}${(h2 >>> 0).toString(16).padStart(8, '0')}`;
+}
+
+function makeSalt(): string {
+  return typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID().slice(0, 12) : Math.random().toString(36).slice(2, 14);
+}
+
+function migrateCredentials(db: LocalDatabase): boolean {
+  let changed = false;
+  for (const cred of Object.values(db.credentials)) {
+    if (cred.password && !cred.password_hash) {
+      const salt = makeSalt();
+      cred.salt = salt;
+      cred.password_hash = hashPassword(cred.password, salt);
+      delete cred.password;
+      changed = true;
+    }
+  }
+  if (!db.sessions) {
+    db.sessions = {};
+    changed = true;
+  }
+  return changed;
+}
+
+function migrateAuctionDefaults(db: LocalDatabase): boolean {
+  let changed = false;
+  if (!db.auction.hero_line_one) { db.auction.hero_line_one = 'Sixty players.'; changed = true; }
+  if (!db.auction.hero_line_two) { db.auction.hero_line_two = 'Eight teams.'; changed = true; }
+  if (!db.auction.hero_line_three) { db.auction.hero_line_three = 'Who gets who?'; changed = true; }
+  if (typeof db.auction.registration_url !== 'string') { db.auction.registration_url = ''; changed = true; }
+  return changed;
+}
+
+function verifyPassword(password: string, cred: LocalDatabase['credentials'][string]): boolean {
+  if (cred.password_hash && cred.salt) {
+    return hashPassword(password, cred.salt) === cred.password_hash;
+  }
+  return Boolean(cred.password && cred.password === password);
+}
+
+function loadDb(): LocalDatabase {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as LocalDatabase;
+      if (parsed?.auction && parsed.players) {
+        const credentialsChanged = migrateCredentials(parsed);
+        const auctionChanged = migrateAuctionDefaults(parsed);
+        if (credentialsChanged || auctionChanged) {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+        }
+        return parsed;
+      }
+    }
+  } catch { /* fall through to a new demo */ }
+  const db = createSeedDatabase();
+  migrateCredentials(db);
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+  return db;
+}
+
+function saveDb(db: LocalDatabase) {
+  migrateCredentials(db);
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+}
+
+export class LocalService implements AppService {
+  mode = 'local' as const;
+  private channel: BroadcastChannel | null = null;
+  private listeners = new Set<() => void>();
+  private authListeners = new Set<() => void>();
+  private failedLogins = new Map<string, { count: number; lockedUntil: number }>();
+
+  constructor() {
+    if (typeof BroadcastChannel !== 'undefined') {
+      this.channel = new BroadcastChannel('vca-sync');
+      this.channel.onmessage = () => this.emit(false);
+    }
+    window.addEventListener('storage', (event) => {
+      if (event.key === STORAGE_KEY) this.emit(false);
+      if (event.key === SESSION_KEY) this.emitAuth();
+    });
+  }
+
+  private emit(broadcast = true) {
+    if (broadcast) this.channel?.postMessage({ type: 'changed' });
+    this.listeners.forEach((fn) => fn());
+  }
+  private emitAuth() { this.authListeners.forEach((fn) => fn()); }
+  subscribe(listener: () => void) { this.listeners.add(listener); return () => this.listeners.delete(listener); }
+  onAuthChange(listener: () => void) { this.authListeners.add(listener); return () => this.authListeners.delete(listener); }
+
+  private currentSession(): LocalDatabase['credentials'][string] | null {
+    try {
+      const token = localStorage.getItem(SESSION_KEY);
+      if (!token) return null;
+      const db = loadDb();
+      const session = db.sessions?.[token];
+      if (!session) return null;
+      return db.credentials[session.email] || null;
+    } catch { return null; }
+  }
+
+  private requireAdmin(db: LocalDatabase) {
+    const s = this.currentSession();
+    if (!s || s.role !== 'admin') throw new Error('Admin access is required.');
+  }
+  private requireViewer(db: LocalDatabase): Viewer {
+    const viewer = this.viewerFor(db);
+    if (!viewer) throw new Error('Please sign in again.');
+    return viewer;
+  }
+  private viewerFor(db: LocalDatabase): Viewer | null {
+    const s = this.currentSession();
+    if (!s) return null;
+    if (s.role === 'admin') {
+      return { id: s.user_id, email: s.email, display_name: 'Auction Admin', role: 'admin', leader_id: null, team_id: null, team_name: null, status: 'active' };
+    }
+    const leader = db.leaders.find((l) => l.id === s.leader_id);
+    if (!leader || leader.status !== 'active') return null;
+    const team = db.teams.find((t) => t.id === leader.team_id);
+    return { id: s.user_id, email: s.email, display_name: leader.display_name, role: 'leader', leader_id: leader.id, team_id: leader.team_id, team_name: team?.name || null, status: leader.status };
+  }
+
+  async getViewer(): Promise<Viewer | null> { return this.viewerFor(loadDb()); }
+  async signIn(email: string, password: string): Promise<void> {
+    const db = loadDb();
+    const key = email.trim().toLowerCase();
+    const attempt = this.failedLogins.get(key);
+    if (attempt && attempt.lockedUntil > nowMs()) {
+      const secs = Math.ceil((attempt.lockedUntil - nowMs()) / 1000);
+      throw new Error(`Too many failed attempts. Try again in ${secs}s.`);
+    }
+    const cred = db.credentials[key];
+    if (!cred || !verifyPassword(password, cred)) {
+      const nextCount = (attempt?.count || 0) + 1;
+      const lockedUntil = nextCount >= 5 ? nowMs() + 30_000 : 0;
+      this.failedLogins.set(key, { count: nextCount >= 5 ? 0 : nextCount, lockedUntil });
+      throw new Error('Wrong email or password.');
+    }
+    this.failedLogins.delete(key);
+    if (cred.role === 'leader') {
+      const leader = db.leaders.find((l) => l.id === cred.leader_id);
+      if (!leader || leader.status !== 'active') throw new Error('This leader account is suspended.');
+    }
+    const token = uid('sess');
+    db.sessions = db.sessions || {};
+    db.sessions[token] = { email: key, created_at: iso() };
+    saveDb(db);
+    localStorage.setItem(SESSION_KEY, token);
+    this.emitAuth();
+    this.emit();
+  }
+  async signOut(): Promise<void> {
+    const token = localStorage.getItem(SESSION_KEY);
+    if (token) {
+      const db = loadDb();
+      if (db.sessions?.[token]) {
+        delete db.sessions[token];
+        saveDb(db);
+      }
+    }
+    localStorage.removeItem(SESSION_KEY);
+    this.emitAuth();
+    this.emit();
+  }
+
+  async changeAdminPassword(currentPassword: string, newPassword: string): Promise<void> {
+    this.mutate((db) => {
+      const viewer = this.requireViewer(db);
+      if (viewer.role !== 'admin') throw new Error('Admin access is required.');
+      const cred = db.credentials[viewer.email];
+      if (!cred || !verifyPassword(currentPassword, cred)) throw new Error('Current password is incorrect.');
+      if (newPassword.length < 8) throw new Error('New password must be at least 8 characters.');
+      const salt = makeSalt();
+      cred.salt = salt;
+      cred.password_hash = hashPassword(newPassword, salt);
+      delete cred.password;
+      // Invalidate other sessions for this admin account
+      const currentToken = localStorage.getItem(SESSION_KEY);
+      if (db.sessions) {
+        for (const [tok, sess] of Object.entries(db.sessions)) {
+          if (sess.email === viewer.email && tok !== currentToken) delete db.sessions[tok];
+        }
+      }
+      this.audit(db, 'admin_password_changed', 'auth', 'Updated admin password');
+    }, { admin: true });
+  }
+
+  private log(db: LocalDatabase, type: string, message: string, extra: Partial<ActivityEvent> = {}) {
+    db.activity.unshift({ id: uid('evt'), auction_id: db.auction.id, lot_id: extra.lot_id ?? null, team_id: extra.team_id ?? null, player_id: extra.player_id ?? null, type, message, metadata: extra.metadata || {}, created_at: iso() });
+    db.activity = db.activity.slice(0, 250);
+  }
+  private audit(db: LocalDatabase, action: string, entityType: string, summary: string, entityId: string | null = null) {
+    const viewer = this.viewerFor(db);
+    db.audit.unshift({ id: uid('aud'), auction_id: db.auction.id, actor_name: viewer?.display_name || 'System', action, entity_type: entityType, entity_id: entityId, summary, created_at: iso() });
+  }
+  private poolView(db: LocalDatabase, entry: AuctionPlayer): AuctionPlayerView | null {
+    const player = db.players.find((p) => p.id === entry.player_id);
+    return player ? { ...entry, player } : null;
+  }
+  private squad(db: LocalDatabase, teamId: string) { return this.poolViews(db).filter((p) => p.pool_status === 'sold' && p.team_id === teamId); }
+  private poolViews(db: LocalDatabase): AuctionPlayerView[] { return db.pool.map((p) => this.poolView(db, p)).filter(Boolean) as AuctionPlayerView[]; }
+  private player(db: LocalDatabase, id: string) { return db.players.find((p) => p.id === id)!; }
+  private team(db: LocalDatabase, id: string | null) { return db.teams.find((t) => t.id === id); }
+  private latestLot(db: LocalDatabase): Lot | null {
+    if (!db.lots.length) return null;
+    return [...db.lots].sort((a, b) => b.lot_number - a.lot_number)[0];
+  }
+  private openActiveLot(db: LocalDatabase): Lot | null { return db.lots.find((l) => l.status === 'bidding' || l.status === 'paused') || null; }
+
+  private addTx(db: LocalDatabase, team: Team, amount: number, type: TransactionType, description: string, opts: { playerId?: string | null; lotId?: string | null; bidId?: string | null; reason?: string; reverses?: string | null } = {}): Transaction {
+    const budget_before = team.budget_remaining;
+    team.budget_remaining = money(team.budget_remaining + amount);
+    team.updated_at = iso();
+    const tx: Transaction = {
+      id: uid('tx'), auction_id: db.auction.id, team_id: team.id, lot_id: opts.lotId ?? null, player_id: opts.playerId ?? null,
+      bid_id: opts.bidId ?? null, type, amount: money(amount), budget_before, budget_after: team.budget_remaining,
+      description, reason: opts.reason || '', created_by_name: this.viewerFor(db)?.display_name || 'System',
+      reverses_transaction_id: opts.reverses ?? null, created_at: iso(),
+    };
+    db.transactions.unshift(tx);
+    return tx;
+  }
+
+  private openLot(db: LocalDatabase, entry: AuctionPlayer) {
+    const now = nowMs();
+    const lotNo = db.lots.reduce((m, l) => Math.max(m, l.lot_number), 0) + 1;
+    const lot: Lot = {
+      id: uid('lot'), auction_id: db.auction.id, auction_player_id: entry.id, player_id: entry.player_id, lot_number: lotNo,
+      status: 'bidding', opening_price: entry.base_price, current_bid: null, leading_team_id: null, leading_bid_id: null,
+      leading_leader_name: null, starts_at: iso(now), ends_at: iso(now + db.auction.bid_timer_seconds * 1000),
+      paused_remaining_ms: null, paused_at: null, sold_price: null, sold_to_team_id: null, closed_at: null,
+      closed_reason: null, next_advance_at: null, bid_count: 0, version: 1, created_at: iso(now), updated_at: iso(now),
+    };
+    db.lots.push(lot);
+    entry.pool_status = 'active';
+    entry.team_id = null;
+    entry.sale_price = null;
+    entry.updated_at = iso(now);
+    const player = this.player(db, entry.player_id);
+    this.log(db, 'lot_opened', `${player.ign} is on the block · base price ${entry.base_price} credits`, { lot_id: lot.id, player_id: player.id });
+    return lot;
+  }
+
+  private nextPending(db: LocalDatabase): AuctionPlayer | null {
+    return db.pool.filter((p) => p.pool_status === 'pending').sort((a, b) => a.lot_order - b.lot_order || a.created_at.localeCompare(b.created_at))[0] || null;
+  }
+
+  private advance(db: LocalDatabase, force = false) {
+    const active = this.openActiveLot(db);
+    if (active) throw new Error('Finish the current lot first.');
+    const latest = this.latestLot(db);
+    if (latest && ['sold', 'unsold'].includes(latest.status)) {
+      if (!force && latest.next_advance_at && nowMs() < new Date(latest.next_advance_at).getTime()) throw new Error('Wait for the result display, or use Advance.');
+      latest.next_advance_at = null;
+    }
+    const next = this.nextPending(db);
+    if (next) { this.openLot(db, next); return; }
+    if (db.auction.status === 'live') {
+      db.auction.status = 'completed';
+      db.auction.updated_at = iso();
+      this.log(db, 'auction_completed', 'Auction complete. All lots have been closed.');
+    }
+  }
+
+  private settle(db: LocalDatabase, lot: Lot, reason: string, unsoldOverride = false) {
+    if (!['bidding', 'paused'].includes(lot.status)) throw new Error('This lot is already closed.');
+    const now = nowMs();
+    const entry = db.pool.find((p) => p.id === lot.auction_player_id);
+    if (!entry) throw new Error('Player is missing from this auction.');
+    const player = this.player(db, entry.player_id);
+    const team = unsoldOverride ? undefined : this.team(db, lot.leading_team_id);
+    const price = lot.current_bid;
+    lot.ends_at = iso(now);
+    lot.paused_remaining_ms = null;
+    lot.paused_at = null;
+    lot.closed_at = iso(now);
+    lot.closed_reason = reason;
+    lot.updated_at = iso(now);
+    lot.next_advance_at = db.auction.auto_advance ? iso(now + (team ? db.auction.sold_display_seconds : db.auction.unsold_display_seconds) * 1000) : null;
+    if (team && price != null && lot.leading_bid_id) {
+      lot.status = 'sold';
+      lot.sold_price = price;
+      lot.sold_to_team_id = team.id;
+      const bid = db.bids.find((b) => b.id === lot.leading_bid_id);
+      if (bid) bid.status = 'winning';
+      entry.pool_status = 'sold';
+      entry.team_id = team.id;
+      entry.sale_price = price;
+      entry.updated_at = iso(now);
+      this.addTx(db, team, -price, 'sale', `${player.ign} sold to ${team.name}`, { playerId: player.id, lotId: lot.id, bidId: bid?.id });
+      this.log(db, 'lot_sold', `${player.ign} sold to ${team.name} for ${price} credits`, { lot_id: lot.id, team_id: team.id, player_id: player.id, metadata: { amount: price, player_id: player.id, team_id: team.id } });
+    } else {
+      lot.status = 'unsold';
+      lot.current_bid = null;
+      lot.leading_team_id = null;
+      lot.leading_bid_id = null;
+      lot.leading_leader_name = null;
+      if (lot.leading_bid_id) { /* pointer cleared below */ }
+      entry.pool_status = 'unsold';
+      entry.team_id = null;
+      entry.sale_price = null;
+      entry.updated_at = iso(now);
+      this.log(db, 'lot_unsold', `${player.ign} went unsold`, { lot_id: lot.id, player_id: player.id });
+    }
+    // Any bid still marked leading on an unsold lot is outbid.
+    if (lot.status === 'unsold') db.bids.filter((b) => b.lot_id === lot.id && b.status === 'leading').forEach((b) => { b.status = 'outbid'; });
+    lot.version += 1;
+  }
+
+  /** Close due lots and auto-advance. Every local mutation calls this first. */
+  private processClock(db: LocalDatabase) {
+    if (db.auction.status !== 'live') return;
+    const now = nowMs();
+    for (let i = 0; i < 10; i += 1) {
+      const active = this.openActiveLot(db);
+      if (active) {
+        if (active.status === 'bidding' && active.ends_at && new Date(active.ends_at).getTime() <= now) {
+          this.settle(db, active, 'timer');
+          continue;
+        }
+        return;
+      }
+      const latest = this.latestLot(db);
+      if (latest && ['sold', 'unsold'].includes(latest.status)) {
+        if (!db.auction.auto_advance) return;
+        if (!latest.next_advance_at || new Date(latest.next_advance_at).getTime() > now) return;
+        latest.next_advance_at = null;
+      }
+      if (!this.nextPending(db)) {
+        if (db.auction.status === 'live' && (!latest || latest.status === 'sold' || latest.status === 'unsold' || latest.status === 'cancelled')) {
+          const wait = latest && ['sold', 'unsold'].includes(latest.status) ? 0 : 1;
+          if (wait) return;
+          db.auction.status = 'completed';
+          db.auction.updated_at = iso();
+          this.log(db, 'auction_completed', 'Auction complete. All lots have been closed.');
+        }
+        return;
+      }
+      this.openLot(db, this.nextPending(db)!);
+      return;
+    }
+  }
+
+  private mutate<T>(fn: (db: LocalDatabase) => T, opts: { admin?: boolean; broadcast?: boolean } = {}): T {
+    const db = loadDb();
+    this.processClock(db);
+    if (opts.admin) this.requireAdmin(db);
+    const result = fn(db);
+    db.auction.updated_at = iso();
+    saveDb(db);
+    this.emit(opts.broadcast !== false);
+    return result;
+  }
+
+  async tick(): Promise<void> {
+    const before = localStorage.getItem(STORAGE_KEY);
+    const db = loadDb();
+    const snapshot = JSON.stringify({ l: db.lots.map((l) => [l.id, l.status, l.current_bid, l.next_advance_at]), s: db.auction.status, b: db.teams.map((t) => t.budget_remaining) });
+    this.processClock(db);
+    const after = JSON.stringify({ l: db.lots.map((l) => [l.id, l.status, l.current_bid, l.next_advance_at]), s: db.auction.status, b: db.teams.map((t) => t.budget_remaining) });
+    if (snapshot !== after) { saveDb(db); this.emit(); }
+    else if (before && JSON.parse(before)?.auction?.status !== db.auction.status) { saveDb(db); this.emit(); }
+  }
+
+  async getPublicState(): Promise<PublicState> {
+    const db = loadDb();
+    this.processClock(db);
+    saveDb(db);
+    const latest = this.latestLot(db);
+    const activeLot = db.auction.status === 'live' && latest && latest.status !== 'cancelled' ? latest : null;
+    return {
+      auction: db.auction,
+      teams: [...db.teams].sort((a, b) => a.sort_order - b.sort_order),
+      pool: this.poolViews(db),
+      leaders: db.leaders
+        .filter((l) => l.status === 'active' && l.team_id)
+        .map((l) => ({
+          id: l.id,
+          display_name: l.display_name,
+          college: l.college,
+          photo_url: l.photo_url ?? null,
+          team_id: l.team_id,
+          status: l.status,
+        })),
+      activeLot,
+      activeLotBids: activeLot ? db.bids.filter((b) => b.lot_id === activeLot.id).sort((a, b) => b.created_at.localeCompare(a.created_at)) : [],
+      recentLots: [...db.lots].sort((a, b) => b.lot_number - a.lot_number).slice(0, 12),
+      activity: db.activity.slice(0, 80),
+      viewer: this.viewerFor(db),
+      server_now: iso(),
+      mode: 'local',
+    };
+  }
+
+  async getAdminState(): Promise<AdminState> {
+    const db = loadDb();
+    this.requireAdmin(db);
+    this.processClock(db);
+    saveDb(db);
+    const leaders: LeaderView[] = db.leaders.map((l) => {
+      const team = this.team(db, l.team_id);
+      return { ...l, team_name: team?.name || null, team_short_name: team?.short_name || null, team_color: team?.primary_color || null, has_login: Boolean(db.credentials[l.email]) };
+    });
+    return {
+      auctions: [db.auction], auction: db.auction, teams: [...db.teams].sort((a, b) => a.sort_order - b.sort_order), pool: this.poolViews(db),
+      lots: [...db.lots].sort((a, b) => b.lot_number - a.lot_number), bids: [...db.bids].sort((a, b) => b.created_at.localeCompare(a.created_at)),
+      transactions: [...db.transactions].sort((a, b) => b.created_at.localeCompare(a.created_at)), activity: db.activity.slice(0, 120),
+      leaders, audit: db.audit.slice(0, 150), viewer: this.viewerFor(db), server_now: iso(), mode: 'local',
+    };
+  }
+
+  async placeBid(lotId: string, amount: number) {
+    this.mutate((db) => {
+      const viewer = this.requireViewer(db);
+      if (viewer.role !== 'leader' || !viewer.team_id) throw new Error('Only team leaders can bid.');
+      if (!db.auction.allow_leader_bids) throw new Error('Leader bidding is disabled for this auction.');
+      this.placeBidInternal(db, lotId, viewer.team_id, amount, { name: viewer.display_name, leaderId: viewer.leader_id, role: 'leader' });
+    });
+  }
+
+  private placeBidInternal(db: LocalDatabase, lotId: string, teamId: string, amount: number, actor: { name: string; leaderId: string | null; role: 'leader' | 'admin' }) {
+    if (db.auction.status !== 'live') throw new Error('The auction is not live.');
+    const lot = db.lots.find((l) => l.id === lotId);
+    if (!lot) throw new Error('Lot not found.');
+    if (lot.status === 'paused') throw new Error('Bidding is paused.');
+    if (lot.status !== 'bidding') throw new Error('Bidding is closed for this lot.');
+    const now = nowMs();
+    if (lot.ends_at && now >= new Date(lot.ends_at).getTime()) { this.settle(db, lot, 'timer'); throw new Error('Time is up. Bidding is closed.'); }
+    const team = this.team(db, teamId);
+    if (!team) throw new Error('Team not found.');
+    if (lot.leading_team_id === teamId) throw new Error('Your team is already the leading bidder.');
+    const min = nextMinBid(db.auction, lot);
+    const bidAmount = money(amount);
+    if (!Number.isFinite(bidAmount) || bidAmount < min) throw new Error(`Minimum bid is ${min} credits.`);
+    if (bidAmount > team.budget_remaining) throw new Error('Not enough budget for this bid.');
+    const constraint = bidConstraintError(db.auction, team, this.poolViews(db), lot.player_id);
+    if (constraint) throw new Error(constraint);
+    const entry = db.pool.find((p) => p.id === lot.auction_player_id)!;
+    const player = this.player(db, entry.player_id);
+
+    db.bids.filter((b) => b.lot_id === lot.id && b.status === 'leading').forEach((b) => { b.status = 'outbid'; });
+    const bid: Bid = {
+      id: uid('bid'), auction_id: db.auction.id, lot_id: lot.id, team_id: team.id, amount: bidAmount, leader_id: actor.leaderId,
+      placed_by_name: actor.name, placed_by_role: actor.role, status: 'leading', created_at: iso(now), voided_at: null, void_reason: null,
+    };
+    db.bids.push(bid);
+    const baseEnds = lot.ends_at ? new Date(lot.ends_at).getTime() : now + db.auction.bid_timer_seconds * 1000;
+    lot.ends_at = iso(computeExtendedEndsAt(baseEnds, now, db.auction));
+    lot.current_bid = bidAmount;
+    lot.leading_team_id = team.id;
+    lot.leading_bid_id = bid.id;
+    lot.leading_leader_name = actor.name;
+    lot.bid_count = db.bids.filter((b) => b.lot_id === lot.id && b.status !== 'voided').length;
+    lot.version += 1;
+    lot.updated_at = iso(now);
+    this.log(db, 'bid_placed', `${team.name} bid ${bidAmount} credits for ${player.ign}`, { lot_id: lot.id, team_id: team.id, player_id: player.id, metadata: { amount: bidAmount, bid_id: bid.id } });
+    return bid;
+  }
+
+  async adminPlaceBid(lotId: string, teamId: string, amount: number, reason: string) {
+    this.mutate((db) => {
+      const viewer = this.requireViewer(db);
+      const bid = this.placeBidInternal(db, lotId, teamId, amount, { name: `Admin · ${viewer.display_name}`, leaderId: null, role: 'admin' });
+      this.audit(db, 'bid_placed_for_team', 'lot', `Placed ${bid.amount} bid for ${this.team(db, teamId)?.name}. Reason: ${reason || 'Admin bid'}`, lotId);
+    }, { admin: true });
+  }
+
+  async adminVoidBid(bidId: string, reason: string) {
+    this.mutate((db) => {
+      const bid = db.bids.find((b) => b.id === bidId);
+      if (!bid) throw new Error('Bid not found.');
+      if (bid.status !== 'leading') throw new Error('Only the leading bid can be voided.');
+      const lot = db.lots.find((l) => l.id === bid.lot_id);
+      if (!lot || !['bidding', 'paused'].includes(lot.status)) throw new Error('This bid is already part of a closed lot.');
+      bid.status = 'voided'; bid.voided_at = iso(); bid.void_reason = reason || 'Voided by admin';
+      const candidates = db.bids.filter((b) => b.lot_id === lot.id && b.status !== 'voided').sort((a, b) => b.amount - a.amount || b.created_at.localeCompare(a.created_at));
+      const previous = candidates[0];
+      lot.bid_count = candidates.length;
+      if (previous) {
+        previous.status = 'leading';
+        lot.current_bid = previous.amount; lot.leading_team_id = previous.team_id; lot.leading_bid_id = previous.id; lot.leading_leader_name = previous.placed_by_name;
+      } else {
+        lot.current_bid = null; lot.leading_team_id = null; lot.leading_bid_id = null; lot.leading_leader_name = null;
+      }
+      lot.version += 1; lot.updated_at = iso();
+      this.log(db, 'bid_voided', `A bid was voided by the auction desk. ${reason || ''}`.trim(), { lot_id: lot.id, metadata: { bid_id: bid.id } });
+      this.audit(db, 'bid_voided', 'bid', `Voided bid ${bid.amount} by ${this.team(db, bid.team_id)?.name}. Reason: ${reason || '—'}`, bid.id);
+    }, { admin: true });
+  }
+
+  async adminPauseLot(lotId: string, reason = '') {
+    this.mutate((db) => {
+      const lot = db.lots.find((l) => l.id === lotId);
+      if (!lot || lot.status !== 'bidding') throw new Error('Only a bidding lot can be paused.');
+      const now = nowMs();
+      const remaining = lot.ends_at ? new Date(lot.ends_at).getTime() - now : 0;
+      if (remaining <= 0) { this.settle(db, lot, 'timer'); throw new Error('Time is up. The lot has closed.'); }
+      lot.status = 'paused'; lot.paused_remaining_ms = remaining; lot.paused_at = iso(now); lot.ends_at = null; lot.next_advance_at = null; lot.version += 1; lot.updated_at = iso(now);
+      this.log(db, 'lot_paused', `Lot paused by the auction desk${reason ? ` · ${reason}` : ''}`, { lot_id: lot.id });
+      this.audit(db, 'lot_paused', 'lot', `Paused lot #${lot.lot_number}${reason ? `. Reason: ${reason}` : ''}`, lot.id);
+    }, { admin: true });
+  }
+
+  async adminResumeLot(lotId: string) {
+    this.mutate((db) => {
+      const lot = db.lots.find((l) => l.id === lotId);
+      if (!lot || lot.status !== 'paused') throw new Error('This lot is not paused.');
+      const remaining = Math.max(1000, lot.paused_remaining_ms || 0);
+      lot.status = 'bidding'; lot.ends_at = iso(nowMs() + remaining); lot.paused_remaining_ms = null; lot.paused_at = null; lot.version += 1; lot.updated_at = iso();
+      this.log(db, 'lot_resumed', 'Lot resumed by the auction desk', { lot_id: lot.id });
+      this.audit(db, 'lot_resumed', 'lot', `Resumed lot #${lot.lot_number}`, lot.id);
+    }, { admin: true });
+  }
+
+  async adminExtendLot(lotId: string, seconds: number) {
+    this.mutate((db) => {
+      const lot = db.lots.find((l) => l.id === lotId);
+      if (!lot || lot.status !== 'bidding') throw new Error('Only a bidding lot can be extended.');
+      const add = Math.min(120, Math.max(1, Math.round(seconds)));
+      lot.ends_at = iso(Math.max(nowMs(), lot.ends_at ? new Date(lot.ends_at).getTime() : nowMs()) + add * 1000);
+      lot.version += 1; lot.updated_at = iso();
+      this.audit(db, 'lot_extended', 'lot', `Added ${add} seconds to lot #${lot.lot_number}`, lot.id);
+    }, { admin: true });
+  }
+
+  async adminGavel(lotId: string) {
+    this.mutate((db) => {
+      const lot = db.lots.find((l) => l.id === lotId);
+      if (!lot || lot.status !== 'bidding') throw new Error('Only a bidding lot can be closed.');
+      if (!lot.leading_team_id) throw new Error('There is no leading bid. Mark the player unsold instead.');
+      this.settle(db, lot, 'admin_gavel');
+      this.audit(db, 'lot_sold', 'lot', `Closed lot #${lot.lot_number} with the gavel`, lot.id);
+    }, { admin: true });
+  }
+
+  async adminMarkUnsold(lotId: string) {
+    this.mutate((db) => {
+      const lot = db.lots.find((l) => l.id === lotId);
+      if (!lot || lot.status !== 'bidding') throw new Error('Only a bidding lot can be marked unsold.');
+      if (lot.leading_bid_id) throw new Error('Void the leading bid first if this player must go unsold.');
+      this.settle(db, lot, 'admin_unsold', true);
+      this.audit(db, 'lot_unsold', 'lot', `Marked lot #${lot.lot_number} unsold`, lot.id);
+    }, { admin: true });
+  }
+
+  async adminAdvance() {
+    this.mutate((db) => { this.advance(db, true); this.audit(db, 'advanced_lot', 'auction', 'Advanced to the next lot'); }, { admin: true });
+  }
+
+  async adminOpenPlayer(auctionPlayerId: string) {
+    this.mutate((db) => {
+      if (db.auction.status !== 'live') throw new Error('Start the auction first.');
+      const latest = this.latestLot(db);
+      const active = this.openActiveLot(db);
+      if (active) throw new Error('A lot is already open.');
+      if (latest && ['sold', 'unsold'].includes(latest.status)) latest.next_advance_at = null;
+      const entry = db.pool.find((p) => p.id === auctionPlayerId);
+      if (!entry) throw new Error('Player is not in this auction.');
+      if (entry.pool_status !== 'pending') throw new Error('Only pending players can be added to the block. Return an unsold player to the pool first.');
+      const lot = this.openLot(db, entry);
+      this.audit(db, 'lot_opened', 'lot', `Opened lot #${lot.lot_number}: ${this.player(db, entry.player_id).ign}`, lot.id);
+    }, { admin: true });
+  }
+
+  async adminSetStatus(status: AuctionStatus) {
+    this.mutate((db) => {
+      if (status === 'live') {
+        if (db.auction.status === 'live') return;
+        if (!['draft', 'scheduled', 'cancelled'].includes(db.auction.status)) throw new Error('This auction cannot be started now.');
+        if (!db.pool.some((p) => p.pool_status === 'pending')) throw new Error('Add at least one pending player first.');
+        db.auction.status = 'live';
+        if (!db.auction.scheduled_start_at) db.auction.scheduled_start_at = iso();
+        this.audit(db, 'auction_started', 'auction', 'Started the live auction');
+        this.processClock(db);
+      } else if (status === 'scheduled' || status === 'draft') {
+        if (!['draft', 'scheduled', 'cancelled'].includes(db.auction.status)) throw new Error('A live auction cannot be moved back to setup.');
+        db.auction.status = status;
+        this.audit(db, 'auction_status', 'auction', `Auction set to ${status}`);
+      } else if (status === 'cancelled') {
+        if (db.auction.status === 'completed') throw new Error('Completed auctions cannot be cancelled.');
+        const active = this.openActiveLot(db);
+        if (active) { active.status = 'cancelled'; active.closed_reason = 'auction_cancelled'; active.closed_at = iso(); active.next_advance_at = null; active.updated_at = iso(); const entry = db.pool.find((p) => p.id === active.auction_player_id); if (entry) entry.pool_status = 'pending'; }
+        db.auction.status = 'cancelled';
+        this.log(db, 'auction_cancelled', 'Auction cancelled by the auction desk');
+        this.audit(db, 'auction_cancelled', 'auction', 'Cancelled the auction');
+      } else if (status === 'completed') {
+        this.finishAuction(db);
+      }
+    }, { admin: true });
+  }
+
+  private finishAuction(db: LocalDatabase) {
+    const active = this.openActiveLot(db);
+    if (active) {
+      active.status = 'cancelled'; active.closed_reason = 'auction_ended'; active.closed_at = iso(); active.next_advance_at = null; active.updated_at = iso();
+      const entry = db.pool.find((p) => p.id === active.auction_player_id);
+      if (entry) { entry.pool_status = 'unsold'; entry.team_id = null; entry.sale_price = null; }
+      db.bids.filter((b) => b.lot_id === active.id && b.status === 'leading').forEach((b) => { b.status = 'outbid'; });
+    }
+    if (db.auction.status !== 'completed') {
+      db.auction.status = 'completed';
+      this.log(db, 'auction_completed', 'Auction ended by the auction desk');
+      this.audit(db, 'auction_completed', 'auction', 'Ended the auction');
+    }
+  }
+
+  async adminEndAuction() { this.mutate((db) => this.finishAuction(db), { admin: true }); }
+
+  async adminResetAuction() {
+    this.mutate((db) => {
+      db.lots = []; db.bids = []; db.transactions = []; db.activity = [];
+      db.pool.forEach((p) => { p.pool_status = 'pending'; p.team_id = null; p.sale_price = null; p.updated_at = iso(); });
+      db.teams.forEach((t) => { t.budget_remaining = t.budget_total; t.updated_at = iso(); });
+      db.auction.status = 'scheduled';
+      this.log(db, 'auction_reset', 'Auction reset. All lots, bids and ledger entries were cleared.');
+      this.audit(db, 'auction_reset', 'auction', 'Reset auction results and restored all starting budgets');
+    }, { admin: true });
+  }
+
+  async saveAuction(input: Auction) {
+    this.mutate((db) => {
+      if (!input.name.trim()) throw new Error('Auction name is required.');
+      if (input.max_squad_size < input.min_squad_size) throw new Error('Max squad size must be at least the minimum.');
+      if (input.budget_total <= 0) throw new Error('Budget must be greater than zero.');
+      if (input.bid_timer_seconds < 3) throw new Error('Timer must be at least 3 seconds.');
+      const tiers = input.bid_increment_tiers.filter((t) => Number.isFinite(t.min) && t.increment > 0).sort((a, b) => a.min - b.min);
+      if (!tiers.length) throw new Error('Add at least one bid increment step.');
+      const next: Auction = {
+        ...db.auction,
+        ...input,
+        name: input.name.trim(),
+        subtitle: input.subtitle.trim(),
+        venue: input.venue.trim(),
+        season: input.season.trim(),
+        description: input.description.trim(),
+        hero_line_one: input.hero_line_one?.trim() || 'Sixty players.',
+        hero_line_two: input.hero_line_two?.trim() || 'Eight teams.',
+        hero_line_three: input.hero_line_three?.trim() || 'Who gets who?',
+        registration_url: input.registration_url?.trim() || '',
+        bid_increment_tiers: tiers,
+        role_limits: input.role_limits || {},
+        rank_base_prices: input.rank_base_prices ?? db.auction.rank_base_prices,
+        updated_at: iso(),
+      };
+      const statusChanged = next.status !== db.auction.status;
+      if (db.auction.status === 'live' && next.status !== 'live') throw new Error('Use End auction on the live console to finish a live event.');
+      db.auction = next;
+      this.audit(db, 'settings_updated', 'auction', 'Updated auction settings');
+      if (statusChanged) this.audit(db, 'auction_status', 'auction', `Auction status changed to ${next.status}`);
+    }, { admin: true });
+  }
+
+  async saveTeam(input: TeamInput) {
+    this.mutate((db) => {
+      if (!input.name.trim() || !input.short_name.trim()) throw new Error('Team name and short code are required.');
+      if (input.budget_total <= 0) throw new Error('Team budget must be greater than zero.');
+      if (input.max_squad_size != null && input.min_squad_size != null && input.max_squad_size < input.min_squad_size) throw new Error('Max squad size must be at least the minimum.');
+      const short = input.short_name.trim().toUpperCase().slice(0, 5);
+      if (input.id) {
+        const team = db.teams.find((t) => t.id === input.id);
+        if (!team) throw new Error('Team not found.');
+        const delta = money(input.budget_total - team.budget_total);
+        team.name = input.name.trim(); team.short_name = short; team.primary_color = input.primary_color; team.secondary_color = input.secondary_color;
+        team.logo_url = input.logo_url || null; team.min_squad_size = input.min_squad_size; team.max_squad_size = input.max_squad_size; team.sort_order = input.sort_order; team.is_active = input.is_active; team.updated_at = iso();
+        if (delta !== 0) {
+          team.budget_total = input.budget_total;
+          this.addTx(db, team, delta, 'adjustment', 'Team budget cap changed', { reason: 'Budget cap updated in team settings' });
+        }
+        this.audit(db, 'team_updated', 'team', `Updated team ${team.name}`);
+      } else {
+        if (db.teams.some((t) => t.short_name === short)) throw new Error('That short code is already in use.');
+        const team: Team = {
+          id: uid('team'), auction_id: db.auction.id, name: input.name.trim(), short_name: short, primary_color: input.primary_color, secondary_color: input.secondary_color,
+          logo_url: input.logo_url || null, budget_total: input.budget_total, budget_remaining: input.budget_total, min_squad_size: input.min_squad_size, max_squad_size: input.max_squad_size,
+          sort_order: input.sort_order || db.teams.length + 1, is_active: input.is_active, created_at: iso(), updated_at: iso(),
+        };
+        db.teams.push(team);
+        this.audit(db, 'team_created', 'team', `Created team ${team.name} with ${team.budget_total} credits`, team.id);
+      }
+    }, { admin: true });
+  }
+
+  async deleteTeam(teamId: string) {
+    this.mutate((db) => {
+      const team = db.teams.find((t) => t.id === teamId);
+      if (!team) throw new Error('Team not found.');
+      if (db.pool.some((p) => p.team_id === teamId) || db.bids.some((b) => b.team_id === teamId) || db.transactions.some((t) => t.team_id === teamId) || db.teams.length <= 1) {
+        throw new Error('This team has auction history. Deactivate it instead of deleting it.');
+      }
+      db.teams = db.teams.filter((t) => t.id !== teamId);
+      db.leaders.filter((l) => l.team_id === teamId).forEach((l) => { l.team_id = null; });
+      this.audit(db, 'team_deleted', 'team', `Deleted team ${team.name}`, teamId);
+    }, { admin: true });
+  }
+
+  private upsertPlayerInDb(db: LocalDatabase, input: PlayerInput): Player {
+    if (!input.full_name.trim() || !input.ign.trim()) throw new Error('Player name and in-game name are required.');
+    const cleanStats = input.stats ? {
+      acs: input.stats.acs != null && Number.isFinite(Number(input.stats.acs)) ? Number(input.stats.acs) : null,
+      kd: input.stats.kd != null && Number.isFinite(Number(input.stats.kd)) ? Number(input.stats.kd) : null,
+      hs_pct: input.stats.hs_pct != null && Number.isFinite(Number(input.stats.hs_pct)) ? Number(input.stats.hs_pct) : null,
+      win_pct: input.stats.win_pct != null && Number.isFinite(Number(input.stats.win_pct)) ? Number(input.stats.win_pct) : null,
+      adr: input.stats.adr != null && Number.isFinite(Number(input.stats.adr)) ? Number(input.stats.adr) : null,
+      kast_pct: input.stats.kast_pct != null && Number.isFinite(Number(input.stats.kast_pct)) ? Number(input.stats.kast_pct) : null,
+      matches: input.stats.matches != null && Number.isFinite(Number(input.stats.matches)) ? Number(input.stats.matches) : null,
+    } : undefined;
+    const fields = {
+      full_name: input.full_name.trim(),
+      ign: input.ign.trim(),
+      college: input.college.trim(),
+      role: input.role,
+      secondary_role: input.secondary_role || null,
+      rank: input.rank.trim(),
+      peak_rank: input.peak_rank?.trim() || undefined,
+      main_agents: input.main_agents?.filter((a) => a.trim()).map((a) => a.trim()),
+      tracker_url: input.tracker_url?.trim() || null,
+      stats: cleanStats,
+      photo_url: input.photo_url || null,
+      bio: input.bio.trim(),
+      contact_email: input.contact_email.trim(),
+      contact_phone: input.contact_phone.trim(),
+      is_active: input.is_active,
+    };
+    let player: Player;
+    if (input.id) {
+      const found = db.players.find((p) => p.id === input.id);
+      if (!found) throw new Error('Player not found.');
+      player = found;
+      Object.assign(player, { ...fields, updated_at: iso() });
+    } else {
+      player = { id: uid('player'), ...fields, created_at: iso(), updated_at: iso() };
+      db.players.push(player);
+      const order = db.pool.reduce((m, p) => Math.max(m, p.lot_order), 0) + 1;
+      const basePrice = Number.isFinite(Number(input.base_price)) ? Math.max(0, Number(input.base_price)) : 50;
+      const lotOrder = input.lot_order != null && Number.isFinite(Number(input.lot_order)) ? Math.max(1, Math.round(Number(input.lot_order))) : order;
+      db.pool.push({ id: uid('pool'), auction_id: db.auction.id, player_id: player.id, base_price: basePrice, lot_order: lotOrder, pool_status: 'pending', team_id: null, sale_price: null, created_at: iso(), updated_at: iso() });
+    }
+    return player;
+  }
+
+  async savePlayer(input: PlayerInput) {
+    this.mutate((db) => {
+      const player = this.upsertPlayerInDb(db, input);
+      const entry = db.pool.find((p) => p.player_id === player.id);
+      if (entry && input.auction_player_id) {
+        const base = input.base_price ?? entry.base_price;
+        if (entry.pool_status === 'active' || entry.pool_status === 'sold') {
+          if (base !== entry.base_price) throw new Error('The base price cannot change while a player is active or sold.');
+        } else {
+          entry.base_price = Math.max(0, Number.isFinite(Number(base)) ? Number(base) : entry.base_price);
+          if (input.lot_order != null && Number.isFinite(Number(input.lot_order))) {
+            entry.lot_order = Math.max(1, Math.round(Number(input.lot_order)));
+          }
+          entry.updated_at = iso();
+        }
+      }
+      this.audit(db, input.id ? 'player_updated' : 'player_created', 'player', `${input.id ? 'Updated' : 'Added'} player ${player.ign}`, player.id);
+    }, { admin: true });
+  }
+
+  async deletePlayer(playerId: string) {
+    this.mutate((db) => {
+      const player = this.player(db, playerId);
+      if (db.lots.some((l) => l.player_id === playerId) || db.pool.some((p) => p.player_id === playerId && p.pool_status === 'sold')) throw new Error('This player has auction history. Set them inactive instead.');
+      db.players = db.players.filter((p) => p.id !== playerId);
+      db.pool = db.pool.filter((p) => p.player_id !== playerId);
+      this.audit(db, 'player_deleted', 'player', `Deleted player ${player?.ign || playerId}`, playerId);
+    }, { admin: true });
+  }
+
+  async clearAllPlayers() {
+    this.mutate((db) => {
+      const count = db.players.length;
+      db.players = [];
+      db.pool = [];
+      db.lots = [];
+      db.bids = [];
+      db.transactions = [];
+      db.teams.forEach((t) => {
+        t.budget_remaining = t.budget_total;
+        t.updated_at = iso();
+      });
+      if (db.auction.status === 'live' || db.auction.status === 'completed') {
+        db.auction.status = 'scheduled';
+        db.auction.updated_at = iso();
+      }
+      this.log(db, 'players_cleared', `Cleared all ${count} players from the pool`);
+      this.audit(db, 'players_cleared', 'player', `Cleared all ${count} players and reset the pool`);
+    }, { admin: true });
+  }
+
+  async addPlayerToAuction(playerId: string, basePrice = 50) {
+    this.mutate((db) => {
+      if (db.pool.some((p) => p.player_id === playerId)) throw new Error('Player is already in this auction.');
+      const player = db.players.find((p) => p.id === playerId);
+      if (!player) throw new Error('Player not found.');
+      db.pool.push({ id: uid('pool'), auction_id: db.auction.id, player_id: playerId, base_price: Math.max(0, basePrice), lot_order: db.pool.reduce((m, p) => Math.max(m, p.lot_order), 0) + 1, pool_status: 'pending', team_id: null, sale_price: null, created_at: iso(), updated_at: iso() });
+      this.audit(db, 'player_added_to_auction', 'player', `Added ${player.ign} to the auction pool at base price ${basePrice}`, playerId);
+    }, { admin: true });
+  }
+
+  async removePlayerFromAuction(auctionPlayerId: string) {
+    this.mutate((db) => {
+      const entry = db.pool.find((p) => p.id === auctionPlayerId);
+      if (!entry) throw new Error('Pool entry not found.');
+      if (!['pending', 'withdrawn'].includes(entry.pool_status)) throw new Error('Only pending or withdrawn players can be removed from the pool.');
+      if (db.lots.some((l) => l.auction_player_id === auctionPlayerId)) throw new Error('This player has lot history. Withdraw them from the queue instead.');
+      db.pool = db.pool.filter((p) => p.id !== auctionPlayerId);
+      this.audit(db, 'player_removed_from_auction', 'player', `Removed ${this.player(db, entry.player_id).ign} from the auction pool`, entry.player_id);
+    }, { admin: true });
+  }
+
+  async updatePoolEntry(auctionPlayerId: string, patch: { base_price?: number; lot_order?: number; pool_status?: PoolStatus }) {
+    this.mutate((db) => {
+      const entry = db.pool.find((p) => p.id === auctionPlayerId);
+      if (!entry) throw new Error('Pool entry not found.');
+      if (patch.base_price != null) { if (entry.pool_status === 'active' || entry.pool_status === 'sold') throw new Error('Base price is locked for active or sold players.'); entry.base_price = Math.max(0, patch.base_price); }
+      if (patch.lot_order != null) entry.lot_order = Math.max(1, Math.round(patch.lot_order));
+      if (patch.pool_status && patch.pool_status !== entry.pool_status) {
+        const allowed: Record<string, PoolStatus[]> = { pending: ['withdrawn'], withdrawn: ['pending'], unsold: ['pending', 'withdrawn'], sold: [], active: [] };
+        if (!allowed[entry.pool_status]?.includes(patch.pool_status)) throw new Error(`Cannot change status from ${entry.pool_status} to ${patch.pool_status}.`);
+        entry.pool_status = patch.pool_status;
+        if (patch.pool_status === 'pending') entry.lot_order = db.pool.reduce((m, p) => Math.max(m, p.lot_order), 0) + 1;
+      }
+      entry.updated_at = iso();
+      this.audit(db, 'pool_updated', 'player', `Updated auction entry for ${this.player(db, entry.player_id).ign}`, entry.player_id);
+    }, { admin: true });
+  }
+
+  async adminReauctionUnsold(auctionPlayerId: string) {
+    this.mutate((db) => {
+      const entry = db.pool.find((p) => p.id === auctionPlayerId);
+      if (!entry || entry.pool_status !== 'unsold') throw new Error('Only an unsold player can return to the pool.');
+      entry.pool_status = 'pending'; entry.lot_order = db.pool.reduce((m, p) => Math.max(m, p.lot_order), 0) + 1; entry.updated_at = iso();
+      this.audit(db, 'player_reauctioned', 'player', `Returned ${this.player(db, entry.player_id).ign} to the queue for re-auction`, entry.player_id);
+    }, { admin: true });
+  }
+
+  async randomizeQueue() {
+    this.mutate((db) => {
+      const pending = db.pool.filter((p) => p.pool_status === 'pending');
+      for (let i = pending.length - 1; i > 0; i -= 1) { const j = Math.floor(Math.random() * (i + 1)); [pending[i], pending[j]] = [pending[j], pending[i]]; }
+      const minOrder = Math.min(...db.pool.filter((p) => p.pool_status !== 'pending').map((p) => p.lot_order), 0) || 0;
+      pending.forEach((p, idx) => { p.lot_order = minOrder + idx + 1; p.updated_at = iso(); });
+      pending.sort((a, b) => a.lot_order - b.lot_order);
+      const queue = pending.map((p) => p.id);
+      const others = db.pool.filter((p) => p.pool_status !== 'pending').sort((a, b) => a.lot_order - b.lot_order);
+      db.pool = [...others, ...queue.map((id) => pending.find((p) => p.id === id)!)];
+      db.pool.forEach((p, i) => { p.lot_order = i + 1; });
+      this.audit(db, 'queue_randomized', 'auction', 'Randomized the pending player queue');
+    }, { admin: true });
+  }
+
+  async importPlayers(rows: ImportPlayerRow[]): Promise<number> {
+    return this.mutate((db) => {
+      let count = 0;
+      for (const row of rows) {
+        if (!row.full_name?.trim() && !row.ign?.trim()) continue;
+        const roleKey = row.role?.trim().toLowerCase() as keyof typeof ROLE_LABELS;
+        const role = ROLE_ORDER.includes(roleKey as never) ? roleKey as typeof ROLE_ORDER[number] : 'flex';
+        const secKey = row.secondary_role?.trim().toLowerCase() as keyof typeof ROLE_LABELS;
+        const secondary_role = ROLE_ORDER.includes(secKey as never) ? secKey as typeof ROLE_ORDER[number] : null;
+        const agents = row.main_agents
+          ? row.main_agents.split(/[;,/|]/).map((s) => s.trim()).filter(Boolean)
+          : undefined;
+        const numOrNull = (v: unknown) => {
+          if (v === '' || v == null) return null;
+          const n = Number(v);
+          return Number.isFinite(n) ? n : null;
+        };
+        this.upsertPlayerInDb(db, {
+          full_name: row.full_name?.trim() || row.ign.trim(),
+          ign: row.ign?.trim() || row.full_name.trim(),
+          college: row.college?.trim() || '',
+          role,
+          secondary_role,
+          rank: row.rank?.trim() || 'Unranked',
+          peak_rank: row.peak_rank?.trim() || undefined,
+          main_agents: agents,
+          tracker_url: row.tracker_url?.trim() || null,
+          stats: {
+            acs: numOrNull(row.acs),
+            kd: numOrNull(row.kd),
+            hs_pct: numOrNull(row.hs_pct),
+            win_pct: numOrNull(row.win_pct),
+            adr: numOrNull(row.adr),
+            kast_pct: numOrNull(row.kast_pct),
+            matches: numOrNull(row.matches),
+          },
+          photo_url: row.photo_url?.trim() || null,
+          bio: row.bio?.trim() || '',
+          contact_email: row.contact_email?.trim() || '',
+          contact_phone: row.contact_phone?.trim() || '',
+          is_active: true,
+          base_price: row.base_price != null && Number.isFinite(Number(row.base_price)) && Number(row.base_price) >= 0
+            ? Number(row.base_price)
+            : basePriceForRank(row.rank?.trim() || 'Unranked', db.auction.rank_base_prices),
+        });
+        count += 1;
+      }
+      this.audit(db, 'players_imported', 'player', `Imported ${count} players from CSV`);
+      return count;
+    }, { admin: true });
+  }
+
+  async applyRankBasePrices(): Promise<number> {
+    return this.mutate((db) => {
+      let updated = 0;
+      for (const entry of db.pool) {
+        if (entry.pool_status === 'active' || entry.pool_status === 'sold') continue;
+        const player = db.players.find((p) => p.id === entry.player_id);
+        if (!player) continue;
+        const nextPrice = basePriceForRank(player.rank, db.auction.rank_base_prices);
+        if (entry.base_price !== nextPrice) {
+          entry.base_price = nextPrice;
+          entry.updated_at = iso();
+          updated += 1;
+        }
+      }
+      this.audit(db, 'rank_prices_applied', 'player', `Applied rank base prices to ${updated} pool entries`);
+      return updated;
+    }, { admin: true });
+  }
+
+  private leaderView(db: LocalDatabase, l: Leader): LeaderView {
+    const team = this.team(db, l.team_id);
+    return { ...l, team_name: team?.name || null, team_short_name: team?.short_name || null, team_color: team?.primary_color || null, has_login: Boolean(db.credentials[l.email]) };
+  }
+
+  async saveLeader(input: LeaderInput) {
+    this.mutate((db) => {
+      const email = input.email.trim().toLowerCase();
+      if (!email || !email.includes('@')) throw new Error('A valid email is required.');
+      if (!input.display_name.trim()) throw new Error('Leader name is required.');
+      if (input.team_id) {
+        const team = this.team(db, input.team_id);
+        if (!team) throw new Error('Team not found.');
+        if (input.status === 'active' && db.leaders.some((l) => l.team_id === input.team_id && l.status === 'active' && l.id !== input.id)) {
+          // Multiple leaders are allowed per team as co-managers; keep this explicit in the UI.
+        }
+      }
+      if (input.id) {
+        const leader = db.leaders.find((l) => l.id === input.id);
+        if (!leader) throw new Error('Leader not found.');
+        const oldEmail = leader.email;
+        if (email !== oldEmail && db.leaders.some((l) => l.email === email && l.id !== leader.id)) throw new Error('That email is already used by another leader.');
+        const oldCred = db.credentials[oldEmail];
+        Object.assign(leader, {
+          email,
+          display_name: input.display_name.trim(),
+          phone: input.phone.trim(),
+          college: input.college.trim(),
+          photo_url: input.photo_url !== undefined ? (input.photo_url || null) : (leader.photo_url ?? null),
+          status: input.status,
+          team_id: input.team_id,
+          updated_at: iso(),
+        });
+        if (oldCred) {
+          delete db.credentials[oldEmail];
+          const newCred = { ...oldCred, email, leader_id: leader.id };
+          if (input.password) {
+            if (input.password.length < 6) throw new Error('Password must be at least 6 characters.');
+            const salt = makeSalt();
+            newCred.salt = salt;
+            newCred.password_hash = hashPassword(input.password, salt);
+            delete newCred.password;
+          }
+          db.credentials[email] = newCred;
+        } else if (input.password) {
+          if (input.password.length < 6) throw new Error('Password must be at least 6 characters.');
+          const salt = makeSalt();
+          db.credentials[email] = {
+            user_id: leader.user_id || uid('user-leader'),
+            email,
+            salt,
+            password_hash: hashPassword(input.password, salt),
+            role: 'leader',
+            leader_id: leader.id,
+          };
+        }
+        if (email !== oldEmail && db.sessions) {
+          for (const sess of Object.values(db.sessions)) {
+            if (sess.email === oldEmail) sess.email = email;
+          }
+        }
+        this.audit(db, 'leader_updated', 'leader', `Updated leader ${leader.display_name}`);
+      } else {
+        if (db.leaders.some((l) => l.email === email) || db.credentials[email]) throw new Error('That email is already used by another leader.');
+        if (!input.password || input.password.length < 6) throw new Error('Set a temporary password of at least 6 characters.');
+        const leader: Leader = { id: uid('leader'), user_id: uid('user-leader'), email, display_name: input.display_name.trim(), phone: input.phone.trim(), college: input.college.trim(), photo_url: input.photo_url || null, status: input.status, team_id: input.team_id, created_at: iso(), updated_at: iso() };
+        db.leaders.push(leader);
+        db.credentials[email] = { user_id: leader.user_id!, email, password: input.password, role: 'leader', leader_id: leader.id };
+        this.audit(db, 'leader_created', 'leader', `Created leader account for ${leader.display_name}`, leader.id);
+      }
+    }, { admin: true });
+  }
+
+  async importLeaders(rows: ImportLeaderRow[]): Promise<number> {
+    return this.mutate((db) => {
+      let count = 0;
+      for (const row of rows) {
+        const email = row.email?.trim().toLowerCase();
+        if (!email || !email.includes('@')) continue;
+        const displayName = row.display_name?.trim() || email.split('@')[0];
+        const teamKey = row.team?.trim().toLowerCase();
+        const matchedTeam = teamKey
+          ? db.teams.find((t) =>
+              t.id.toLowerCase() === teamKey
+              || t.short_name.toLowerCase() === teamKey
+              || t.name.toLowerCase() === teamKey)
+          : undefined;
+        const existing = db.leaders.find((l) => l.email === email);
+        if (existing) {
+          existing.display_name = displayName;
+          if (row.phone !== undefined) existing.phone = row.phone.trim();
+          if (row.college !== undefined) existing.college = row.college.trim();
+          if (row.photo_url !== undefined) existing.photo_url = row.photo_url.trim() || null;
+          if (row.status) existing.status = row.status;
+          if (matchedTeam) existing.team_id = matchedTeam.id;
+          existing.updated_at = iso();
+          if (row.password && row.password.length >= 6 && db.credentials[email]) {
+            const salt = makeSalt();
+            db.credentials[email].salt = salt;
+            db.credentials[email].password_hash = hashPassword(row.password, salt);
+            delete db.credentials[email].password;
+          }
+        } else {
+          const password = row.password && row.password.length >= 6 ? row.password : 'leader123';
+          const leader: Leader = {
+            id: uid('leader'),
+            user_id: uid('user-leader'),
+            email,
+            display_name: displayName,
+            phone: row.phone?.trim() || '',
+            college: row.college?.trim() || '',
+            photo_url: row.photo_url?.trim() || null,
+            status: row.status || 'active',
+            team_id: matchedTeam?.id || null,
+            created_at: iso(),
+            updated_at: iso(),
+          };
+          db.leaders.push(leader);
+          db.credentials[email] = {
+            user_id: leader.user_id!,
+            email,
+            password,
+            role: 'leader',
+            leader_id: leader.id,
+          };
+        }
+        count += 1;
+      }
+      this.audit(db, 'leaders_imported', 'leader', `Imported ${count} leaders from CSV`);
+      return count;
+    }, { admin: true });
+  }
+
+  async deleteLeader(leaderId: string) {
+    this.mutate((db) => {
+      const leader = db.leaders.find((l) => l.id === leaderId);
+      if (!leader) throw new Error('Leader not found.');
+      if (db.bids.some((b) => b.leader_id === leaderId)) throw new Error('This leader has bid history. Suspend the account instead.');
+      delete db.credentials[leader.email];
+      db.leaders = db.leaders.filter((l) => l.id !== leaderId);
+      if (db.sessions) {
+        for (const [tok, sess] of Object.entries(db.sessions)) {
+          if (sess.email === leader.email) delete db.sessions[tok];
+        }
+      }
+      this.audit(db, 'leader_deleted', 'leader', `Deleted leader ${leader.display_name}`, leaderId);
+    }, { admin: true });
+  }
+
+  async clearAllLeaders() {
+    this.mutate((db) => {
+      const count = db.leaders.length;
+      for (const leader of db.leaders) {
+        delete db.credentials[leader.email];
+      }
+      for (const [email, cred] of Object.entries(db.credentials)) {
+        if (cred.role === 'leader') {
+          delete db.credentials[email];
+          if (db.sessions) {
+            for (const [tok, sess] of Object.entries(db.sessions)) {
+              if (sess.email === email) delete db.sessions[tok];
+            }
+          }
+        }
+      }
+      db.leaders = [];
+      this.audit(db, 'leaders_cleared', 'leader', `Cleared all ${count} leader accounts`);
+    }, { admin: true });
+  }
+
+  async adminAdjustBudget(teamId: string, delta: number, reason: string) {
+    this.mutate((db) => {
+      const team = this.team(db, teamId);
+      if (!team) throw new Error('Team not found.');
+      const amount = money(delta);
+      if (!amount) throw new Error('Enter a non-zero adjustment.');
+      if (!reason.trim()) throw new Error('A reason is required for every budget adjustment.');
+      this.addTx(db, team, amount, 'adjustment', `Budget adjustment · ${reason.trim()}`, { reason: reason.trim() });
+      this.audit(db, 'budget_adjusted', 'team', `${amount > 0 ? 'Credited' : 'Debited'} ${Math.abs(amount)} credits ${amount > 0 ? 'to' : 'from'} ${team.name}. Reason: ${reason.trim()}`, teamId);
+    }, { admin: true });
+  }
+
+  async adminReverseTransaction(transactionId: string, reason: string) {
+    this.mutate((db) => {
+      const tx = db.transactions.find((t) => t.id === transactionId);
+      if (!tx) throw new Error('Transaction not found.');
+      if (!reason.trim()) throw new Error('A reason is required to reverse a transaction.');
+      if (tx.type === 'sale_reversal' || tx.type === 'correction') throw new Error('This entry is already a reversal or correction.');
+      if (db.transactions.some((t) => t.reverses_transaction_id === tx.id)) throw new Error('This transaction has already been reversed.');
+      const team = this.team(db, tx.team_id);
+      if (!team) throw new Error('Team not found.');
+      if (tx.type === 'sale' || tx.type === 'manual_sale') {
+        const entry = tx.player_id ? db.pool.find((p) => p.player_id === tx.player_id && p.team_id === team.id) : null;
+        if (!entry) throw new Error('This player is no longer assigned to that team.');
+        entry.pool_status = 'unsold'; entry.team_id = null; entry.sale_price = null; entry.updated_at = iso();
+        const lot = tx.lot_id ? db.lots.find((l) => l.id === tx.lot_id) : null;
+        if (lot) { lot.status = 'cancelled'; lot.closed_reason = 'sale_reversed'; lot.next_advance_at = null; lot.updated_at = iso(); db.bids.filter((b) => b.lot_id === lot.id && ['leading', 'winning'].includes(b.status)).forEach((b) => { b.status = 'voided'; b.voided_at = iso(); b.void_reason = `Sale reversed: ${reason.trim()}`; }); }
+        this.addTx(db, team, -tx.amount, 'sale_reversal', `Reversal: ${tx.description}`, { playerId: tx.player_id, lotId: tx.lot_id, bidId: tx.bid_id, reason: reason.trim(), reverses: tx.id });
+        this.log(db, 'sale_reversed', `A completed sale was reversed by the auction desk · ${reason.trim()}`, { lot_id: tx.lot_id, team_id: team.id, player_id: tx.player_id });
+        this.audit(db, 'sale_reversed', 'transaction', `Reversed sale: ${tx.description}. Reason: ${reason.trim()}`, tx.id);
+      } else {
+        this.addTx(db, team, -tx.amount, 'correction', `Correction: ${tx.description}`, { reason: reason.trim(), reverses: tx.id });
+        this.audit(db, 'transaction_reversed', 'transaction', `Reversed ledger entry: ${tx.description}. Reason: ${reason.trim()}`, tx.id);
+      }
+    }, { admin: true });
+  }
+
+  async adminAssignPlayer(auctionPlayerId: string, teamId: string, price: number, reason: string) {
+    this.mutate((db) => {
+      const entry = db.pool.find((p) => p.id === auctionPlayerId);
+      if (!entry) throw new Error('Player is not in this auction.');
+      if (!['pending', 'unsold', 'withdrawn'].includes(entry.pool_status)) throw new Error('Only a pending, unsold or withdrawn player can be assigned directly.');
+      const team = this.team(db, teamId);
+      if (!team) throw new Error('Team not found.');
+      if (!reason.trim()) throw new Error('A reason is required for a manual assignment.');
+      const amount = money(price);
+      if (!Number.isFinite(amount) || amount < 0) throw new Error('Enter a valid sale price.');
+      if (amount > team.budget_remaining) throw new Error('Team does not have enough remaining budget. Adjust the budget first.');
+      const player = this.player(db, entry.player_id);
+      const error = bidConstraintError(db.auction, team, this.poolViews(db), player.id);
+      if (error) throw new Error(error);
+      const now = iso();
+      const lotNo = db.lots.reduce((m, l) => Math.max(m, l.lot_number), 0) + 1;
+      const lot: Lot = {
+        id: uid('lot'), auction_id: db.auction.id, auction_player_id: entry.id, player_id: player.id, lot_number: lotNo, status: 'sold', opening_price: entry.base_price,
+        current_bid: amount, leading_team_id: team.id, leading_bid_id: null, leading_leader_name: 'Manual assignment', starts_at: now, ends_at: now, paused_remaining_ms: null, paused_at: null,
+        sold_price: amount, sold_to_team_id: team.id, closed_at: now, closed_reason: 'admin_assign', next_advance_at: null, bid_count: 0, version: 1, created_at: now, updated_at: now,
+      };
+      db.lots.push(lot);
+      entry.pool_status = 'sold'; entry.team_id = team.id; entry.sale_price = amount; entry.updated_at = now;
+      this.addTx(db, team, -amount, 'manual_sale', `${player.ign} assigned to ${team.name}`, { playerId: player.id, lotId: lot.id, reason: reason.trim() });
+      this.log(db, 'lot_sold', `${player.ign} assigned to ${team.name} for ${amount} credits`, { lot_id: lot.id, team_id: team.id, player_id: player.id, metadata: { amount, player_id: player.id, team_id: team.id } });
+      this.audit(db, 'player_assigned', 'player', `Assigned ${player.ign} to ${team.name} for ${amount} credits. Reason: ${reason.trim()}`, player.id);
+    }, { admin: true });
+  }
+}
+
+export { teamRequirementIssues, squadPlayers, effectiveMaxSquad };

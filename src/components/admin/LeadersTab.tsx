@@ -1,0 +1,419 @@
+import { useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
+import { Download, Edit2, ImagePlus, Plus, Trash2, Upload } from 'lucide-react';
+import type { AdminState, LeaderInput, LeaderStatus, LeaderView } from '../../types';
+import type { AppService } from '../../lib/service';
+import { PlayerAvatar, TeamLogo } from '../Brand';
+import { ConfirmDialog, Modal, StatusPill } from '../common';
+import { useToast } from '../../contexts/ToastContext';
+import { parseLeadersCsv, SAMPLE_LEADERS_CSV } from '../../lib/csv';
+
+const EMPTY_LEADER: LeaderInput = {
+  email: '',
+  display_name: '',
+  phone: '',
+  college: '',
+  photo_url: null,
+  status: 'active',
+  team_id: null,
+  password: '',
+};
+
+function readImageAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Could not read image file.'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => resolve(String(reader.result));
+      img.onload = () => {
+        const max = 256;
+        const scale = Math.min(1, max / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext('2d');
+        if (!ctx) { resolve(String(reader.result)); return; }
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/webp', 0.85));
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+export default function LeadersTab({ state, service, refresh }: {
+  state: AdminState;
+  service: AppService;
+  refresh: () => Promise<void>;
+}) {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
+  const [form, setForm] = useState<LeaderInput>(EMPTY_LEADER);
+  const [deleteTarget, setDeleteTarget] = useState<LeaderView | null>(null);
+  const [clearAllOpen, setClearAllOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [csvText, setCsvText] = useState(SAMPLE_LEADERS_CSV);
+
+  const parsedCsv = useMemo(() => parseLeadersCsv(csvText), [csvText]);
+
+  const run = async (label: string, fn: () => Promise<void>) => {
+    setBusy(true);
+    try {
+      await fn();
+      await refresh();
+      toast.success(label);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Action failed.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const openCreate = () => {
+    setForm({ ...EMPTY_LEADER, team_id: state.teams[0]?.id || null });
+    setEditOpen(true);
+  };
+
+  const openEdit = (l: LeaderView) => {
+    setForm({
+      id: l.id,
+      email: l.email,
+      display_name: l.display_name,
+      phone: l.phone,
+      college: l.college,
+      photo_url: l.photo_url ?? null,
+      status: l.status,
+      team_id: l.team_id,
+      password: '',
+    });
+    setEditOpen(true);
+  };
+
+  const handlePhotoUpload = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const dataUrl = await readImageAsDataUrl(file);
+      setForm((prev) => ({ ...prev, photo_url: dataUrl }));
+      toast.info('Photo loaded');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Image upload failed.');
+    }
+  };
+
+  const handleSave = (e: FormEvent) => {
+    e.preventDefault();
+    void run(form.id ? 'Leader updated' : 'Leader created', async () => {
+      await service.saveLeader({ ...form, password: form.password || undefined });
+      setEditOpen(false);
+    });
+  };
+
+  const handleCsvFileUpload = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    const text = await file.text();
+    setCsvText(text);
+    toast.info(`Loaded ${file.name}`);
+  };
+
+  const downloadTemplate = () => {
+    const blob = new Blob([SAMPLE_LEADERS_CSV], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'leaders-template.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleImport = () => {
+    if (!parsedCsv.length) {
+      toast.error('No valid leader rows found in CSV.');
+      return;
+    }
+    void run('Imported CSV leaders', async () => {
+      const count = await service.importLeaders(parsedCsv);
+      toast.info(`${count} leader${count === 1 ? '' : 's'} imported.`);
+      setImportOpen(false);
+    });
+  };
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="text-sm text-[#D7D7D7]/65">
+          {state.leaders.length} leader accounts · assign teams, change logins, add photos or suspend access.
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" disabled={busy} className="btn-ghost !min-h-10 !px-3.5 !text-[11px]" onClick={() => setImportOpen(true)}>
+            <Upload size={14} /> Import CSV
+          </button>
+          <button type="button" disabled={busy || state.leaders.length === 0} className="btn-danger !min-h-10 !px-3.5 !text-[11px]" onClick={() => setClearAllOpen(true)}>
+            <Trash2 size={14} /> Clear All
+          </button>
+          <button type="button" disabled={busy} className="btn-primary !min-h-10 !px-4 !text-[11px]" onClick={openCreate}>
+            <Plus size={14} /> Add Leader
+          </button>
+        </div>
+      </div>
+
+      <div className="glass-soft overflow-hidden rounded-3xl">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[740px] text-left text-xs">
+            <thead className="border-b border-[#D7D7D7]/10 bg-[#14110F]/65 text-[10px] font-extrabold uppercase tracking-[0.12em] text-[#D7D7D7]/50">
+              <tr>
+                <th className="px-4 py-3">Leader</th>
+                <th className="px-4 py-3">Email</th>
+                <th className="px-4 py-3">Team</th>
+                <th className="px-4 py-3">College</th>
+                <th className="px-4 py-3">Status</th>
+                <th className="px-4 py-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-white/[0.05]">
+              {state.leaders.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="px-4 py-8 text-center text-xs text-[#D7D7D7]/50">
+                    No leader accounts yet.
+                  </td>
+                </tr>
+              )}
+              {state.leaders.map((leader) => {
+                const team = leader.team_id ? state.teams.find((t) => t.id === leader.team_id) : null;
+                return (
+                  <tr key={leader.id} className="hover:bg-[#26211F]/55">
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-2.5">
+                        <PlayerAvatar name={leader.display_name} photoUrl={leader.photo_url} size="xs" />
+                        <div>
+                          <div className="font-bold text-[#D7D7D7]">{leader.display_name}</div>
+                          <div className="text-[11px] text-[#D7D7D7]/50">{leader.phone || '—'}</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-4 py-3 font-mono text-[11px] text-[#D7D7D7]/80">{leader.email}</td>
+                    <td className="px-4 py-3">
+                      {team ? (
+                        <div className="flex items-center gap-2">
+                          <TeamLogo team={team} size="xs" />
+                          <span className="font-semibold text-[#D7D7D7]">{team.name}</span>
+                        </div>
+                      ) : (
+                        <span className="text-[#D7D7D7]/50">Unassigned</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-[#D7D7D7]/65">{leader.college || '—'}</td>
+                    <td className="px-4 py-3"><StatusPill status={leader.status} /></td>
+                    <td className="px-4 py-3">
+                      <div className="flex items-center justify-end gap-1.5">
+                        <button
+                          type="button"
+                          disabled={busy}
+                          className="rounded-lg border border-[#D7D7D7]/15 bg-[#26211F]/60 p-1.5 text-[#D7D7D7]/80 hover:bg-[#26211F] hover:text-[#D7D7D7]"
+                          title="Edit leader"
+                          onClick={() => openEdit(leader)}
+                        >
+                          <Edit2 size={13} />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          className="rounded-lg border border-[#E15F03]/45 bg-[#E15F03]/15 p-1.5 text-[#E15F03] hover:bg-[#E15F03]/25"
+                          title="Delete leader"
+                          onClick={() => setDeleteTarget(leader)}
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <Modal open={editOpen} onClose={() => setEditOpen(false)} title={form.id ? 'Edit Leader' : 'Add Leader'} size="md">
+        <form onSubmit={handleSave} className="space-y-4">
+          <div className="flex flex-col gap-3 rounded-2xl border border-[#D7D7D7]/10 bg-[#26211F]/55 p-4 sm:flex-row sm:items-center">
+            <PlayerAvatar name={form.display_name || 'L'} photoUrl={form.photo_url} size="md" />
+            <div className="flex-1 space-y-2">
+              <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#D7D7D7]/65">Leader Photo</div>
+              <div className="flex flex-wrap gap-2">
+                <input
+                  className="field !min-h-9 flex-1 min-w-[160px]"
+                  placeholder="Paste photo URL (https://…)"
+                  value={form.photo_url || ''}
+                  onChange={(e) => setForm({ ...form, photo_url: e.target.value || null })}
+                />
+                <label className="btn-ghost !min-h-9 cursor-pointer !px-3 !text-[11px]">
+                  <ImagePlus size={13} /> Upload
+                  <input type="file" accept="image/*" className="hidden" onChange={(e) => { void handlePhotoUpload(e); }} />
+                </label>
+                {form.photo_url && (
+                  <button type="button" className="btn-danger !min-h-9 !px-2.5 !text-[11px]" onClick={() => setForm({ ...form, photo_url: null })}>
+                    Clear
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-[10px] font-extrabold uppercase tracking-wider text-[#D7D7D7]/65">Display Name *</label>
+              <input className="field" required value={form.display_name} onChange={(e) => setForm({ ...form, display_name: e.target.value })} />
+            </div>
+            <div>
+              <label className="mb-1 block text-[10px] font-extrabold uppercase tracking-wider text-[#D7D7D7]/65">Email *</label>
+              <input type="email" className="field" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+            </div>
+            <div>
+              <label className="mb-1 block text-[10px] font-extrabold uppercase tracking-wider text-[#D7D7D7]/65">Phone</label>
+              <input className="field" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+            </div>
+            <div>
+              <label className="mb-1 block text-[10px] font-extrabold uppercase tracking-wider text-[#D7D7D7]/65">College</label>
+              <input className="field" value={form.college} onChange={(e) => setForm({ ...form, college: e.target.value })} />
+            </div>
+            <div>
+              <label className="mb-1 block text-[10px] font-extrabold uppercase tracking-wider text-[#D7D7D7]/65">Assigned Team</label>
+              <select className="field" value={form.team_id || ''} onChange={(e) => setForm({ ...form, team_id: e.target.value || null })}>
+                <option value="">Unassigned</option>
+                {state.teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-[10px] font-extrabold uppercase tracking-wider text-[#D7D7D7]/65">Status</label>
+              <select className="field" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as LeaderStatus })}>
+                <option value="active">Active</option>
+                <option value="invited">Invited</option>
+                <option value="suspended">Suspended</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label className="mb-1 block text-[10px] font-extrabold uppercase tracking-wider text-[#D7D7D7]/65">
+              {form.id ? 'New Password (optional, min 6 chars)' : 'Temporary Password * (min 6 chars)'}
+            </label>
+            <input
+              type="password"
+              className="field"
+              required={!form.id}
+              minLength={6}
+              placeholder={form.id ? 'Leave blank to keep existing password' : 'Enter password'}
+              value={form.password || ''}
+              onChange={(e) => setForm({ ...form, password: e.target.value })}
+            />
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" className="btn-ghost" onClick={() => setEditOpen(false)}>Cancel</button>
+            <button type="submit" disabled={busy} className="btn-primary">{busy ? 'Saving…' : 'Save Leader'}</button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        title="Import Leaders from CSV"
+        subtitle="Upload a .csv file or paste rows. Supports display_name, email, phone, college, team (name or short code), status, password, photo_url."
+        size="xl"
+        footer={<>
+          <button type="button" className="btn-ghost" onClick={() => setImportOpen(false)}>Cancel</button>
+          <button type="button" disabled={busy || parsedCsv.length === 0} className="btn-primary" onClick={handleImport}>
+            Import {parsedCsv.length} Leader{parsedCsv.length === 1 ? '' : 's'}
+          </button>
+        </>}
+      >
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="btn-ghost !min-h-9 cursor-pointer !px-3.5 !text-[11px]">
+              <Upload size={13} /> Upload .csv file
+              <input type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => { void handleCsvFileUpload(e); }} />
+            </label>
+            <button type="button" className="btn-ghost !min-h-9 !px-3.5 !text-[11px]" onClick={downloadTemplate}>
+              <Download size={13} /> Download Template CSV
+            </button>
+            <span className="ml-auto text-xs text-[#D7D7D7]/65">
+              {parsedCsv.length} valid row{parsedCsv.length === 1 ? '' : 's'} detected
+            </span>
+          </div>
+
+          <textarea
+            className="field font-mono !text-[11px] min-h-[140px]"
+            value={csvText}
+            onChange={(e) => setCsvText(e.target.value)}
+          />
+
+          {parsedCsv.length > 0 && (
+            <div className="max-h-52 overflow-auto rounded-2xl border border-[#D7D7D7]/10 bg-[#14110F]/65">
+              <table className="w-full text-left text-[11px]">
+                <thead className="border-b border-[#D7D7D7]/10 text-[9px] uppercase tracking-wider text-[#D7D7D7]/50">
+                  <tr>
+                    <th className="px-3 py-2">Display Name</th>
+                    <th className="px-3 py-2">Email</th>
+                    <th className="px-3 py-2">Team</th>
+                    <th className="px-3 py-2">College</th>
+                    <th className="px-3 py-2">Status</th>
+                    <th className="px-3 py-2">Password</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/[0.04]">
+                  {parsedCsv.slice(0, 25).map((r, i) => (
+                    <tr key={i}>
+                      <td className="px-3 py-2 font-bold text-[#D7D7D7]">{r.display_name}</td>
+                      <td className="px-3 py-2 font-mono text-[#D7D7D7]/80">{r.email}</td>
+                      <td className="px-3 py-2 text-[#D7D7D7]/80">{r.team || 'Unassigned'}</td>
+                      <td className="px-3 py-2 text-[#D7D7D7]/65">{r.college || '—'}</td>
+                      <td className="px-3 py-2 text-[#D7D7D7]/80">{r.status || 'active'}</td>
+                      <td className="px-3 py-2 text-[#D7D7D7]/65">{r.password ? 'Custom' : 'Default (leader123)'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </Modal>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        title={`Delete ${deleteTarget?.display_name}?`}
+        confirmLabel="Delete"
+        danger
+        busy={busy}
+        onConfirm={async () => {
+          if (!deleteTarget) return;
+          await run(`Deleted ${deleteTarget.display_name}`, () => service.deleteLeader(deleteTarget.id));
+          setDeleteTarget(null);
+        }}
+      >
+        <p>You can't delete a leader who's placed bids. Suspend them instead.</p>
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        open={clearAllOpen}
+        onClose={() => setClearAllOpen(false)}
+        title="Clear all leaders?"
+        confirmLabel="Clear All Leaders"
+        danger
+        busy={busy}
+        onConfirm={async () => {
+          await run('Cleared all leaders', () => service.clearAllLeaders());
+          setClearAllOpen(false);
+        }}
+      >
+        <p>
+          This removes all {state.leaders.length} leader account{state.leaders.length === 1 ? '' : 's'} for good. They won't be able to log in.
+        </p>
+      </ConfirmDialog>
+    </div>
+  );
+}

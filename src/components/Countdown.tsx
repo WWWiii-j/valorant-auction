@@ -1,0 +1,33 @@
+import { useEffect, useState } from 'react';
+
+export interface CountdownValue {
+  msLeft: number;
+  seconds: number;
+  progress: number;
+  expired: boolean;
+  tenths: number;
+}
+
+export function useCountdown(endsAt: string | null | undefined, totalSeconds: number, paused = false): CountdownValue {
+  const compute = (): CountdownValue => {
+    const totalMs = Math.max(1, totalSeconds * 1000);
+    if (paused || !endsAt) return { msLeft: 0, seconds: 0, progress: 0, expired: false, tenths: 0 };
+    const msLeft = Math.max(0, new Date(endsAt).getTime() - Date.now());
+    return {
+      msLeft,
+      seconds: Math.ceil(msLeft / 1000),
+      progress: Math.max(0, Math.min(1, msLeft / totalMs)),
+      expired: msLeft <= 0,
+      tenths: Math.floor((msLeft % 1000) / 100),
+    };
+  };
+  const [value, setValue] = useState<CountdownValue>(compute);
+  useEffect(() => {
+    setValue(compute());
+    if (paused || !endsAt) return;
+    const id = window.setInterval(() => setValue(compute()), 100);
+    return () => window.clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [endsAt, paused, totalSeconds]);
+  return value;
+}
