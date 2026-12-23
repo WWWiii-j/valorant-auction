@@ -1,5 +1,5 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react';
-import { Edit2, ImagePlus, Plus, Trash2, Wallet } from 'lucide-react';
+import { Edit2, ImagePlus, Plus, Trash2, UserMinus, Wallet } from 'lucide-react';
 import type { AdminState, Team, TeamInput } from '../../types';
 import type { AppService } from '../../lib/service';
 import { TeamLogo } from '../Brand';
@@ -61,6 +61,7 @@ export default function TeamsTab({ state, service, refresh }: {
   const [reason, setReason] = useState('');
 
   const [deleteTarget, setDeleteTarget] = useState<Team | null>(null);
+  const [clearTarget, setClearTarget] = useState<Team | null>(null);
 
   const run = async (label: string, fn: () => Promise<void>) => {
     setBusy(true);
@@ -212,6 +213,14 @@ export default function TeamsTab({ state, service, refresh }: {
                 </button>
                 <button
                   type="button"
+                  disabled={busy || squad.length === 0}
+                  className="btn-ghost !min-h-9 !px-3 !text-[11px]"
+                  onClick={() => setClearTarget(team)}
+                >
+                  <UserMinus size={13} /> Clear Players
+                </button>
+                <button
+                  type="button"
                   disabled={busy}
                   className="btn-danger !min-h-9 !px-3 !text-[11px]"
                   onClick={() => setDeleteTarget(team)}
@@ -339,6 +348,23 @@ export default function TeamsTab({ state, service, refresh }: {
           </div>
         </div>
       </Modal>
+
+      {/* Clear Squad Confirm */}
+      <ConfirmDialog
+        open={Boolean(clearTarget)}
+        onClose={() => setClearTarget(null)}
+        title={clearTarget ? `Clear all players from ${clearTarget.name}?` : 'Clear players?'}
+        confirmLabel="Clear Players"
+        danger
+        busy={busy}
+        onConfirm={async () => {
+          if (!clearTarget) return;
+          await run(`Cleared players from ${clearTarget.name}`, () => service.clearTeamSquad(clearTarget.id));
+          setClearTarget(null);
+        }}
+      >
+        <p>This removes all players from the team and refunds their sale price to the team budget. The players go back to the auction queue.</p>
+      </ConfirmDialog>
 
       {/* Delete Confirm */}
       <ConfirmDialog

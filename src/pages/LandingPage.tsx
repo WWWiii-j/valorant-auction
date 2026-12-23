@@ -127,19 +127,71 @@ function HeroAuctionCountdown({
 
   useEffect(() => {
     setRemaining(computeAuctionCountdown(scheduledStartAt));
-    if (!scheduledStartAt || isLive || isEnded) return;
+    if (!scheduledStartAt || isEnded) return;
     const id = window.setInterval(() => {
       setRemaining(computeAuctionCountdown(scheduledStartAt));
     }, 1000);
     return () => window.clearInterval(id);
-  }, [scheduledStartAt, isLive, isEnded]);
+  }, [scheduledStartAt, isEnded]);
 
   const pad = (n: number) => String(n).padStart(2, '0');
   const cardClass = 'inline-block w-full max-w-lg rounded-2xl border border-[#F28316]/30 bg-[#26211F]/70 p-4 sm:p-5';
+  // The auction-day countdown wins over the live lot timer while the start time is in the future.
+  const hasFutureStart = Boolean(remaining && remaining.diff > 0);
+  const showDateCard = !isEnded && (hasFutureStart || !isLive);
+
+  const dateCard = showDateCard ? (
+    <div className={cardClass}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#F28316]">
+          <Clock size={12} /> Countdown to auction day
+        </span>
+        {scheduledStartAt && (
+          <span className="text-[11px] font-semibold text-[#D7D7D7]/55">
+            {new Date(scheduledStartAt).toLocaleString(undefined, {
+              month: 'short',
+              day: 'numeric',
+              hour: 'numeric',
+              minute: '2-digit',
+            })}
+          </span>
+        )}
+      </div>
+
+      {hasFutureStart && remaining ? (
+        <div className="mt-3 grid grid-cols-4 gap-2 sm:gap-3">
+          {[
+            { label: 'Days', value: pad(remaining.days) },
+            { label: 'Hours', value: pad(remaining.hours) },
+            { label: 'Mins', value: pad(remaining.minutes) },
+            { label: 'Secs', value: pad(remaining.seconds) },
+          ].map((unit) => (
+            <div
+              key={unit.label}
+              className="rounded-xl border border-[#D7D7D7]/10 bg-[#14110F]/80 px-2 py-2.5 text-center sm:py-3"
+            >
+              <div className="font-pixel text-2xl leading-none tabular-nums text-[#D7D7D7] sm:text-4xl">
+                <TabularNumber value={unit.value} />
+              </div>
+              <div className="mt-1.5 text-[9px] font-extrabold uppercase tracking-[0.16em] text-[#D7D7D7]/50">
+                {unit.label}
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="mt-3 font-pixel text-lg uppercase tracking-wider text-[#F28316] sm:text-xl">
+          {remaining ? 'Starting any moment…' : 'Auction day to be announced'}
+        </div>
+      )}
+    </div>
+  ) : null;
 
   if (isLive) {
     return (
       <div className="mt-8 space-y-5">
+        {dateCard}
+        {!hasFutureStart && (
         <div className={cardClass}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#F28316]">
@@ -185,6 +237,7 @@ function HeroAuctionCountdown({
             </div>
           )}
         </div>
+        )}
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <Link
@@ -205,52 +258,7 @@ function HeroAuctionCountdown({
 
   return (
     <div className="mt-8 space-y-5">
-      {!isEnded && (
-        <div className={cardClass}>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#F28316]">
-              <Clock size={12} /> Countdown to auction day
-            </span>
-            {scheduledStartAt && (
-              <span className="text-[11px] font-semibold text-[#D7D7D7]/55">
-                {new Date(scheduledStartAt).toLocaleString(undefined, {
-                  month: 'short',
-                  day: 'numeric',
-                  hour: 'numeric',
-                  minute: '2-digit',
-                })}
-              </span>
-            )}
-          </div>
-
-          {remaining && remaining.diff > 0 ? (
-            <div className="mt-3 grid grid-cols-4 gap-2 sm:gap-3">
-              {[
-                { label: 'Days', value: pad(remaining.days) },
-                { label: 'Hours', value: pad(remaining.hours) },
-                { label: 'Mins', value: pad(remaining.minutes) },
-                { label: 'Secs', value: pad(remaining.seconds) },
-              ].map((unit) => (
-                <div
-                  key={unit.label}
-                  className="rounded-xl border border-[#D7D7D7]/10 bg-[#14110F]/80 px-2 py-2.5 text-center sm:py-3"
-                >
-                  <div className="font-pixel text-2xl leading-none tabular-nums text-[#D7D7D7] sm:text-4xl">
-                    <TabularNumber value={unit.value} />
-                  </div>
-                  <div className="mt-1.5 text-[9px] font-extrabold uppercase tracking-[0.16em] text-[#D7D7D7]/50">
-                    {unit.label}
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="mt-3 font-pixel text-lg uppercase tracking-wider text-[#F28316] sm:text-xl">
-              {remaining ? 'Starting any moment…' : 'Auction day to be announced'}
-            </div>
-          )}
-        </div>
-      )}
+      {dateCard}
 
       <div className="flex flex-col gap-3 sm:flex-row">
         <Link to="/live" className="btn-primary !min-h-12 !px-6 !text-xs">

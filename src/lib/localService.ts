@@ -786,6 +786,30 @@ export class LocalService implements AppService {
     }, { admin: true });
   }
 
+  async clearTeamSquad(teamId: string) {
+    this.mutate((db) => {
+      const team = this.team(db, teamId);
+      if (!team) throw new Error('Team not found.');
+      const squad = db.pool.filter((p) => p.team_id === teamId);
+      if (squad.length === 0) throw new Error('This team has no players to clear.');
+      const nextOrder = () => db.pool.reduce((m, p) => Math.max(m, p.lot_order), 0) + 1;
+      squad.forEach((entry) => {
+        const player = this.player(db, entry.player_id);
+        const price = entry.sale_price ?? 0;
+        if (price > 0) {
+          this.addTx(db, team, price, 'sale_reversal', `Squad cleared: ${player.ign} returned to the pool`, { playerId: player.id, reason: 'Team squad cleared by admin' });
+        }
+        entry.pool_status = 'pending';
+        entry.team_id = null;
+        entry.sale_price = null;
+        entry.lot_order = nextOrder();
+        entry.updated_at = iso();
+      });
+      this.log(db, 'team_cleared', `Cleared ${squad.length} player${squad.length === 1 ? '' : 's'} from ${team.name}`);
+      this.audit(db, 'team_squad_cleared', 'team', `Cleared ${squad.length} player${squad.length === 1 ? '' : 's'} from ${team.name}`, team.id);
+    }, { admin: true });
+  }
+
   async deleteTeam(teamId: string) {
     this.mutate((db) => {
       const team = db.teams.find((t) => t.id === teamId);

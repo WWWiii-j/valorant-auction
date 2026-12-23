@@ -32,6 +32,7 @@ export interface AppService {
   saveAuction(input: Auction): Promise<void>;
   saveTeam(input: TeamInput): Promise<void>;
   deleteTeam(teamId: string): Promise<void>;
+  clearTeamSquad(teamId: string): Promise<void>;
   savePlayer(input: PlayerInput): Promise<void>;
   deletePlayer(playerId: string): Promise<void>;
   clearAllPlayers(): Promise<void>;

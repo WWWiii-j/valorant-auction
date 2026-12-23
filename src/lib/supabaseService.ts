@@ -220,6 +220,20 @@ export class SupabaseService implements AppService {
   async deleteTeam(teamId: string) {
     await this.rpc('admin_delete_team', { p_team_id: teamId });
   }
+  async clearTeamSquad(teamId: string) {
+    const admin = await this.getAdminState();
+    const squad = admin.pool.filter((entry) => entry.team_id === teamId);
+    if (squad.length === 0) throw new Error('This team has no players to clear.');
+    for (const entry of squad) {
+      const price = entry.sale_price ?? 0;
+      if (price > 0) {
+        await this.rpc('admin_adjust_budget', { p_team_id: teamId, p_delta: price, p_reason: 'Team squad cleared by admin' });
+      }
+      await this.updatePoolEntry(entry.id, { pool_status: 'pending' });
+      const { error } = await this.client.from('auction_players').update({ team_id: null, sale_price: null }).eq('id', entry.id);
+      if (error) throw new Error(error.message);
+    }
+  }
   async savePlayer(input: PlayerInput) {
     const { base_price, lot_order, auction_player_id, ...playerFields } = input;
     const { data, error } = await this.client.from('players').upsert(playerFields).select().single();
