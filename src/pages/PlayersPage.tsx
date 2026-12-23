@@ -241,7 +241,6 @@ export default function PlayersPage() {
                           {entry.player.ign}
                         </div>
                         <div className="mt-0.5 truncate text-base text-slate-300/80">{entry.player.full_name}</div>
-                        <div className="truncate text-sm text-slate-400/75">{entry.player.college}</div>
                       </div>
                     </div>
                     <StatusPill status={entry.pool_status} />
