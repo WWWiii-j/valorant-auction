@@ -786,12 +786,15 @@ function useStoryBids(): StoryBid[] {
   const { state } = useAuction();
   const teams = state?.teams;
   const viewer = state?.viewer;
-  const status = state?.auction?.status;
+  const auction = state?.auction;
+  const status = auction?.status;
+  const countdownPending = Boolean(
+    auction?.scheduled_start_at && new Date(auction.scheduled_start_at).getTime() > Date.now(),
+  );
   const canSeeTeams = Boolean(
     viewer?.role === 'admin'
     || (viewer?.role === 'leader' && viewer.status === 'active')
-    || status === 'live'
-    || status === 'completed',
+    || (!countdownPending && (status === 'live' || status === 'completed')),
   );
   return useMemo(() => buildStoryBids(canSeeTeams ? (teams ?? []) : []), [canSeeTeams, teams]);
 }
@@ -1182,11 +1185,13 @@ export default function LandingPage() {
   const sold = pool.filter((p) => p.pool_status === 'sold');
   const activeTeams = teams.filter((t) => t.is_active);
   const viewer = state?.viewer;
+  const countdownPending = Boolean(
+    auction?.scheduled_start_at && new Date(auction.scheduled_start_at).getTime() > Date.now(),
+  );
   const canSeeTeams = Boolean(
     viewer?.role === 'admin'
     || (viewer?.role === 'leader' && viewer.status === 'active')
-    || auction?.status === 'live'
-    || auction?.status === 'completed',
+    || (!countdownPending && (auction?.status === 'live' || auction?.status === 'completed')),
   );
   const totalSpend = teams.reduce((sum, t) => sum + (t.budget_total - t.budget_remaining), 0);
   const totalBudget = teams.reduce((sum, t) => sum + t.budget_total, 0);
