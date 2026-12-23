@@ -111,49 +111,73 @@ function verifyPassword(password: string, cred: LocalDatabase['credentials'][str
   return Boolean(cred.password && cred.password === password);
 }
 
-function loadDb(): LocalDatabase {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as LocalDatabase;
-      if (parsed?.auction && parsed.players) {
-        const credentialsChanged = migrateCredentials(parsed);
-        const auctionChanged = migrateAuctionDefaults(parsed);
-        const demoChanged = migrateLegacyDemoData(parsed);
-        if (credentialsChanged || auctionChanged || demoChanged) {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
-        }
-        return parsed;
-      }
-    }
-  } catch { /* fall through to a new demo */ }
-  const db = createSeedDatabase();
-  migrateCredentials(db);
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
-  return db;
-}
-
-function saveDb(db: LocalDatabase) {
-  migrateCredentials(db);
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
-}
-
 export class LocalService implements AppService {
   mode = 'local' as const;
   private channel: BroadcastChannel | null = null;
   private listeners = new Set<() => void>();
   private authListeners = new Set<() => void>();
   private failedLogins = new Map<string, { count: number; lockedUntil: number }>();
+  private cachedDb: LocalDatabase | null = null;
+  private cachedRaw: string | null = null;
 
   constructor() {
     if (typeof BroadcastChannel !== 'undefined') {
       this.channel = new BroadcastChannel('vca-sync');
-      this.channel.onmessage = () => this.emit(false);
+      this.channel.onmessage = () => {
+        this.invalidateDb();
+        this.emit(false);
+      };
     }
     window.addEventListener('storage', (event) => {
-      if (event.key === STORAGE_KEY) this.emit(false);
+      if (event.key === STORAGE_KEY) {
+        this.invalidateDb();
+        this.emit(false);
+      }
       if (event.key === SESSION_KEY) this.emitAuth();
     });
+  }
+
+  private invalidateDb() {
+    this.cachedDb = null;
+    this.cachedRaw = null;
+  }
+
+  private loadDb(): LocalDatabase {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw && raw === this.cachedRaw && this.cachedDb) return this.cachedDb;
+      if (raw) {
+        const parsed = JSON.parse(raw) as LocalDatabase;
+        if (parsed?.auction && parsed.players) {
+          const credentialsChanged = migrateCredentials(parsed);
+          const auctionChanged = migrateAuctionDefaults(parsed);
+          const demoChanged = migrateLegacyDemoData(parsed);
+          let nextRaw = raw;
+          if (credentialsChanged || auctionChanged || demoChanged) {
+            nextRaw = JSON.stringify(parsed);
+            localStorage.setItem(STORAGE_KEY, nextRaw);
+          }
+          this.cachedDb = parsed;
+          this.cachedRaw = nextRaw;
+          return parsed;
+        }
+      }
+    } catch { /* fall through to a new demo */ }
+    const db = createSeedDatabase();
+    migrateCredentials(db);
+    const raw = JSON.stringify(db);
+    localStorage.setItem(STORAGE_KEY, raw);
+    this.cachedDb = db;
+    this.cachedRaw = raw;
+    return db;
+  }
+
+  private saveDb(db: LocalDatabase) {
+    migrateCredentials(db);
+    const raw = JSON.stringify(db);
+    localStorage.setItem(STORAGE_KEY, raw);
+    this.cachedDb = db;
+    this.cachedRaw = raw;
   }
 
   private emit(broadcast = true) {
@@ -168,7 +192,7 @@ export class LocalService implements AppService {
     try {
       const token = localStorage.getItem(SESSION_KEY);
       if (!token) return null;
-      const db = loadDb();
+      const db = this.loadDb();
       const session = db.sessions?.[token];
       if (!session) return null;
       return db.credentials[session.email] || null;
@@ -196,9 +220,9 @@ export class LocalService implements AppService {
     return { id: s.user_id, email: s.email, display_name: leader.display_name, role: 'leader', leader_id: leader.id, team_id: leader.team_id, team_name: team?.name || null, status: leader.status };
   }
 
-  async getViewer(): Promise<Viewer | null> { return this.viewerFor(loadDb()); }
+  async getViewer(): Promise<Viewer | null> { return this.viewerFor(this.loadDb()); }
   async signIn(email: string, password: string): Promise<void> {
-    const db = loadDb();
+    const db = this.loadDb();
     const key = email.trim().toLowerCase();
     const attempt = this.failedLogins.get(key);
     if (attempt && attempt.lockedUntil > nowMs()) {
@@ -220,7 +244,7 @@ export class LocalService implements AppService {
     const token = uid('sess');
     db.sessions = db.sessions || {};
     db.sessions[token] = { email: key, created_at: iso() };
-    saveDb(db);
+    this.saveDb(db);
     localStorage.setItem(SESSION_KEY, token);
     this.emitAuth();
     this.emit();
@@ -228,10 +252,10 @@ export class LocalService implements AppService {
   async signOut(): Promise<void> {
     const token = localStorage.getItem(SESSION_KEY);
     if (token) {
-      const db = loadDb();
+      const db = this.loadDb();
       if (db.sessions?.[token]) {
         delete db.sessions[token];
-        saveDb(db);
+        this.saveDb(db);
       }
     }
     localStorage.removeItem(SESSION_KEY);
@@ -383,64 +407,72 @@ export class LocalService implements AppService {
   }
 
   /** Close due lots and auto-advance. Every local mutation calls this first. */
-  private processClock(db: LocalDatabase) {
-    if (db.auction.status !== 'live') return;
+  private processClock(db: LocalDatabase): boolean {
+    if (db.auction.status !== 'live') return false;
     const now = nowMs();
+    let changed = false;
     for (let i = 0; i < 10; i += 1) {
       const active = this.openActiveLot(db);
       if (active) {
         if (active.status === 'bidding' && active.ends_at && new Date(active.ends_at).getTime() <= now) {
           this.settle(db, active, 'timer');
+          changed = true;
           continue;
         }
-        return;
+        return changed;
       }
       const latest = this.latestLot(db);
       if (latest && ['sold', 'unsold'].includes(latest.status)) {
-        if (!db.auction.auto_advance) return;
-        if (!latest.next_advance_at || new Date(latest.next_advance_at).getTime() > now) return;
+        if (!db.auction.auto_advance) return changed;
+        if (!latest.next_advance_at || new Date(latest.next_advance_at).getTime() > now) return changed;
         latest.next_advance_at = null;
+        changed = true;
       }
       if (!this.nextPending(db)) {
         if (db.auction.status === 'live' && (!latest || latest.status === 'sold' || latest.status === 'unsold' || latest.status === 'cancelled')) {
           const wait = latest && ['sold', 'unsold'].includes(latest.status) ? 0 : 1;
-          if (wait) return;
+          if (wait) return changed;
           db.auction.status = 'completed';
           db.auction.updated_at = iso();
           this.log(db, 'auction_completed', 'Auction complete. All lots have been closed.');
+          changed = true;
         }
-        return;
+        return changed;
       }
       this.openLot(db, this.nextPending(db)!);
-      return;
+      return true;
     }
+    return changed;
   }
 
   private mutate<T>(fn: (db: LocalDatabase) => T, opts: { admin?: boolean; broadcast?: boolean } = {}): T {
-    const db = loadDb();
-    this.processClock(db);
-    if (opts.admin) this.requireAdmin();
-    const result = fn(db);
-    db.auction.updated_at = iso();
-    saveDb(db);
+    const db = this.loadDb();
+    let result: T;
+    try {
+      this.processClock(db);
+      if (opts.admin) this.requireAdmin();
+      result = fn(db);
+      db.auction.updated_at = iso();
+      this.saveDb(db);
+    } catch (err) {
+      this.invalidateDb();
+      throw err;
+    }
     this.emit(opts.broadcast !== false);
     return result;
   }
 
   async tick(): Promise<void> {
-    const before = localStorage.getItem(STORAGE_KEY);
-    const db = loadDb();
-    const snapshot = JSON.stringify({ l: db.lots.map((l) => [l.id, l.status, l.current_bid, l.next_advance_at]), s: db.auction.status, b: db.teams.map((t) => t.budget_remaining) });
-    this.processClock(db);
-    const after = JSON.stringify({ l: db.lots.map((l) => [l.id, l.status, l.current_bid, l.next_advance_at]), s: db.auction.status, b: db.teams.map((t) => t.budget_remaining) });
-    if (snapshot !== after) { saveDb(db); this.emit(); }
-    else if (before && JSON.parse(before)?.auction?.status !== db.auction.status) { saveDb(db); this.emit(); }
+    const db = this.loadDb();
+    if (this.processClock(db)) {
+      this.saveDb(db);
+      this.emit();
+    }
   }
 
   async getPublicState(): Promise<PublicState> {
-    const db = loadDb();
-    this.processClock(db);
-    saveDb(db);
+    const db = this.loadDb();
+    if (this.processClock(db)) this.saveDb(db);
     const latest = this.latestLot(db);
     const activeLot = db.auction.status === 'live' && latest && latest.status !== 'cancelled' ? latest : null;
     return {
@@ -468,10 +500,9 @@ export class LocalService implements AppService {
   }
 
   async getAdminState(): Promise<AdminState> {
-    const db = loadDb();
+    const db = this.loadDb();
     this.requireAdmin();
-    this.processClock(db);
-    saveDb(db);
+    if (this.processClock(db)) this.saveDb(db);
     const leaders: LeaderView[] = db.leaders.map((l) => {
       const team = this.team(db, l.team_id);
       return { ...l, team_name: team?.name || null, team_short_name: team?.short_name || null, team_color: team?.primary_color || null, has_login: Boolean(db.credentials[l.email]) };

@@ -1,6 +1,6 @@
 import { useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Download, Edit2, ImagePlus, Plus, Trash2, Upload } from 'lucide-react';
-import type { AdminState, LeaderInput, LeaderStatus, LeaderView } from '../../types';
+import type { AdminState, LeaderInput, LeaderStatus, LeaderView, Team, TeamInput } from '../../types';
 import type { AppService } from '../../lib/service';
 import { PlayerAvatar, TeamLogo } from '../Brand';
 import { ConfirmDialog, Modal, StatusPill } from '../common';
@@ -17,6 +17,36 @@ const EMPTY_LEADER: LeaderInput = {
   team_id: null,
   password: '',
 };
+
+function teamToInput(team: Team): TeamInput {
+  return {
+    id: team.id,
+    name: team.name,
+    short_name: team.short_name,
+    primary_color: team.primary_color,
+    secondary_color: team.secondary_color,
+    logo_url: team.logo_url,
+    budget_total: team.budget_total,
+    min_squad_size: team.min_squad_size,
+    max_squad_size: team.max_squad_size,
+    sort_order: team.sort_order,
+    is_active: team.is_active,
+  };
+}
+
+function makeShortCode(name: string, existing: string[]): string {
+  const words = name.toUpperCase().replace(/[^A-Z0-9 ]/g, '').split(/\s+/).filter(Boolean);
+  const fromWords = words.length > 1 ? words.map((word) => word[0]).join('') : (words[0] || 'TEAM').slice(0, 4);
+  const base = fromWords.slice(0, 5) || 'TM';
+  const taken = new Set(existing.map((code) => code.toUpperCase()));
+  let code = base;
+  let index = 2;
+  while (taken.has(code)) {
+    code = `${base.slice(0, 4)}${index}`.slice(0, 5);
+    index += 1;
+  }
+  return code;
+}
 
 function readImageAsDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -51,6 +81,7 @@ export default function LeadersTab({ state, service, refresh }: {
   const [busy, setBusy] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [form, setForm] = useState<LeaderInput>(EMPTY_LEADER);
+  const [teamName, setTeamName] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<LeaderView | null>(null);
   const [clearAllOpen, setClearAllOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
@@ -72,11 +103,13 @@ export default function LeadersTab({ state, service, refresh }: {
   };
 
   const openCreate = () => {
-    setForm({ ...EMPTY_LEADER, team_id: state.teams[0]?.id || null });
+    setForm({ ...EMPTY_LEADER, team_id: null });
+    setTeamName('');
     setEditOpen(true);
   };
 
   const openEdit = (l: LeaderView) => {
+    const team = l.team_id ? state.teams.find((t) => t.id === l.team_id) : null;
     setForm({
       id: l.id,
       email: l.email,
@@ -88,6 +121,7 @@ export default function LeadersTab({ state, service, refresh }: {
       team_id: l.team_id,
       password: '',
     });
+    setTeamName(team?.name || '');
     setEditOpen(true);
   };
 
@@ -105,8 +139,50 @@ export default function LeadersTab({ state, service, refresh }: {
 
   const handleSave = (e: FormEvent) => {
     e.preventDefault();
-    void run(form.id ? 'Leader updated' : 'Leader created', async () => {
-      await service.saveLeader({ ...form, password: form.password || undefined });
+    const name = teamName.trim();
+    const lowerName = name.toLowerCase();
+    const currentTeam = form.team_id ? state.teams.find((t) => t.id === form.team_id) : null;
+    const matchedTeam = name ? state.teams.find((t) => t.name.trim().toLowerCase() === lowerName) : null;
+    const isRename = Boolean(name && currentTeam && !matchedTeam);
+    const isCreate = Boolean(name && !currentTeam && !matchedTeam);
+    const label = isRename
+      ? 'Leader updated and team renamed'
+      : isCreate
+        ? 'Leader created with a new team'
+        : form.id ? 'Leader updated' : 'Leader created';
+
+    void run(label, async () => {
+      let nextTeamId: string | null = null;
+      if (!name) {
+        nextTeamId = null;
+      } else if (matchedTeam) {
+        nextTeamId = matchedTeam.id;
+      } else if (currentTeam) {
+        const otherCodes = state.teams.filter((t) => t.id !== currentTeam.id).map((t) => t.short_name);
+        await service.saveTeam({
+          ...teamToInput(currentTeam),
+          name,
+          short_name: makeShortCode(name, otherCodes),
+        });
+        nextTeamId = currentTeam.id;
+      } else {
+        await service.saveTeam({
+          name,
+          short_name: makeShortCode(name, state.teams.map((t) => t.short_name)),
+          primary_color: '#E15F03',
+          secondary_color: '#14110F',
+          logo_url: null,
+          budget_total: state.auction?.budget_total ?? 1000,
+          min_squad_size: null,
+          max_squad_size: null,
+          sort_order: state.teams.length + 1,
+          is_active: true,
+        });
+        const fresh = await service.getAdminState();
+        const created = fresh.teams.find((t) => t.name.trim().toLowerCase() === lowerName);
+        nextTeamId = created?.id ?? null;
+      }
+      await service.saveLeader({ ...form, team_id: nextTeamId, password: form.password || undefined });
       setEditOpen(false);
     });
   };
@@ -282,11 +358,21 @@ export default function LeadersTab({ state, service, refresh }: {
               <input className="field" value={form.college} onChange={(e) => setForm({ ...form, college: e.target.value })} />
             </div>
             <div>
-              <label className="mb-1 block text-[10px] font-extrabold uppercase tracking-wider text-[#D7D7D7]/65">Assigned Team</label>
-              <select className="field" value={form.team_id || ''} onChange={(e) => setForm({ ...form, team_id: e.target.value || null })}>
-                <option value="">Unassigned</option>
-                {state.teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-              </select>
+              <label htmlFor="leader-team-name" className="mb-1 block text-[10px] font-extrabold uppercase tracking-wider text-[#D7D7D7]/65">Team Name</label>
+              <input
+                id="leader-team-name"
+                className="field"
+                list="leader-team-options"
+                placeholder="e.g. Team Inferno"
+                value={teamName}
+                onChange={(e) => setTeamName(e.target.value)}
+              />
+              <datalist id="leader-team-options">
+                {state.teams.map((t) => <option key={t.id} value={t.name} />)}
+              </datalist>
+              <p className="mt-1 text-[10px] text-[#D7D7D7]/45">
+                Pick an existing team. Type a new name to create a team or rename this leader's team. Leave blank for no team.
+              </p>
             </div>
             <div>
               <label className="mb-1 block text-[10px] font-extrabold uppercase tracking-wider text-[#D7D7D7]/65">Status</label>

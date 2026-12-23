@@ -13,13 +13,27 @@ interface AuthValue {
 
 const AuthContext = createContext<AuthValue | null>(null);
 
+function sameViewer(a: Viewer | null, b: Viewer | null): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return a.id === b.id
+    && a.email === b.email
+    && a.display_name === b.display_name
+    && a.role === b.role
+    && a.leader_id === b.leader_id
+    && a.team_id === b.team_id
+    && a.team_name === b.team_name
+    && a.status === b.status;
+}
+
 export function AuthProvider({ service, children }: { service: AppService; children: ReactNode }) {
   const [viewer, setViewer] = useState<Viewer | null>(null);
   const [loading, setLoading] = useState(true);
 
   const refresh = useCallback(async () => {
     try {
-      setViewer(await service.getViewer());
+      const next = await service.getViewer();
+      setViewer((prev) => (sameViewer(prev, next) ? prev : next));
     } catch {
       setViewer(null);
     } finally {

@@ -11,7 +11,7 @@ import { useCountdown } from '../components/Countdown';
 import { PlayerAvatar, TeamLogo } from '../components/Brand';
 import { EmptyState, LoadingBlock, StatusPill } from '../components/common';
 import { TabularNumber } from '../components/TabularNumber';
-import { ROLE_LABELS } from '../types';
+import { ROLE_LABELS, type Auction, type Lot } from '../types';
 import {
   bidConstraintError, effectiveMaxSquad, formatMoney, formatTime, nextMinBid,
   squadPlayers, tierIncrement, timeAgo,
@@ -34,6 +34,124 @@ function playTone(freq: number, duration = 0.08, volume = 0.06) {
   } catch { /* audio blocked */ }
 }
 
+function LiveCountdownPanel({
+  auction,
+  lot,
+  isBidding,
+  isPaused,
+  isSettled,
+  soundOn,
+  minBid,
+  onUrgentChange,
+}: {
+  auction: Auction;
+  lot: Lot;
+  isBidding: boolean;
+  isPaused: boolean;
+  isSettled: boolean;
+  soundOn: boolean;
+  minBid: number;
+  onUrgentChange: (urgent: boolean) => void;
+}) {
+  const timer = useCountdown(
+    isBidding ? lot.ends_at : null,
+    auction.bid_timer_seconds || 15,
+    !isBidding,
+  );
+  const advanceDisplaySeconds = lot.status === 'sold'
+    ? (auction.sold_display_seconds || 6)
+    : (auction.unsold_display_seconds || 3);
+  const nextTimer = useCountdown(
+    isSettled ? lot.next_advance_at : null,
+    advanceDisplaySeconds,
+    !isSettled || !lot.next_advance_at,
+  );
+  const urgent = isBidding && timer.seconds <= 3;
+  const lastBeepRef = useRef(-1);
+
+  useEffect(() => {
+    onUrgentChange(urgent);
+  }, [onUrgentChange, urgent]);
+
+  useEffect(() => {
+    if (!soundOn || !isBidding) {
+      lastBeepRef.current = -1;
+      return;
+    }
+    if (timer.seconds > 0 && timer.seconds <= 3 && timer.seconds !== lastBeepRef.current) {
+      lastBeepRef.current = timer.seconds;
+      playTone(timer.seconds === 1 ? 880 : 520, 0.09);
+    }
+  }, [soundOn, isBidding, timer.seconds]);
+
+  const showProgress = isBidding || (isSettled && Boolean(lot.next_advance_at));
+
+  return (
+    <>
+      <div
+        className={`flex flex-col justify-between rounded-2xl border p-4 sm:p-5 ${
+          urgent
+            ? 'border-[#E15F03]/50 bg-[#E15F03]/15'
+            : isPaused
+              ? 'border-[#F28316]/40 bg-[#E15F03]/15'
+              : 'border-[#D7D7D7]/10 bg-[#14110F]/65'
+        }`}
+      >
+        <div className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#D7D7D7]/65">
+          <Timer size={12} className={urgent ? 'text-[#F28316]' : ''} />
+          {isBidding ? 'Time remaining' : isPaused ? 'Frozen at' : isSettled ? 'Next lot in' : 'Clock'}
+        </div>
+        {isBidding ? (
+          <div className={`my-1 font-pixel text-4xl tabular-nums sm:text-5xl ${urgent ? 'text-[#F28316] pulse-soft' : 'text-[#D7D7D7]'}`}>
+            <TabularNumber value={timer.seconds} />
+            <span className="ml-1 text-lg text-[#D7D7D7]/50">.<TabularNumber value={timer.tenths} />s</span>
+          </div>
+        ) : isPaused ? (
+          <div className="my-1 font-pixel text-4xl tabular-nums text-[#F28316]">
+            <TabularNumber value={Math.ceil((lot.paused_remaining_ms || 0) / 1000)} />
+            <span className="ml-1 text-lg text-[#F28316]">s</span>
+          </div>
+        ) : isSettled && lot.next_advance_at ? (
+          <div className="my-1 font-pixel text-4xl tabular-nums text-[#D7D7D7]">
+            <TabularNumber value={nextTimer.seconds} />
+            <span className="ml-1 text-lg text-[#D7D7D7]/50">s</span>
+          </div>
+        ) : (
+          <div className="my-1 font-pixel text-2xl uppercase text-[#D7D7D7]/80">
+            {lot.status}
+          </div>
+        )}
+        <div className="text-[11px] text-[#D7D7D7]/65">
+          {isBidding
+            ? `Each bid adds +${auction.bid_extension_seconds}s`
+            : isPaused
+              ? 'Waiting on the admin'
+              : isSettled && !auction.auto_advance
+                ? 'Auto-advance is off'
+                : `Next min ${formatMoney(minBid, auction)}`}
+        </div>
+      </div>
+
+      {showProgress && (
+        <div className="relative mt-1 h-2 overflow-hidden rounded-full bg-[#26211F]/80 sm:col-span-2">
+          <div
+            className={`h-full rounded-full transition-[width] duration-100 ${
+              isSettled
+                ? 'bg-[#E15F03]/15'
+                : urgent
+                  ? 'bg-[#E15F03]'
+                  : 'bg-gradient-to-r from-[#E15F03] to-[#F28316]'
+            }`}
+            style={{
+              width: `${Math.max(1, (isSettled ? nextTimer.progress : timer.progress) * 100)}%`,
+            }}
+          />
+        </div>
+      )}
+    </>
+  );
+}
+
 export default function LiveAuctionPage() {
   const { state, loading, service } = useAuction();
   const { viewer } = useAuth();
@@ -42,7 +160,7 @@ export default function LiveAuctionPage() {
   const [customBid, setCustomBid] = useState('');
   const [busy, setBusy] = useState(false);
   const [soundOn, setSoundOn] = useState(false);
-  const lastBeepRef = useRef(-1);
+  const [urgent, setUrgent] = useState(false);
   const lastLotStatusRef = useRef<string | null>(null);
 
   const auction = state?.auction ?? null;
@@ -59,33 +177,6 @@ export default function LiveAuctionPage() {
   const isBidding = auction?.status === 'live' && lot?.status === 'bidding';
   const isPaused = auction?.status === 'live' && lot?.status === 'paused';
   const isSettled = lot?.status === 'sold' || lot?.status === 'unsold';
-
-  const timer = useCountdown(
-    isBidding ? lot?.ends_at : null,
-    auction?.bid_timer_seconds || 15,
-    !isBidding,
-  );
-
-  const advanceDisplaySeconds = lot?.status === 'sold'
-    ? (auction?.sold_display_seconds || 6)
-    : (auction?.unsold_display_seconds || 3);
-  const nextTimer = useCountdown(
-    isSettled ? lot?.next_advance_at : null,
-    advanceDisplaySeconds,
-    !isSettled || !lot?.next_advance_at,
-  );
-
-  // Optional audio feedback for final 3 seconds and gavel.
-  useEffect(() => {
-    if (!soundOn || !isBidding) {
-      lastBeepRef.current = -1;
-      return;
-    }
-    if (timer.seconds > 0 && timer.seconds <= 3 && timer.seconds !== lastBeepRef.current) {
-      lastBeepRef.current = timer.seconds;
-      playTone(timer.seconds === 1 ? 880 : 520, 0.09);
-    }
-  }, [soundOn, isBidding, timer.seconds]);
 
   useEffect(() => {
     const statusKey = lot ? `${lot.id}:${lot.status}` : null;
@@ -173,8 +264,6 @@ export default function LiveAuctionPage() {
       </div>
     );
   }
-
-  const urgent = isBidding && timer.seconds <= 3;
 
   return (
     <div className="page-enter mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
@@ -360,69 +449,17 @@ export default function LiveAuctionPage() {
                   </div>
                 </div>
 
-                {/* Countdown box */}
-                <div
-                  className={`flex flex-col justify-between rounded-2xl border p-4 sm:p-5 ${
-                    urgent
-                      ? 'border-[#E15F03]/50 bg-[#E15F03]/15'
-                      : isPaused
-                        ? 'border-[#F28316]/40 bg-[#E15F03]/15'
-                        : 'border-[#D7D7D7]/10 bg-[#14110F]/65'
-                  }`}
-                >
-                  <div className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#D7D7D7]/65">
-                    <Timer size={12} className={urgent ? 'text-[#F28316]' : ''} />
-                    {isBidding ? 'Time remaining' : isPaused ? 'Frozen at' : isSettled ? 'Next lot in' : 'Clock'}
-                  </div>
-                  {isBidding ? (
-                    <div className={`my-1 font-pixel text-4xl tabular-nums sm:text-5xl ${urgent ? 'text-[#F28316] pulse-soft' : 'text-[#D7D7D7]'}`}>
-                      <TabularNumber value={timer.seconds} />
-                      <span className="ml-1 text-lg text-[#D7D7D7]/50">.<TabularNumber value={timer.tenths} />s</span>
-                    </div>
-                  ) : isPaused ? (
-                    <div className="my-1 font-pixel text-4xl tabular-nums text-[#F28316]">
-                      <TabularNumber value={Math.ceil((lot.paused_remaining_ms || 0) / 1000)} />
-                      <span className="ml-1 text-lg text-[#F28316]">s</span>
-                    </div>
-                  ) : isSettled && lot.next_advance_at ? (
-                    <div className="my-1 font-pixel text-4xl tabular-nums text-[#D7D7D7]">
-                      <TabularNumber value={nextTimer.seconds} />
-                      <span className="ml-1 text-lg text-[#D7D7D7]/50">s</span>
-                    </div>
-                  ) : (
-                    <div className="my-1 font-pixel text-2xl uppercase text-[#D7D7D7]/80">
-                      {lot.status}
-                    </div>
-                  )}
-                  <div className="text-[11px] text-[#D7D7D7]/65">
-                    {isBidding
-                      ? `Each bid adds +${auction.bid_extension_seconds}s`
-                      : isPaused
-                        ? 'Waiting on the admin'
-                        : isSettled && !auction.auto_advance
-                          ? 'Auto-advance is off'
-                          : `Next min ${formatMoney(minBid, auction)}`}
-                  </div>
-                </div>
+                <LiveCountdownPanel
+                  auction={auction}
+                  lot={lot}
+                  isBidding={isBidding}
+                  isPaused={isPaused}
+                  isSettled={isSettled}
+                  soundOn={soundOn}
+                  minBid={minBid}
+                  onUrgentChange={setUrgent}
+                />
               </div>
-
-              {/* Progress bar */}
-              {(isBidding || (isSettled && lot.next_advance_at)) && (
-                <div className="relative mt-4 h-2 overflow-hidden rounded-full bg-[#26211F]/80">
-                  <div
-                    className={`h-full rounded-full transition-[width] duration-100 ${
-                      isSettled
-                        ? 'bg-[#E15F03]/15'
-                        : urgent
-                          ? 'bg-[#E15F03]'
-                          : 'bg-gradient-to-r from-[#E15F03] to-[#F28316]'
-                    }`}
-                    style={{
-                      width: `${Math.max(1, (isSettled ? nextTimer.progress : timer.progress) * 100)}%`,
-                    }}
-                  />
-                </div>
-              )}
 
               {/* LEADER BIDDING DESK */}
               {viewer?.role === 'leader' && myTeam && (

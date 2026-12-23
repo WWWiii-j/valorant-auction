@@ -29,7 +29,7 @@ function NavBrand() {
       />
       <span className="min-w-0 leading-none">
         <span className="block whitespace-nowrap font-pixel text-[18px] uppercase leading-none tracking-[0.1em] text-[#D7D7D7] sm:text-[20px] lg:text-[22px]">VALORANT</span>
-        <span className="mt-1 hidden whitespace-nowrap text-[9px] font-extrabold uppercase tracking-[0.2em] text-[#F28316] lg:block">Auction League</span>
+        <span className="mt-1 block whitespace-nowrap text-[9px] font-extrabold uppercase tracking-[0.2em] text-[#F28316]">Auction League</span>
       </span>
     </Link>
   );

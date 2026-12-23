@@ -21,7 +21,7 @@ export function HeroWireframeOrb() {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none absolute inset-0 z-0 flex items-center justify-center overflow-hidden"
+      className="hero-wireframe-orb-stage pointer-events-none absolute inset-0 z-0 flex items-center justify-center overflow-hidden"
     >
       <svg
         viewBox="0 0 640 640"

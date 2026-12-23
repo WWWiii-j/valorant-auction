@@ -1,4 +1,4 @@
-import { forwardRef, memo, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
+import { forwardRef, memo, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { motion, useReducedMotion } from 'motion/react';
@@ -10,7 +10,7 @@ import { CountUp, HeroItem, HeroStagger } from '../components/MotionPrimitives';
 import { TabularNumber } from '../components/TabularNumber';
 import { HeroWireframeOrb } from '../components/HeroWireframeOrb';
 import { scrollToElement } from '../lib/smoothScroll';
-import { ROLE_LABELS } from '../types';
+import { ROLE_LABELS, type Team } from '../types';
 import { cn, formatMoney, formatNumber } from '../lib/format';
 
 function ClubLogoShowcase() {
@@ -207,13 +207,42 @@ const STORY_STEPS = [
 ];
 
 const SAMPLE_PLAYER = { name: 'Akshith', ign: 'AKSHITH', college: 'GITAM Vizag', rank: 'Silver', role: 'Duelist', basePrice: 50 };
-const SAMPLE_BIDS = [
-  { team: 'Ascent Five', short: 'ASC', color: '#D7D7D7', textColor: '#14110F', amount: 60 },
-  { team: 'Nova Core', short: 'NVA', color: '#F28316', textColor: '#14110F', amount: 70 },
-  { team: 'Ascent Five', short: 'ASC', color: '#D7D7D7', textColor: '#14110F', amount: 80 },
-  { team: 'Team Inferno', short: 'INF', color: '#E15F03', textColor: '#14110F', amount: 90 },
-];
-const WINNING_BID = SAMPLE_BIDS[SAMPLE_BIDS.length - 1];
+interface StoryBid {
+  team: string;
+  short: string;
+  color: string;
+  textColor: string;
+  amount: number;
+}
+const STORY_BID_AMOUNTS = [60, 70, 80, 90];
+
+// Story demo bids use the teams the admin added in the admin console.
+function buildStoryBids(teams: Team[]): StoryBid[] {
+  const active = teams.filter((team) => team.is_active);
+  const source = active.length > 0 ? active : teams;
+  if (source.length === 0) {
+    return STORY_BID_AMOUNTS.map((amount, index) => {
+      const letter = String.fromCharCode(65 + index);
+      return {
+        team: `Team ${letter}`,
+        short: `T${letter}`,
+        color: index % 2 === 0 ? '#D7D7D7' : '#F28316',
+        textColor: '#14110F',
+        amount,
+      };
+    });
+  }
+  return STORY_BID_AMOUNTS.map((amount, index) => {
+    const team = source[index % source.length];
+    return {
+      team: team.name,
+      short: team.short_name,
+      color: team.primary_color,
+      textColor: team.secondary_color,
+      amount,
+    };
+  });
+}
 const STORY_BID_THRESHOLDS = [0.14, 0.34, 0.54, 0.74];
 const STORY_START_TIMER = 8;
 const STORY_BID_EXTENSION = 3;
@@ -243,7 +272,7 @@ function formatStoryClock(totalSeconds: number): string {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
-function buildStoryFrame(t: number) {
+function buildStoryFrame(t: number, bids: StoryBid[]) {
   const u1 = clamp01(t);
   const u2 = clamp01(t - 1);
   const u3 = clamp01(t - 2);
@@ -257,7 +286,7 @@ function buildStoryFrame(t: number) {
   let timerCount = 0;
   let timerPop = 0;
 
-  const bids = SAMPLE_BIDS.map((bid, index) => {
+  const bidChips = bids.map((bid, index) => {
     const threshold = STORY_BID_THRESHOLDS[index];
     const c = clamp01((u2 - threshold) / 0.14);
     const eased = easeOutCubic(c);
@@ -273,7 +302,7 @@ function buildStoryFrame(t: number) {
       active: false,
     };
   });
-  bids.forEach((bid, index) => { bid.active = index === leaderIndex; });
+  bidChips.forEach((bid, index) => { bid.active = index === leaderIndex; });
 
   const timerBefore = STORY_START_TIMER + timerCount * STORY_BID_EXTENSION;
   const timerDown = clamp01(u3 / 0.28);
@@ -298,7 +327,7 @@ function buildStoryFrame(t: number) {
     rise,
     spotlight,
     basePrice,
-    bids,
+    bids: bidChips,
     amount,
     leaderIndex,
     timer,
@@ -328,7 +357,7 @@ interface AuctionSceneHandle {
   update: (t: number, focus: number) => void;
 }
 
-const AuctionScene = memo(forwardRef<AuctionSceneHandle>(function AuctionScene(_props, ref) {
+const AuctionScene = memo(forwardRef<AuctionSceneHandle, { bids: StoryBid[] }>(function AuctionScene({ bids }, ref) {
   const spotlightRef = useRef<HTMLDivElement>(null);
   const timerBadgeRef = useRef<HTMLDivElement>(null);
   const timerTextRef = useRef<HTMLSpanElement>(null);
@@ -345,10 +374,10 @@ const AuctionScene = memo(forwardRef<AuctionSceneHandle>(function AuctionScene(_
   const amountValueRef = useRef<HTMLSpanElement>(null);
   const flashRef = useRef<HTMLDivElement>(null);
   const bidRefs = useRef<Array<HTMLDivElement | null>>([]);
-  const bidActiveRef = useRef<boolean[]>(SAMPLE_BIDS.map(() => false));
+  const bidActiveRef = useRef<boolean[]>(bids.map(() => false));
 
   const apply = (t: number, focus: number) => {
-    const frame = buildStoryFrame(t);
+    const frame = buildStoryFrame(t, bids);
     const focusStep = Math.max(0, Math.min(2, focus));
     const cardSlideScale = frame.cardScale * (1 - 0.5 * frame.slide);
     const timerSeconds = Math.max(0, Math.ceil(frame.timer - 0.0001));
@@ -401,12 +430,14 @@ const AuctionScene = memo(forwardRef<AuctionSceneHandle>(function AuctionScene(_
     });
   };
 
-  useImperativeHandle(ref, () => ({ update: apply }), []);
+  useImperativeHandle(ref, () => ({ update: apply }), [bids]);
   useLayoutEffect(() => {
+    bidActiveRef.current = bids.map(() => false);
     apply(0, 0);
-  }, []);
+  }, [bids]);
 
-  const initialTimer = Math.max(0, Math.ceil(buildStoryFrame(0).timer - 0.0001));
+  const initialTimer = Math.max(0, Math.ceil(buildStoryFrame(0, bids).timer - 0.0001));
+  const winningBid = bids[bids.length - 1];
 
   return (
     <div className="relative aspect-[4/3] w-full select-none overflow-hidden rounded-3xl border border-[#D7D7D7]/10 bg-[#14110F] shadow-[0_30px_70px_-40px_rgba(20,17,15,0.85)]">
@@ -462,11 +493,11 @@ const AuctionScene = memo(forwardRef<AuctionSceneHandle>(function AuctionScene(_
         >
           <span
             className="flex h-7 w-7 items-center justify-center rounded-md border border-[#D7D7D7]/20 font-pixel text-[7px] sm:h-9 sm:w-9 sm:text-[9px]"
-            style={{ backgroundColor: WINNING_BID.color, color: WINNING_BID.textColor }}
+            style={{ backgroundColor: winningBid.color, color: winningBid.textColor }}
           >
-            {WINNING_BID.short}
+            {winningBid.short}
           </span>
-          <span className="font-pixel text-[8px] text-[#F28316] sm:text-[10px]">PTS <TabularNumber value={WINNING_BID.amount} /></span>
+          <span className="font-pixel text-[8px] text-[#F28316] sm:text-[10px]">PTS <TabularNumber value={winningBid.amount} /></span>
         </div>
       </div>
 
@@ -523,7 +554,7 @@ const AuctionScene = memo(forwardRef<AuctionSceneHandle>(function AuctionScene(_
           </div>
         </div>
         <div className="flex flex-col gap-[5%]">
-          {SAMPLE_BIDS.map((bid, index) => (
+          {bids.map((bid, index) => (
             <div
               key={`${bid.short}-${index}`}
               ref={(el) => { bidRefs.current[index] = el; }}
@@ -570,18 +601,29 @@ function useMediaQuery(query: string): boolean {
 }
 
 function StoryHeading() {
+  const { state } = useAuction();
+  const count = (state?.teams ?? []).filter((team) => team.is_active).length;
   return (
     <div className="max-w-2xl">
       <div className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-[#F28316]">How it works</div>
-      <h2 className="mt-3 font-pixel text-2xl uppercase leading-snug text-[#D7D7D7] sm:text-3xl">Ten teams, one table, every number in the open.</h2>
+      <h2 className="mt-3 font-pixel text-2xl uppercase leading-snug text-[#D7D7D7] sm:text-3xl">
+        {count > 0 ? `${count} teams, one table, every number in the open.` : 'One table, every number in the open.'}
+      </h2>
     </div>
   );
+}
+
+function useStoryBids(): StoryBid[] {
+  const { state } = useAuction();
+  const teams = state?.teams;
+  return useMemo(() => buildStoryBids(teams ?? []), [teams]);
 }
 
 function DesktopStory() {
   const trackRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<AuctionSceneHandle>(null);
   const [activeStep, setActiveStep] = useState(0);
+  const bids = useStoryBids();
 
   useLayoutEffect(() => {
     const track = trackRef.current;
@@ -675,7 +717,7 @@ function DesktopStory() {
                 </ol>
               </div>
               <div className="mx-auto w-full max-w-[640px]">
-                <AuctionScene ref={sceneRef} />
+                <AuctionScene ref={sceneRef} bids={bids} />
               </div>
             </div>
           </div>
@@ -685,7 +727,102 @@ function DesktopStory() {
   );
 }
 
-function StackedStoryStep({ item, index, staticFinal }: { item: (typeof STORY_STEPS)[number]; index: number; staticFinal: boolean }) {
+function MobileStory() {
+  const trackRef = useRef<HTMLDivElement>(null);
+  const sceneRef = useRef<AuctionSceneHandle>(null);
+  const [activeStep, setActiveStep] = useState(0);
+  const bids = useStoryBids();
+
+  useLayoutEffect(() => {
+    const track = trackRef.current;
+    if (!track) return;
+    let lastStep = 0;
+    const apply = (progress: number) => {
+      const beat = getStoryBeat(clamp01(progress));
+      sceneRef.current?.update(beat.timeline, beat.activeStep);
+      if (beat.activeStep !== lastStep) {
+        lastStep = beat.activeStep;
+        setActiveStep(beat.activeStep);
+      }
+    };
+    const trigger = ScrollTrigger.create({
+      trigger: track,
+      start: 'top top+=64',
+      end: 'bottom bottom',
+      invalidateOnRefresh: true,
+      onUpdate: (self) => apply(self.progress),
+      onRefresh: (self) => apply(self.progress),
+    });
+    apply(trigger.progress);
+    return () => trigger.kill();
+  }, []);
+
+  const current = STORY_STEPS[activeStep];
+
+  return (
+    <section className="mx-auto max-w-7xl px-4 pt-20 lg:hidden">
+      <div ref={trackRef} className="relative h-[260svh]">
+        <div className="sticky top-16 flex h-[calc(100svh-4rem)] flex-col justify-center overflow-hidden pb-2">
+          <StoryHeading />
+
+          <div className="mt-4 flex items-center justify-between">
+            <div className="font-pixel text-[11px] uppercase tracking-[0.16em] text-[#D7D7D7]/50">
+              Step <span className="text-[#F28316]">{String(activeStep + 1).padStart(2, '0')}</span> / 03
+            </div>
+            <div className="flex items-center gap-1.5">
+              {STORY_STEPS.map((item, index) => (
+                <span
+                  key={item.step}
+                  className={cn(
+                    'h-1 rounded-full transition-all duration-500',
+                    index === activeStep ? 'w-7 bg-[#E15F03]' : index < activeStep ? 'w-3 bg-[#E15F03]/50' : 'w-3 bg-[#D7D7D7]/15',
+                  )}
+                />
+              ))}
+            </div>
+          </div>
+
+          <div className="mx-auto mt-4 w-full max-w-[520px]">
+            <AuctionScene ref={sceneRef} bids={bids} />
+          </div>
+
+          <div className="mt-4 grid grid-cols-3 gap-1.5" role="list" aria-label="Auction steps">
+            {STORY_STEPS.map((item, index) => {
+              const active = index === activeStep;
+              return (
+                <div
+                  key={item.step}
+                  role="listitem"
+                  aria-current={active ? 'step' : undefined}
+                  className={cn(
+                    'rounded-xl border px-2 py-1.5 text-center font-pixel text-[10px] uppercase leading-tight tracking-wide transition-all duration-500',
+                    active
+                      ? 'border-[#E15F03]/60 bg-[#26211F]/85 text-[#D7D7D7]'
+                      : 'border-[#D7D7D7]/10 bg-transparent text-[#D7D7D7]/45',
+                  )}
+                >
+                  {item.title}
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="mt-3 rounded-2xl border border-[#D7D7D7]/10 bg-[#26211F]/70 p-3.5">
+            <div className="flex items-center gap-2">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#E15F03]/50 bg-[#E15F03]/15 text-[#F28316]">
+                <current.icon size={14} />
+              </span>
+              <h3 className="font-pixel text-[12px] uppercase tracking-wide text-[#D7D7D7]">{current.title}</h3>
+            </div>
+            <p className="mt-2 text-[13px] leading-relaxed text-[#D7D7D7]/70">{current.text}</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function StackedStoryStep({ item, index, staticFinal, bids }: { item: (typeof STORY_STEPS)[number]; index: number; staticFinal: boolean; bids: StoryBid[] }) {
   const ref = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<AuctionSceneHandle>(null);
 
@@ -716,7 +853,7 @@ function StackedStoryStep({ item, index, staticFinal }: { item: (typeof STORY_ST
     });
     apply(trigger.progress);
     return () => trigger.kill();
-  }, [index, staticFinal]);
+  }, [index, staticFinal, bids]);
 
   return (
     <div ref={ref} className="glass-soft overflow-hidden rounded-3xl p-5 sm:p-6">
@@ -733,22 +870,50 @@ function StackedStoryStep({ item, index, staticFinal }: { item: (typeof STORY_ST
         </div>
       </div>
       <div className="mx-auto mt-5 w-full max-w-[560px]">
-        <AuctionScene ref={sceneRef} />
+        <AuctionScene ref={sceneRef} bids={bids} />
       </div>
     </div>
   );
 }
 
 function StackedStory({ staticFinal }: { staticFinal: boolean }) {
+  const bids = useStoryBids();
   return (
     <section className="mx-auto max-w-7xl px-4 pt-20 sm:px-6 lg:px-8">
       <StoryHeading />
       <div className="mt-8 space-y-5">
         {STORY_STEPS.map((item, index) => (
-          <StackedStoryStep key={item.step} item={item} index={index} staticFinal={staticFinal} />
+          <StackedStoryStep key={item.step} item={item} index={index} staticFinal={staticFinal} bids={bids} />
         ))}
       </div>
     </section>
+  );
+}
+
+function HeroCopySkeleton() {
+  return (
+    <div aria-hidden="true" className="animate-pulse">
+      <div className="h-8 w-72 max-w-full rounded-full bg-[#26211F]/80" />
+      <div className="mt-5 h-5 w-52 max-w-[60%] rounded bg-[#26211F]/70" />
+      <div className="mt-3 space-y-3">
+        <div className="h-10 w-[92%] rounded-lg bg-[#26211F]/80 sm:h-14" />
+        <div className="h-10 w-[80%] rounded-lg bg-[#26211F]/80 sm:h-14" />
+        <div className="h-10 w-[68%] rounded-lg bg-[#26211F]/80 sm:h-14" />
+      </div>
+      <div className="mt-6 space-y-2.5">
+        <div className="h-4 w-full max-w-xl rounded bg-[#26211F]/65" />
+        <div className="h-4 w-[84%] max-w-lg rounded bg-[#26211F]/65" />
+      </div>
+      <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+        <div className="h-12 w-full max-w-[232px] rounded-2xl bg-[#26211F]/80" />
+        <div className="h-12 w-full max-w-[142px] rounded-2xl bg-[#26211F]/60" />
+      </div>
+      <div className="mt-9 grid max-w-lg grid-cols-3 gap-3">
+        {[0, 1, 2].map((item) => (
+          <div key={item} className="h-[74px] rounded-2xl border border-[#D7D7D7]/10 bg-[#26211F]/55" />
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -793,7 +958,8 @@ function FloatingRegisterPrompt({ hidden, onJump }: { hidden: boolean; onJump: (
 }
 
 export default function LandingPage() {
-  const { state } = useAuction();
+  const { state, loading } = useAuction();
+  const heroReady = Boolean(state) || !loading;
   const auction = state?.auction;
   const teams = state?.teams || [];
   const pool = state?.pool || [];
@@ -845,6 +1011,10 @@ export default function LandingPage() {
         <div className="pointer-events-none absolute left-1/2 top-[-20rem] z-0 h-[34rem] w-[58rem] -translate-x-1/2 bg-[radial-gradient(ellipse_at_center,rgba(225,95,3,0.14),rgba(225,95,3,0.04)_42%,transparent_72%)]" />
         <div className="relative z-10 mx-auto grid max-w-7xl items-center gap-10 px-4 pb-14 pt-10 sm:px-6 sm:pb-20 sm:pt-16 lg:grid-cols-[1.15fr_0.85fr] lg:gap-12 lg:px-8 lg:pt-20">
           <HeroStagger className="order-2 max-w-3xl lg:order-1">
+            {!heroReady ? (
+              <HeroCopySkeleton />
+            ) : (
+              <>
             <HeroItem>
               <div className="inline-flex items-center gap-2 rounded-full border border-[#D7D7D7]/15 bg-[#26211F]/55 px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#D7D7D7]/80">
                 <Trophy size={12} className="text-[#F28316]" />
@@ -899,6 +1069,8 @@ export default function LandingPage() {
                 ))}
               </div>
             </HeroItem>
+              </>
+            )}
           </HeroStagger>
           <ClubLogoShowcase />
         </div>
@@ -930,7 +1102,7 @@ export default function LandingPage() {
       ) : isDesktop ? (
         <DesktopStory />
       ) : (
-        <StackedStory staticFinal={false} />
+        <MobileStory />
       )}
 
       {/* TEAMS + SIGNINGS */}

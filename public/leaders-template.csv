@@ -1,0 +1,4 @@
+display_name,email,phone,college,team,status,password,photo_url
+Arjun Mehta,arjun.leader@gitam.example,+91 9811111111,GITAM Vizag,Team Inferno,active,leader123,
+Sneha Rao,sneha.leader@gitam.example,+91 9822222222,GITAM Vizag,NVA,active,leader123,
+Rahul Verma,rahul.leader@gitam.example,+91 9833333333,GITAM Vizag,Ascent Five,invited,,

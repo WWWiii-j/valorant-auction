@@ -446,6 +446,10 @@ textarea.field { resize: vertical; min-height: 88px; }
 }
 
 @media (max-width: 639px) {
+  .hero-wireframe-orb-stage {
+    transform: translateY(-36px);
+  }
+
   .hero-wireframe-orb {
     height: min(36%, 68vw);
     max-height: 320px;
