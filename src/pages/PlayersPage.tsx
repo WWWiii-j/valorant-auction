@@ -230,65 +230,65 @@ export default function PlayersPage() {
                         ) : (
                           <>
                             <User size={28} className="text-slate-400/70" />
-                            <span className="absolute bottom-1 right-1.5 font-pixel text-[10px] font-bold tracking-wider text-[#FF7A00]">
+                            <span className="absolute bottom-1 right-1.5 font-pixel text-xs font-bold tracking-wider text-[#FF7A00]">
                               {letterTag}
                             </span>
                           </>
                         )}
                       </div>
                       <div className="min-w-0">
-                        <div className="truncate font-pixel text-base uppercase tracking-wide text-white group-hover:text-[#FF7A00]">
+                        <div className="truncate font-pixel text-lg uppercase tracking-wide text-white group-hover:text-[#FF7A00]">
                           {entry.player.ign}
                         </div>
-                        <div className="mt-0.5 truncate text-sm text-slate-300/80">{entry.player.full_name}</div>
-                        <div className="truncate text-xs text-slate-400/75">{entry.player.college}</div>
+                        <div className="mt-0.5 truncate text-base text-slate-300/80">{entry.player.full_name}</div>
+                        <div className="truncate text-sm text-slate-400/75">{entry.player.college}</div>
                       </div>
                     </div>
                     <StatusPill status={entry.pool_status} />
                   </div>
 
                   {/* Rank Badge & Role Tags */}
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider ${roleMeta.badge}`}>
-                      <RoleIcon size={10} />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1 text-xs font-extrabold uppercase tracking-wider ${roleMeta.badge}`}>
+                      <RoleIcon size={12} />
                       {ROLE_LABELS[entry.player.role]}
                     </span>
                     {entry.player.secondary_role && (
-                      <span className="inline-flex items-center rounded border border-white/15 bg-white/5 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-300">
+                      <span className="inline-flex items-center rounded border border-white/15 bg-white/5 px-2.5 py-1 text-xs font-bold uppercase tracking-wider text-slate-300">
                         + {ROLE_LABELS[entry.player.secondary_role]}
                       </span>
                     )}
-                    <span className="inline-flex items-center gap-1.5 rounded border border-white/15 bg-[#0B0E14]/85 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-200">
+                    <span className="inline-flex items-center gap-1.5 rounded border border-white/15 bg-[#0B0E14]/85 px-2.5 py-1 text-xs font-bold uppercase tracking-wider text-slate-200">
                       {rank.iconPath && (
                         <img
                           src={rank.iconPath}
                           alt={rank.label}
-                          className="h-3.5 w-3.5 object-contain"
+                          className="h-4 w-4 object-contain"
                           loading="lazy"
                         />
                       )}
                       {rank.label}
                     </span>
-                    <span className="rounded border border-white/10 bg-[#0B0E14]/70 px-1.5 py-0.5 font-pixel text-[9px] text-slate-400">
+                    <span className="rounded border border-white/10 bg-[#0B0E14]/70 px-2 py-1 font-pixel text-[11px] text-slate-400">
                       #{String(entry.lot_order).padStart(2, '0')}
                     </span>
                   </div>
 
                   {/* Tracker.gg Badge Row */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 bg-[#0B0E14]/65 px-2.5 py-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 bg-[#0B0E14]/65 px-3 py-2">
                     <TrackerButton
                       url={entry.player.tracker_url}
                       onClick={(e) => e.stopPropagation()}
-                      className="!rounded-md !border-[#FF4655]/45 !bg-[#FF4655]/15 !px-2.5 !py-1 !text-[9px] !text-[#FF7A85] hover:!bg-[#FF4655]/25"
+                      className="!rounded-md !border-[#FF4655]/45 !bg-[#FF4655]/15 !px-3 !py-1.5 !text-[11px] !text-[#FF7A85] hover:!bg-[#FF4655]/25"
                     />
                     {!isValidTrackerUrl(entry.player.tracker_url) && (
-                      <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                      <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                         No Tracker Linked
                       </span>
                     )}
-                    <div className="ml-auto flex items-center gap-1.5 text-[10px] font-semibold text-slate-300/80">
+                    <div className="ml-auto flex items-center gap-1.5 text-xs font-semibold text-slate-300/80">
                       {entry.player.kd != null && (
-                        <span className="font-pixel text-[10px] text-white">{entry.player.kd.toFixed(2)} K/D</span>
+                        <span className="font-pixel text-xs text-white">{entry.player.kd.toFixed(2)} K/D</span>
                       )}
                       {entry.player.peak_rank && (
                         <span className="truncate">{entry.player.kd != null ? '• ' : ''}Peak: {entry.player.peak_rank}</span>
@@ -304,22 +304,22 @@ export default function PlayersPage() {
 
                   {/* Bottom Card Bar */}
                   <div className="mt-auto flex items-center justify-between gap-2 border-t border-white/10 pt-3.5">
-                    <div className="inline-flex items-center gap-1.5 rounded-full border border-[#FF7A00]/45 bg-gradient-to-r from-[#FF4655]/20 to-[#FF7A00]/20 px-3.5 py-1.5 shadow-[0_0_16px_rgba(255,122,0,0.2)]">
-                      <span className="text-[10px] font-normal uppercase tracking-[0.12em] text-[#FFA94D]">
+                    <div className="inline-flex items-center gap-2 rounded-full border border-[#FF7A00]/45 bg-gradient-to-r from-[#FF4655]/20 to-[#FF7A00]/20 px-4 py-1.5 shadow-[0_0_16px_rgba(255,122,0,0.2)]">
+                      <span className="text-xs font-normal uppercase tracking-[0.12em] text-[#FFA94D]">
                         {entry.pool_status === 'sold' ? 'Sold:' : 'Base Price:'}
                       </span>
-                      <span className="text-xs font-normal tabular-nums text-white">
+                      <span className="text-sm font-normal tabular-nums text-white">
                         {formatMoney(entry.pool_status === 'sold' ? entry.sale_price : entry.base_price, auction)}
                       </span>
                     </div>
 
                     {team ? (
                       <div className="flex items-center gap-2">
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-200">{team.short_name}</span>
+                        <span className="text-xs font-bold uppercase tracking-wider text-slate-200">{team.short_name}</span>
                         <TeamLogo team={team} size="xs" />
                       </div>
                     ) : (
-                      <span className={`inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.12em] ${
+                      <span className={`inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-[0.12em] ${
                         entry.pool_status === 'active'
                           ? 'text-[#FF4655]'
                           : entry.pool_status === 'unsold'
