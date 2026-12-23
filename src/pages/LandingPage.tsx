@@ -127,18 +127,19 @@ function HeroAuctionCountdown({
 
   useEffect(() => {
     setRemaining(computeAuctionCountdown(scheduledStartAt));
-    if (!scheduledStartAt || isEnded) return;
+    if (!scheduledStartAt) return;
     const id = window.setInterval(() => {
       setRemaining(computeAuctionCountdown(scheduledStartAt));
     }, 1000);
     return () => window.clearInterval(id);
-  }, [scheduledStartAt, isEnded]);
+  }, [scheduledStartAt]);
 
   const pad = (n: number) => String(n).padStart(2, '0');
   const cardClass = 'inline-block w-full max-w-lg rounded-2xl border border-[#F28316]/30 bg-[#26211F]/70 p-4 sm:p-5';
-  // The auction-day countdown wins over the live lot timer while the start time is in the future.
+  // The auction-day countdown wins over every other state while the start time is in the future.
   const hasFutureStart = Boolean(remaining && remaining.diff > 0);
-  const showDateCard = !isEnded && (hasFutureStart || !isLive);
+  const hasScheduledDate = Boolean(scheduledStartAt) && remaining !== null;
+  const showDateCard = hasFutureStart || (!isLive && (hasScheduledDate || !isEnded));
 
   const dateCard = showDateCard ? (
     <div className={cardClass}>
