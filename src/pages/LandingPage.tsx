@@ -370,9 +370,9 @@ function HeroAuctionCountdown({
 }
 
 const STORY_STEPS = [
-  { icon: Timer, step: '01', title: 'A player steps up', text: "Each player starts at a base price. Someone bids, and it's on. Want them? Go higher by at least the next increment." },
-  { icon: Gavel, step: '02', title: 'Captains fight it out', text: 'Team leaders bid from their own screens. Every bid adds time, so a last-second click won\'t steal anyone.' },
-  { icon: Trophy, step: '03', title: 'Sold', text: 'Clock hits zero, top bid wins. The money comes out of the budget and the player is on the team.' },
+  { icon: Timer, step: '01', title: '45s Scouting Phase', text: 'Every player opens with a 45-second scouting window to review their rank, K/D, and Tracker.gg profile before bidding unlocks.' },
+  { icon: Gavel, step: '02', title: 'Captains fight it out', text: "Team leaders bid live from their own screens by at least the next increment. Every bid extends the clock, so a last-second click won't steal anyone." },
+  { icon: Trophy, step: '03', title: 'Sold', text: "Clock hits zero, top bid wins. Credits are deducted from the team's budget and the player joins the roster." },
 ];
 
 const SAMPLE_PLAYER = { name: 'Akshith', ign: 'AKSHITH', college: 'GITAM Vizag', rank: 'Silver', role: 'Duelist', basePrice: 50 };
