@@ -1,10 +1,22 @@
 import { createClient, type User } from 'npm:@supabase/supabase-js@2';
 
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-};
+const DEFAULT_ALLOWED_ORIGINS = ['https://valorant-auction.vercel.app'];
+
+function getCorsHeaders(req: Request): Record<string, string> {
+  const configured = (Deno.env.get('ALLOWED_ORIGINS') || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const allowlist = configured.length > 0 ? configured : DEFAULT_ALLOWED_ORIGINS;
+  const origin = req.headers.get('Origin') || '';
+  const allowedOrigin = allowlist.includes(origin) ? origin : allowlist[0];
+  return {
+    'Access-Control-Allow-Origin': allowedOrigin,
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Vary': 'Origin',
+  };
+}
 
 interface Body {
   leader_id?: string | null;
@@ -13,6 +25,7 @@ interface Body {
 }
 
 Deno.serve(async (req) => {
+  const corsHeaders = getCorsHeaders(req);
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
   }

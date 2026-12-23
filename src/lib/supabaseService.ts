@@ -7,6 +7,8 @@ import type {
 import type { AppService } from './service';
 import { normalizeTrackerUrl } from './tracker';
 
+const PUBLIC_PLAYER_COLS = 'id, full_name, ign, college, role, secondary_role, rank, peak_rank, main_agents, tracker_url, stats, photo_url, bio, is_active, created_at, updated_at';
+
 export class SupabaseService implements AppService {
   mode = 'supabase' as const;
   private client: SupabaseClient;
@@ -154,7 +156,7 @@ export class SupabaseService implements AppService {
     const [serverTimeRes, teamsRes, poolRes, leadersRes, lotsRes, actRes, viewer] = await Promise.all([
       this.client.rpc('get_server_time'),
       this.client.from('teams').select('*').eq('auction_id', auction.id).order('sort_order'),
-      this.client.from('auction_players').select('*, player:players(*)').eq('auction_id', auction.id).order('lot_order'),
+      this.client.from('auction_players').select(`*, player:players(${PUBLIC_PLAYER_COLS})`).eq('auction_id', auction.id).order('lot_order'),
       this.client.from('leaders').select('id, display_name, college, photo_url, team_id, status').eq('status', 'active').not('team_id', 'is', null),
       this.client.from('lots').select('*').eq('auction_id', auction.id).order('lot_number', { ascending: false }).limit(12),
       this.client.from('activity_events').select('*').eq('auction_id', auction.id).order('created_at', { ascending: false }).limit(80),
@@ -211,19 +213,26 @@ export class SupabaseService implements AppService {
     }
     this.knownLiveAuctionId = auction.status === 'live' ? auction.id : null;
     const id = auction.id;
-    const [serverTimeRes, teamsRes, poolRes, lotsRes, bidsRes, txRes, actRes, leadersRes, auditRes, viewer] = await Promise.all([
+    const [serverTimeRes, teamsRes, poolRes, lotsRes, bidsRes, txRes, actRes, leadersRes, contactsRes, auditRes, viewer] = await Promise.all([
       this.client.rpc('get_server_time'),
       this.client.from('teams').select('*').eq('auction_id', id).order('sort_order'),
-      this.client.from('auction_players').select('*, player:players(*)').eq('auction_id', id).order('lot_order'),
+      this.client.from('auction_players').select(`*, player:players(${PUBLIC_PLAYER_COLS})`).eq('auction_id', id).order('lot_order'),
       this.client.from('lots').select('*').eq('auction_id', id).order('lot_number', { ascending: false }).limit(200),
       this.client.from('bids').select('*').eq('auction_id', id).order('created_at', { ascending: false }).limit(400),
       this.client.from('transactions').select('*').eq('auction_id', id).order('created_at', { ascending: false }).limit(300),
       this.client.from('activity_events').select('*').eq('auction_id', id).order('created_at', { ascending: false }).limit(120),
       this.client.rpc('admin_list_leaders'),
+      this.client.rpc('admin_list_player_contacts'),
       this.client.from('audit_logs').select('*').eq('auction_id', id).order('created_at', { ascending: false }).limit(150),
       this.getViewer(),
     ]);
     if (leadersRes.error) throw new Error(leadersRes.error.message);
+    const contactMap = new Map<string, { contact_email: string; contact_phone: string }>();
+    if (Array.isArray(contactsRes.data)) {
+      for (const c of contactsRes.data as { id: string; contact_email?: string; contact_phone?: string }[]) {
+        contactMap.set(c.id, { contact_email: c.contact_email || '', contact_phone: c.contact_phone || '' });
+      }
+    }
     const serverNowIso = typeof serverTimeRes.data === 'string' && Number.isFinite(new Date(serverTimeRes.data).getTime())
       ? new Date(serverTimeRes.data).toISOString()
       : new Date().toISOString();
@@ -232,13 +241,18 @@ export class SupabaseService implements AppService {
       auctions,
       auction,
       teams: teamsRes.data || [],
-      pool: ((poolRes.data || []) as AuctionPlayerView[]).map((entry) => ({
-        ...entry,
-        player: {
-          ...entry.player,
-          kd: entry.player.kd ?? (entry.player as { stats?: { kd?: number | null } }).stats?.kd ?? null,
-        },
-      })),
+      pool: ((poolRes.data || []) as AuctionPlayerView[]).map((entry) => {
+        const contact = contactMap.get(entry.player.id);
+        return {
+          ...entry,
+          player: {
+            ...entry.player,
+            contact_email: contact?.contact_email ?? entry.player.contact_email ?? '',
+            contact_phone: contact?.contact_phone ?? entry.player.contact_phone ?? '',
+            kd: entry.player.kd ?? (entry.player as { stats?: { kd?: number | null } }).stats?.kd ?? null,
+          },
+        };
+      }),
       lots: lotsRes.data || [],
       bids: bidsRes.data || [],
       transactions: txRes.data || [],
@@ -344,7 +358,7 @@ export class SupabaseService implements AppService {
       playerFields.tracker_url = null;
     }
     const payload = { ...playerFields, stats: { kd: cleanKd } };
-    const { data, error } = await this.client.from('players').upsert(payload).select().single();
+    const { data, error } = await this.client.from('players').upsert(payload).select('id').single();
     if (error) throw new Error(error.message);
     if (auction_player_id) {
       const patch: { base_price?: number; lot_order?: number } = {};

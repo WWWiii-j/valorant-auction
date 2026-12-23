@@ -36,11 +36,31 @@ export default function SettingsTab({ state, service, refresh }: {
     if (state.auction) setForm(state.auction);
   }, [state.auction?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const normalizeRegistrationUrl = (raw: string): string => {
+    const value = raw.trim();
+    if (!value) return '';
+    try {
+      const candidate = /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(value) ? value : `https://${value}`;
+      const url = new URL(candidate);
+      return url.protocol === 'http:' || url.protocol === 'https:' ? url.toString() : '';
+    } catch {
+      return '';
+    }
+  };
+
   const handleSave = async (e: FormEvent) => {
     e.preventDefault();
+    const rawReg = (form.registration_url || '').trim();
+    const cleanReg = normalizeRegistrationUrl(rawReg);
+    if (rawReg && !cleanReg) {
+      toast.error('Registration link must be a valid http:// or https:// URL.');
+      return;
+    }
+    const nextForm = { ...form, registration_url: cleanReg };
+    setForm(nextForm);
     setBusy(true);
     try {
-      await service.saveAuction(form);
+      await service.saveAuction(nextForm);
       await refresh();
       toast.success('Auction settings saved');
     } catch (err) {

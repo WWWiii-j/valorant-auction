@@ -1097,8 +1097,14 @@ function HeroCopySkeleton() {
 function normalizeRegistrationUrl(raw: string): string {
   const value = raw.trim();
   if (!value) return '';
-  if (/^(https?:\/\/|mailto:|\/)/i.test(value)) return value;
-  return `https://${value}`;
+  try {
+    const candidate = /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(value) ? value : `https://${value}`;
+    const url = new URL(candidate);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return '';
+    return url.toString();
+  } catch {
+    return '';
+  }
 }
 
 function FloatingRegisterPrompt({ hidden, onJump }: { hidden: boolean; onJump: () => void }) {
