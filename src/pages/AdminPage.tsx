@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   KeyRound, LogOut, Radio, ReceiptText, Settings, ShieldAlert, Users, UserCog, Wallet,
@@ -31,8 +31,12 @@ export default function AdminPage() {
   const [state, setState] = useState<AdminState | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const inFlight = useRef(false);
+  const queued = useRef(false);
 
   const refresh = useCallback(async () => {
+    if (inFlight.current) { queued.current = true; return; }
+    inFlight.current = true;
     try {
       const next = await service.getAdminState();
       setState(next);
@@ -40,7 +44,9 @@ export default function AdminPage() {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not load admin console.');
     } finally {
+      inFlight.current = false;
       setLoading(false);
+      if (queued.current) { queued.current = false; window.setTimeout(() => { void refresh(); }, 80); }
     }
   }, [service]);
 

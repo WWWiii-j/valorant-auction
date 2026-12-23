@@ -176,7 +176,7 @@ function LiveCountdownPanel({
 }
 
 export default function LiveAuctionPage() {
-  const { state, loading, service } = useAuction();
+  const { state, loading, refresh, service } = useAuction();
   const { viewer } = useAuth();
   const toast = useToast();
 
@@ -252,8 +252,10 @@ export default function LiveAuctionPage() {
     setBusy(true);
     try {
       await service.placeBid(lot.id, amount);
+      await refresh();
       toast.success(`Bid placed: ${formatMoney(amount, auction)}`);
     } catch (err) {
+      await refresh().catch(() => {});
       toast.error(err instanceof Error ? err.message : 'That bid didn\'t go through.');
     } finally {
       setBusy(false);
@@ -275,6 +277,7 @@ export default function LiveAuctionPage() {
     setBusy(true);
     try {
       await fn();
+      await refresh();
       toast.success(label);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Action failed.');

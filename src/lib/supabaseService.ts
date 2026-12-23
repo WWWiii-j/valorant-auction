@@ -13,10 +13,13 @@ export class SupabaseService implements AppService {
   private listeners = new Set<() => void>();
   private authListeners = new Set<() => void>();
   private channelSeq = 0;
+  private cachedViewer: { loaded: boolean; value: Viewer | null } = { loaded: false, value: null };
+  private knownLiveAuctionId: string | null = null;
 
   constructor(url: string, anonKey: string) {
     this.client = createClient(url, anonKey);
     this.client.auth.onAuthStateChange(() => {
+      this.cachedViewer = { loaded: false, value: null };
       this.authListeners.forEach((fn) => fn());
       this.listeners.forEach((fn) => fn());
     });
@@ -46,26 +49,35 @@ export class SupabaseService implements AppService {
 
   async tick(): Promise<void> {
     try {
-      const { data, error } = await this.client
-        .from('auctions')
-        .select('id, status')
-        .order('created_at', { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      if (error || !data || data.status !== 'live') return;
-      await this.client.rpc('process_clock', { p_auction_id: data.id });
+      let auctionId = this.knownLiveAuctionId;
+      if (!auctionId) {
+        const { data, error } = await this.client
+          .from('auctions')
+          .select('id, status')
+          .order('created_at', { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        if (error || !data || data.status !== 'live') return;
+        auctionId = data.id;
+        this.knownLiveAuctionId = auctionId;
+      }
+      await this.client.rpc('process_clock', { p_auction_id: auctionId });
     } catch {
       /* transient network errors are ignored; next tick retries */
     }
   }
 
   async getViewer(): Promise<Viewer | null> {
+    if (this.cachedViewer.loaded) return this.cachedViewer.value;
     const { data: { user } } = await this.client.auth.getUser();
-    if (!user) return null;
+    if (!user) {
+      this.cachedViewer = { loaded: true, value: null };
+      return null;
+    }
     // Only trust server-controlled app_metadata.role, never user-editable user_metadata.
     const role = user.app_metadata?.role === 'admin' ? 'admin' : 'leader';
     if (role === 'admin') {
-      return {
+      const adminViewer: Viewer = {
         id: user.id,
         email: user.email || '',
         display_name: (user.user_metadata?.display_name as string) || 'Auction Admin',
@@ -75,14 +87,19 @@ export class SupabaseService implements AppService {
         team_name: null,
         status: 'active',
       };
+      this.cachedViewer = { loaded: true, value: adminViewer };
+      return adminViewer;
     }
     const { data: leader } = await this.client
       .from('leaders')
       .select('id, display_name, team_id, status, teams(name)')
       .eq('user_id', user.id)
       .maybeSingle();
-    if (!leader) return null;
-    return {
+    if (!leader) {
+      this.cachedViewer = { loaded: true, value: null };
+      return null;
+    }
+    const leaderViewer: Viewer = {
       id: user.id,
       email: user.email || '',
       display_name: leader.display_name,
@@ -92,6 +109,8 @@ export class SupabaseService implements AppService {
       team_name: (leader.teams as { name?: string } | null)?.name || null,
       status: leader.status,
     };
+    this.cachedViewer = { loaded: true, value: leaderViewer };
+    return leaderViewer;
   }
 
   async signIn(email: string, password: string): Promise<void> {
@@ -116,12 +135,14 @@ export class SupabaseService implements AppService {
     const { data: auction, error } = await auctionQuery;
     if (error) throw new Error(error.message);
     if (!auction) {
+      this.knownLiveAuctionId = null;
       return {
         auction: null, teams: [], pool: [], activeLot: null, activeLotBids: [],
         recentLots: [], activity: [], viewer: await this.getViewer(),
         server_now: new Date().toISOString(), mode: 'supabase',
       };
     }
+    this.knownLiveAuctionId = auction.status === 'live' ? auction.id : null;
 
     const [serverTimeRes, teamsRes, poolRes, leadersRes, lotsRes, actRes, viewer] = await Promise.all([
       this.client.rpc('get_server_time'),
@@ -227,20 +248,26 @@ export class SupabaseService implements AppService {
     await this.rpc('admin_delete_team', { p_team_id: teamId });
   }
   async clearTeamSquad(teamId: string) {
-    const admin = await this.getAdminState();
-    const squad = admin.pool.filter((entry) => entry.team_id === teamId);
-    if (squad.length === 0) throw new Error('This team has no players to clear.');
-    for (const entry of squad) {
-      const price = entry.sale_price ?? 0;
-      if (price > 0) {
-        await this.rpc('admin_adjust_budget', { p_team_id: teamId, p_delta: price, p_reason: 'Team squad cleared by admin' });
-      }
-      const { error } = await this.client
-        .from('auction_players')
-        .update({ pool_status: 'pending', team_id: null, sale_price: null })
-        .eq('id', entry.id);
-      if (error) throw new Error(error.message);
+    const { data: squad, error: fetchError } = await this.client
+      .from('auction_players')
+      .select('id, sale_price')
+      .eq('team_id', teamId);
+    if (fetchError) throw new Error(fetchError.message);
+    if (!squad || squad.length === 0) throw new Error('This team has no players to clear.');
+
+    const totalRefund = squad.reduce((sum, entry) => sum + (Number(entry.sale_price) || 0), 0);
+    if (totalRefund > 0) {
+      await this.rpc('admin_adjust_budget', {
+        p_team_id: teamId,
+        p_delta: totalRefund,
+        p_reason: 'Team squad cleared by admin',
+      });
     }
+    const { error } = await this.client
+      .from('auction_players')
+      .update({ pool_status: 'pending', team_id: null, sale_price: null })
+      .eq('team_id', teamId);
+    if (error) throw new Error(error.message);
   }
   async savePlayer(input: PlayerInput) {
     const { base_price, lot_order, auction_player_id, ...playerFields } = input;
@@ -270,13 +297,35 @@ export class SupabaseService implements AppService {
   async clearAllPlayers() {
     await this.rpc('admin_clear_all_players', {});
   }
+  private async getLatestAuctionMeta(): Promise<{ id: string; rank_base_prices?: Record<string, number>; nextOrder: number }> {
+    const { data: auction, error } = await this.client
+      .from('auctions')
+      .select('id, rank_base_prices')
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!auction) throw new Error('No active auction.');
+    const { data: lastRow, error: orderError } = await this.client
+      .from('auction_players')
+      .select('lot_order')
+      .eq('auction_id', auction.id)
+      .order('lot_order', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (orderError) throw new Error(orderError.message);
+    return {
+      id: auction.id,
+      rank_base_prices: auction.rank_base_prices as Record<string, number> | undefined,
+      nextOrder: (lastRow?.lot_order ?? 0) + 1,
+    };
+  }
+
   async addPlayerToAuction(playerId: string, basePrice = 50) {
-    const pub = await this.getPublicState();
-    if (!pub.auction) throw new Error('No active auction.');
-    const nextOrder = pub.pool.reduce((max, entry) => Math.max(max, entry.lot_order), 0) + 1;
+    const meta = await this.getLatestAuctionMeta();
     const { error } = await this.client.from('auction_players').insert({
-      auction_id: pub.auction.id, player_id: playerId, base_price: basePrice,
-      lot_order: nextOrder, pool_status: 'pending',
+      auction_id: meta.id, player_id: playerId, base_price: basePrice,
+      lot_order: meta.nextOrder, pool_status: 'pending',
     });
     if (error) throw new Error(error.message);
   }
@@ -289,45 +338,59 @@ export class SupabaseService implements AppService {
   }
   async randomizeQueue() { await this.rpc('randomize_queue', {}); }
   async importPlayers(rows: ImportPlayerRow[]): Promise<number> {
-    const pub = await this.getPublicState();
-    const rankPrices = pub.auction?.rank_base_prices;
-    let count = 0;
-    for (const row of rows) {
+    if (rows.length === 0) return 0;
+    const meta = await this.getLatestAuctionMeta();
+    const playerRows = rows.map((row) => ({
+      full_name: row.full_name,
+      ign: row.ign,
+      college: row.college,
+      role: (row.role?.toLowerCase() as PlayerInput['role']) || 'flex',
+      secondary_role: (row.secondary_role?.toLowerCase() as PlayerInput['secondary_role']) || null,
+      rank: row.rank || 'Unranked',
+      peak_rank: row.peak_rank || '',
+      main_agents: row.main_agents ? row.main_agents.split(/[;,/|]/).map((s) => s.trim()).filter(Boolean) : [],
+      tracker_url: normalizeTrackerUrl(row.tracker_url),
+      photo_url: row.photo_url || null,
+      bio: row.bio || '',
+      contact_email: row.contact_email || '',
+      contact_phone: row.contact_phone || '',
+      is_active: true,
+    }));
+    const { data: inserted, error: insertError } = await this.client
+      .from('players')
+      .insert(playerRows)
+      .select('id');
+    if (insertError) throw new Error(insertError.message);
+    const poolRows = (inserted || []).map((p, idx) => {
+      const row = rows[idx];
       const rank = row.rank || 'Unranked';
-      await this.savePlayer({
-        full_name: row.full_name,
-        ign: row.ign,
-        college: row.college,
-        role: (row.role?.toLowerCase() as PlayerInput['role']) || 'flex',
-        secondary_role: (row.secondary_role?.toLowerCase() as PlayerInput['secondary_role']) || null,
-        rank,
-        peak_rank: row.peak_rank,
-        main_agents: row.main_agents ? row.main_agents.split(/[;,/|]/).map((s) => s.trim()).filter(Boolean) : undefined,
-        tracker_url: normalizeTrackerUrl(row.tracker_url),
-        photo_url: row.photo_url || null,
-        bio: row.bio || '',
-        contact_email: row.contact_email || '',
-        contact_phone: row.contact_phone || '',
-        is_active: true,
-        base_price: row.base_price ?? basePriceForRank(rank, rankPrices),
-      });
-      count += 1;
+      return {
+        auction_id: meta.id,
+        player_id: p.id,
+        base_price: row.base_price ?? basePriceForRank(rank, meta.rank_base_prices),
+        lot_order: meta.nextOrder + idx,
+        pool_status: 'pending' as const,
+      };
+    });
+    if (poolRows.length > 0) {
+      const { error: poolError } = await this.client.from('auction_players').insert(poolRows);
+      if (poolError) throw new Error(poolError.message);
     }
-    return count;
+    return poolRows.length;
   }
   async applyRankBasePrices(): Promise<number> {
     const admin = await this.getAdminState();
     const rankPrices = admin.auction?.rank_base_prices;
-    let updated = 0;
-    for (const entry of admin.pool) {
-      if (entry.pool_status === 'active' || entry.pool_status === 'sold') continue;
-      const nextPrice = basePriceForRank(entry.player.rank, rankPrices);
-      if (entry.base_price !== nextPrice) {
-        await this.updatePoolEntry(entry.id, { base_price: nextPrice });
-        updated += 1;
-      }
-    }
-    return updated;
+    const updates = admin.pool
+      .filter((entry) => entry.pool_status !== 'active' && entry.pool_status !== 'sold')
+      .map((entry) => ({
+        id: entry.id,
+        currentPrice: entry.base_price,
+        nextPrice: basePriceForRank(entry.player.rank, rankPrices),
+      }))
+      .filter((item) => item.currentPrice !== item.nextPrice);
+    await Promise.all(updates.map((u) => this.updatePoolEntry(u.id, { base_price: u.nextPrice })));
+    return updates.length;
   }
   async saveLeader(input: LeaderInput) {
     const email = input.email.trim().toLowerCase();
