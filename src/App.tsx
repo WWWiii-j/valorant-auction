@@ -1,6 +1,5 @@
 import { lazy, Suspense, useEffect, type ComponentType } from 'react';
 import { Link, Route, Routes, useLocation } from 'react-router-dom';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { KeyRound, ShieldAlert } from 'lucide-react';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
@@ -58,26 +57,17 @@ function NotFoundPage() {
 
 function PublicLayout({ children }: { children: React.ReactNode }) {
   const location = useLocation();
-  const reduced = useReducedMotion();
   return (
     <>
       <TacticalBackground />
       <div className="flex min-h-dvh flex-col">
         <Navbar />
         <main className="flex-1">
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div
-              key={location.pathname}
-              initial={reduced ? false : { opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={reduced ? undefined : { opacity: 0, y: -4 }}
-              transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-            >
-              <Suspense fallback={<LoadingBlock label="Loading…" />}>
-                {children}
-              </Suspense>
-            </motion.div>
-          </AnimatePresence>
+          <div key={location.pathname} className="valo-route-transition">
+            <Suspense fallback={<LoadingBlock label="Loading…" />}>
+              {children}
+            </Suspense>
+          </div>
         </main>
         <Footer />
       </div>
