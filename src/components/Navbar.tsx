@@ -5,6 +5,7 @@ import { CursorSelector } from './TacticalCursor';
 import { useAuth } from '../contexts/AuthContext';
 import { useAuction } from '../contexts/AuctionContext';
 import { cn } from '../lib/format';
+import { scrollToTop } from '../lib/smoothScroll';
 
 const links = [
   { to: '/', label: 'Home', end: true },
@@ -18,7 +19,12 @@ const linkFocus = 'focus-visible:outline-none focus-visible:ring-2 focus-visible
 
 function NavBrand() {
   return (
-    <Link to="/" className={cn('group flex min-w-0 items-center justify-self-start gap-2 rounded-sm sm:gap-2.5', linkFocus)} aria-label="GITAM Vizag Valorant Auction home">
+    <Link
+      to="/"
+      onClick={() => scrollToTop()}
+      className={cn('group flex min-w-0 items-center justify-self-start gap-2 rounded-sm sm:gap-2.5', linkFocus)}
+      aria-label="GITAM Vizag Valorant Auction home"
+    >
       <img
         src="/esports-club-logo.png"
         alt=""
