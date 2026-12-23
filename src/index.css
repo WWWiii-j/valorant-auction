@@ -431,29 +431,28 @@ textarea.field { resize: vertical; min-height: 88px; }
 }
 
 .hero-wireframe-orb {
-  height: min(60%, 560px);
-  width: auto;
-  aspect-ratio: 1;
-  opacity: 0.20;
+  width: min(58vw, 540px);
+  height: min(58vw, 540px);
+  opacity: 0.24;
 }
 
 @media (max-width: 1023px) {
   .hero-wireframe-orb {
-    height: min(48%, 74vw);
-    max-height: 420px;
-    opacity: 0.16;
+    width: min(70vw, 420px);
+    height: min(70vw, 420px);
+    opacity: 0.22;
   }
 }
 
 @media (max-width: 639px) {
   .hero-wireframe-orb-stage {
-    transform: translateY(-36px);
+    transform: translateY(-28px);
   }
 
   .hero-wireframe-orb {
-    height: min(36%, 68vw);
-    max-height: 320px;
-    opacity: 0.12;
+    width: min(74vw, 320px);
+    height: min(74vw, 320px);
+    opacity: 0.20;
   }
 }
 
@@ -510,13 +509,12 @@ textarea.field { resize: vertical; min-height: 88px; }
 .club-logo-glow {
   background: radial-gradient(
     closest-side,
-    rgba(225, 95, 3, 0.32) 0%,
-    rgba(242, 131, 22, 0.14) 42%,
-    rgba(242, 131, 22, 0.03) 74%,
+    rgba(225, 95, 3, 0.42) 0%,
+    rgba(242, 131, 22, 0.2) 38%,
+    rgba(242, 131, 22, 0.05) 70%,
     transparent 100%
   );
-  filter: blur(28px);
-  opacity: 0.55;
+  opacity: 0.65;
   transform: scale(0.94);
   animation: logo-glow-breathe 5.2s ease-in-out infinite;
   will-change: transform, opacity;
