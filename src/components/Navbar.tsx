@@ -44,6 +44,10 @@ export function Navbar() {
   const { viewer, signOut } = useAuth();
   const { state } = useAuction();
   const isLive = state?.auction?.status === 'live';
+  const canAccessProtected = Boolean(
+    viewer && (viewer.role === 'admin' || (viewer.role === 'leader' && viewer.status === 'active')),
+  );
+  const visibleLinks = canAccessProtected ? links : links.filter((l) => l.to === '/');
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -61,7 +65,7 @@ export function Navbar() {
           <NavBrand />
 
           <nav aria-label="Primary" className="hidden items-center justify-center gap-0.5 lg:flex">
-            {links.map((link) => (
+            {visibleLinks.map((link) => (
               <NavLink
                 key={link.to}
                 to={link.to}
@@ -124,7 +128,7 @@ export function Navbar() {
           </div>
 
           <div className="flex items-center justify-end gap-2 lg:hidden">
-            {isLive && (
+            {isLive && canAccessProtected && (
               <Link
                 to="/live"
                 className={cn('inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-sm px-1 font-pixel text-[15px] uppercase leading-none tracking-[0.12em] text-[#F28316] transition-colors hover:text-[#D7D7D7]', linkFocus)}
@@ -155,7 +159,7 @@ export function Navbar() {
       {open && (
         <div id="mobile-nav-menu" className="relative w-full bg-[#14110F] px-4 pb-5 pt-4 sm:px-6 lg:hidden">
           <nav aria-label="Mobile" className="flex flex-col">
-            {links.map((link) => (
+            {visibleLinks.map((link) => (
               <NavLink
                 key={link.to}
                 to={link.to}

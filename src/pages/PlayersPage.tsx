@@ -84,36 +84,36 @@ export default function PlayersPage() {
   const selectedRank = selected ? parseRank(selected.player.rank) : null;
 
   return (
-    <div className="page-enter relative min-h-screen overflow-hidden bg-[#0B0E14]">
-      {/* Tactical micro-grid & topo glow backdrop */}
+    <div className="page-enter relative min-h-screen overflow-hidden bg-[#14110F]">
+      {/* Tactical micro-grid & warm glow backdrop */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 opacity-35"
+        className="pointer-events-none absolute inset-0 opacity-30"
         style={{
           backgroundImage:
-            'linear-gradient(to right, rgba(255,255,255,0.035) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.035) 1px, transparent 1px)',
+            'linear-gradient(to right, rgba(215,215,215,0.04) 1px, transparent 1px), linear-gradient(to bottom, rgba(215,215,215,0.04) 1px, transparent 1px)',
           backgroundSize: '28px 28px',
         }}
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -top-32 left-1/2 h-[28rem] w-[52rem] -translate-x-1/2 rounded-full opacity-25 blur-3xl"
-        style={{ background: 'radial-gradient(circle, rgba(255,70,85,0.45), rgba(255,122,0,0.22) 45%, transparent 72%)' }}
+        className="pointer-events-none absolute -top-32 left-1/2 h-[28rem] w-[52rem] -translate-x-1/2 rounded-full opacity-20 blur-3xl"
+        style={{ background: 'radial-gradient(circle, rgba(225,95,3,0.45), rgba(242,131,22,0.22) 45%, transparent 72%)' }}
       />
 
       <div className="relative mx-auto max-w-[1440px] px-4 py-10 sm:px-6 sm:py-12 lg:px-8">
         {/* Header with angular chevron accents */}
-        <div className="relative border-l-2 border-[#FF4655] pl-4 sm:pl-5">
-          <div className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.24em] text-[#FF7A00]">
-            <ChevronRight size={13} className="text-[#FF4655]" />
-            <ChevronRight size={13} className="-ml-2.5 text-[#FF7A00]" />
+        <div className="relative border-l-2 border-[#E15F03] pl-4 sm:pl-5">
+          <div className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.24em] text-[#F28316]">
+            <ChevronRight size={13} className="text-[#E15F03]" />
+            <ChevronRight size={13} className="-ml-2.5 text-[#F28316]" />
             <span>Draft Pool</span>
           </div>
-          <h1 className="mt-1.5 flex items-center gap-2 font-pixel text-3xl uppercase tracking-tight text-white sm:text-4xl">
+          <h1 className="mt-1.5 flex items-center gap-2 font-pixel text-3xl uppercase tracking-tight text-[#D7D7D7] sm:text-4xl">
             <span>The Players</span>
-            <span className="hidden text-[#FF4655] sm:inline">//</span>
+            <span className="hidden text-[#E15F03] sm:inline">//</span>
           </h1>
-          <p className="mt-2 max-w-2xl text-sm text-slate-300/75">
+          <p className="mt-2 max-w-2xl text-sm text-[#D7D7D7]/70">
             Everyone in the draft: who&apos;s up now, what they start at and where they ended up.
           </p>
         </div>
@@ -135,8 +135,8 @@ export default function PlayersPage() {
                 onClick={() => setStatusFilter(key)}
                 className={`relative rounded-lg border px-4 py-2 text-[11px] font-extrabold uppercase tracking-[0.1em] transition-all ${
                   active
-                    ? 'border-[#FF4655] bg-gradient-to-r from-[#FF4655] to-[#FF7A00] text-white shadow-[0_0_22px_rgba(255,70,85,0.42)]'
-                    : 'border-white/10 bg-[#131823]/80 text-slate-300 hover:border-[#FF7A00]/45 hover:text-white'
+                    ? 'border-[#F28316] bg-gradient-to-r from-[#E15F03] to-[#F28316] text-[#14110F] shadow-[0_0_22px_rgba(225,95,3,0.42)]'
+                    : 'border-[#D7D7D7]/15 bg-[#26211F]/65 text-[#D7D7D7]/80 hover:border-[#F28316]/45 hover:text-[#D7D7D7]'
                 }`}
               >
                 {label}
@@ -148,17 +148,17 @@ export default function PlayersPage() {
         {/* Filters */}
         <div className="mt-5 grid gap-3 sm:grid-cols-[1fr_190px_200px]">
           <div className="relative">
-            <Search size={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#FF7A00]" />
+            <Search size={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#F28316]" />
             <input
               type="text"
-              className="w-full rounded-xl border border-white/12 bg-[#121722]/90 py-2.5 pl-10 pr-4 text-sm text-white placeholder-slate-400 outline-none backdrop-blur-md transition-colors focus:border-[#FF4655]"
+              className="field !pl-10"
               placeholder="Search IGN, name, college or rank…"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
           </div>
           <select
-            className="w-full rounded-xl border border-white/12 bg-[#121722]/90 px-3.5 py-2.5 text-sm text-white outline-none backdrop-blur-md transition-colors focus:border-[#FF4655]"
+            className="field"
             value={roleFilter}
             onChange={(e) => setRoleFilter(e.target.value as 'all' | PlayerRole)}
           >
@@ -168,7 +168,7 @@ export default function PlayersPage() {
             ))}
           </select>
           <select
-            className="w-full rounded-xl border border-white/12 bg-[#121722]/90 px-3.5 py-2.5 text-sm text-white outline-none backdrop-blur-md transition-colors focus:border-[#FF4655]"
+            className="field"
             value={sort}
             onChange={(e) => setSort(e.target.value as SortKey)}
           >
@@ -206,18 +206,18 @@ export default function PlayersPage() {
                   data-cursor="blade"
                   onClick={() => setSelected(entry)}
                   onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelected(entry); } }}
-                  className="group relative flex min-h-[285px] cursor-pointer flex-col gap-4.5 overflow-hidden border border-white/10 bg-[#121722]/80 p-6 text-left backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 hover:border-[#FF4655]/55 hover:shadow-[0_12px_36px_-12px_rgba(255,70,85,0.35)]"
+                  className="group relative flex min-h-[285px] cursor-pointer flex-col gap-4.5 overflow-hidden border border-[#D7D7D7]/12 bg-[#26211F]/60 p-6 text-left backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 hover:border-[#F28316]/55 hover:shadow-[0_12px_36px_-12px_rgba(225,95,3,0.35)]"
                   style={{ clipPath: 'polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 16px 100%, 0 calc(100% - 16px))' }}
                 >
                   {/* Subtle corner brackets */}
-                  <span aria-hidden="true" className="pointer-events-none absolute left-0 top-0 h-4 w-4 border-l-2 border-t-2 border-[#FF4655]/75 transition-colors group-hover:border-[#FF7A00]" />
-                  <span aria-hidden="true" className="pointer-events-none absolute bottom-0 right-0 h-4 w-4 border-b-2 border-r-2 border-[#FF7A00]/65 transition-colors group-hover:border-[#FF4655]" />
+                  <span aria-hidden="true" className="pointer-events-none absolute left-0 top-0 h-4 w-4 border-l-2 border-t-2 border-[#E15F03]/80 transition-colors group-hover:border-[#F28316]" />
+                  <span aria-hidden="true" className="pointer-events-none absolute bottom-0 right-0 h-4 w-4 border-b-2 border-r-2 border-[#F28316]/65 transition-colors group-hover:border-[#E15F03]" />
 
                   {/* Top Row: Stylized Avatar Frame + Identity + Status */}
                   <div className="flex items-start justify-between gap-3.5">
                     <div className="flex min-w-0 items-center gap-3.5">
                       <div
-                        className="relative flex h-[74px] w-[74px] shrink-0 items-center justify-center overflow-hidden border border-[#FF4655]/45 bg-gradient-to-br from-[#1C2333] to-[#0B0E14]"
+                        className="relative flex h-[74px] w-[74px] shrink-0 items-center justify-center overflow-hidden border border-[#F28316]/45 bg-gradient-to-br from-[#26211F] to-[#14110F]"
                         style={{ clipPath: 'polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px))' }}
                       >
                         {entry.player.photo_url ? (
@@ -229,18 +229,18 @@ export default function PlayersPage() {
                           />
                         ) : (
                           <>
-                            <User size={28} className="text-slate-400/70" />
-                            <span className="absolute bottom-1 right-1.5 font-pixel text-xs font-bold tracking-wider text-[#FF7A00]">
+                            <User size={28} className="text-[#D7D7D7]/60" />
+                            <span className="absolute bottom-1 right-1.5 font-pixel text-xs font-bold tracking-wider text-[#F28316]">
                               {letterTag}
                             </span>
                           </>
                         )}
                       </div>
                       <div className="min-w-0">
-                        <div className="truncate font-pixel text-lg uppercase tracking-wide text-white group-hover:text-[#FF7A00]">
+                        <div className="truncate font-pixel text-lg uppercase tracking-wide text-[#D7D7D7] group-hover:text-[#F28316]">
                           {entry.player.ign}
                         </div>
-                        <div className="mt-0.5 truncate text-base text-slate-300/80">{entry.player.full_name}</div>
+                        <div className="mt-0.5 truncate text-base text-[#D7D7D7]/75">{entry.player.full_name}</div>
                       </div>
                     </div>
                     <StatusPill status={entry.pool_status} />
@@ -253,11 +253,11 @@ export default function PlayersPage() {
                       {ROLE_LABELS[entry.player.role]}
                     </span>
                     {entry.player.secondary_role && (
-                      <span className="inline-flex items-center rounded border border-white/15 bg-white/5 px-2.5 py-1 text-xs font-bold uppercase tracking-wider text-slate-300">
+                      <span className="inline-flex items-center rounded border border-[#D7D7D7]/15 bg-[#14110F]/55 px-2.5 py-1 text-xs font-bold uppercase tracking-wider text-[#D7D7D7]/80">
                         + {ROLE_LABELS[entry.player.secondary_role]}
                       </span>
                     )}
-                    <span className="inline-flex items-center gap-1.5 rounded border border-white/15 bg-[#0B0E14]/85 px-2.5 py-1 text-xs font-bold uppercase tracking-wider text-slate-200">
+                    <span className="inline-flex items-center gap-1.5 rounded border border-[#D7D7D7]/15 bg-[#14110F]/85 px-2.5 py-1 text-xs font-bold uppercase tracking-wider text-[#D7D7D7]">
                       {rank.iconPath && (
                         <img
                           src={rank.iconPath}
@@ -268,61 +268,61 @@ export default function PlayersPage() {
                       )}
                       {rank.label}
                     </span>
-                    <span className="rounded border border-white/10 bg-[#0B0E14]/70 px-2 py-1 font-pixel text-[11px] text-slate-400">
+                    <span className="rounded border border-[#D7D7D7]/12 bg-[#14110F]/70 px-2 py-1 font-pixel text-[11px] text-[#D7D7D7]/60">
                       #{String(entry.lot_order).padStart(2, '0')}
                     </span>
                   </div>
 
                   {/* Tracker.gg Badge Row */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 bg-[#0B0E14]/65 px-3 py-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#D7D7D7]/12 bg-[#14110F]/70 px-3 py-2">
                     <TrackerButton
                       url={entry.player.tracker_url}
                       onClick={(e) => e.stopPropagation()}
-                      className="!rounded-md !border-[#FF4655]/45 !bg-[#FF4655]/15 !px-3 !py-1.5 !text-[11px] !text-[#FF7A85] hover:!bg-[#FF4655]/25"
+                      className="!rounded-md !px-3 !py-1.5 !text-[11px]"
                     />
                     {!isValidTrackerUrl(entry.player.tracker_url) && (
-                      <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                      <span className="text-xs font-semibold uppercase tracking-wider text-[#D7D7D7]/45">
                         No Tracker Linked
                       </span>
                     )}
-                    <div className="ml-auto flex items-center text-sm font-semibold text-slate-300/80">
+                    <div className="ml-auto flex items-center text-sm font-semibold text-[#D7D7D7]/80">
                       {entry.player.kd != null ? (
-                        <span className="font-sans text-sm font-bold tabular-nums tracking-wide text-white">{entry.player.kd.toFixed(2)} K/D</span>
+                        <span className="font-sans text-sm font-bold tabular-nums tracking-wide text-[#D7D7D7]">{entry.player.kd.toFixed(2)} K/D</span>
                       ) : (
-                        <span className="text-sm font-medium text-slate-400">K/D —</span>
+                        <span className="text-sm font-medium text-[#D7D7D7]/45">K/D —</span>
                       )}
                     </div>
                   </div>
 
                   {/* Bottom Card Bar */}
-                  <div className="mt-auto flex items-center justify-between gap-2 border-t border-white/10 pt-3.5">
-                    <div className="inline-flex items-center gap-2 rounded-full border border-[#FF7A00]/45 bg-gradient-to-r from-[#FF4655]/20 to-[#FF7A00]/20 px-4 py-1.5 shadow-[0_0_16px_rgba(255,122,0,0.2)]">
-                      <span className="text-xs font-normal uppercase tracking-[0.12em] text-[#FFA94D]">
+                  <div className="mt-auto flex items-center justify-between gap-2 border-t border-[#D7D7D7]/10 pt-3.5">
+                    <div className="inline-flex items-center gap-2 rounded-full border border-[#F28316]/45 bg-gradient-to-r from-[#E15F03]/20 to-[#F28316]/20 px-4 py-1.5 shadow-[0_0_16px_rgba(225,95,3,0.18)]">
+                      <span className="text-xs font-normal uppercase tracking-[0.12em] text-[#F28316]">
                         {entry.pool_status === 'sold' ? 'Sold:' : 'Base Price:'}
                       </span>
-                      <span className="text-sm font-normal tabular-nums text-white">
+                      <span className="text-sm font-normal tabular-nums text-[#D7D7D7]">
                         {formatMoney(entry.pool_status === 'sold' ? entry.sale_price : entry.base_price, auction)}
                       </span>
                     </div>
 
                     {team ? (
                       <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold uppercase tracking-wider text-slate-200">{team.short_name}</span>
+                        <span className="text-xs font-bold uppercase tracking-wider text-[#D7D7D7]">{team.short_name}</span>
                         <TeamLogo team={team} size="xs" />
                       </div>
                     ) : (
                       <span className={`inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-[0.12em] ${
                         entry.pool_status === 'active'
-                          ? 'text-[#FF4655]'
+                          ? 'text-[#F28316]'
                           : entry.pool_status === 'unsold'
-                            ? 'text-slate-400'
+                            ? 'text-[#D7D7D7]/55'
                             : 'text-[#34D399]'
                       }`}>
                         <span className={`h-1.5 w-1.5 rounded-full ${
                           entry.pool_status === 'active'
-                            ? 'bg-[#FF4655]'
+                            ? 'bg-[#F28316]'
                             : entry.pool_status === 'unsold'
-                              ? 'bg-slate-400'
+                              ? 'bg-[#D7D7D7]/55'
                               : 'bg-[#34D399]'
                         }`} />
                         {entry.pool_status === 'active' ? 'Live Now' : entry.pool_status === 'unsold' ? 'Unsold' : 'Available'}

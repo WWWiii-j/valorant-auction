@@ -1247,28 +1247,6 @@ export default function LandingPage() {
                 canSeeTeams={canSeeTeams}
               />
             </HeroItem>
-            <HeroItem>
-              <div className="mt-9 grid max-w-lg grid-cols-3 gap-3">
-                {[
-                  { value: pool.length, label: 'Players up', to: '/players' },
-                  { value: activeTeams.length, label: 'Teams', to: '/teams' },
-                  { value: sold.length, label: 'Signed so far', to: '/results' },
-                ].map((stat) => (
-                  <Link
-                    key={stat.label}
-                    to={stat.to}
-                    data-cursor="blade"
-                    data-cursor-magnet
-                    className="block rounded-2xl border border-[#D7D7D7]/10 bg-[#E15F03]/[0.025] px-4 py-3.5 transition-colors hover:border-[#F28316]/40 hover:bg-[#E15F03]/[0.07] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F28316]/70"
-                  >
-                    <div className="font-pixel text-2xl text-[#D7D7D7]">
-                      <CountUp value={stat.value} />
-                    </div>
-                    <div className="mt-1 text-[10px] font-bold uppercase tracking-[0.12em] text-[#D7D7D7]/50">{stat.label}</div>
-                  </Link>
-                ))}
-              </div>
-            </HeroItem>
               </>
             )}
           </HeroStagger>
@@ -1485,7 +1463,9 @@ export default function LandingPage() {
         </div>
       </section>
 
-      <FloatingRegisterPrompt hidden={registerButtonVisible} onJump={jumpToRegister} />
+      {registrationHref && (
+        <FloatingRegisterPrompt hidden={registerButtonVisible} onJump={jumpToRegister} />
+      )}
     </div>
   );
 }
