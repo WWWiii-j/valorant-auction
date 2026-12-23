@@ -504,7 +504,7 @@ export default function TeamsTab({ state, service, refresh }: {
           setDeleteTarget(null);
         }}
       >
-        <p>You can't delete a team with auction history. Deactivate it instead.</p>
+        <p>This deletes the team, clears its bids and ledger history, and returns any signed players to the pending queue.</p>
       </ConfirmDialog>
     </div>
   );

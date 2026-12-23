@@ -876,9 +876,26 @@ export class LocalService implements AppService {
     this.mutate((db) => {
       const team = db.teams.find((t) => t.id === teamId);
       if (!team) throw new Error('Team not found.');
-      if (db.pool.some((p) => p.team_id === teamId) || db.bids.some((b) => b.team_id === teamId) || db.transactions.some((t) => t.team_id === teamId) || db.teams.length <= 1) {
-        throw new Error('This team has auction history. Deactivate it instead of deleting it.');
+      if (db.teams.length <= 1) throw new Error('At least one team must remain in the auction.');
+      if (db.lots.some((l) => ['scouting', 'bidding', 'paused'].includes(l.status) && l.leading_team_id === teamId)) {
+        throw new Error('This team is leading the active lot. Settle or void the bid before deleting.');
       }
+      db.pool.filter((p) => p.team_id === teamId).forEach((p) => {
+        p.pool_status = 'pending';
+        p.team_id = null;
+        p.sale_price = null;
+        p.updated_at = iso();
+      });
+      db.lots.forEach((l) => {
+        if (l.leading_team_id === teamId) {
+          l.leading_bid_id = null;
+          l.leading_team_id = null;
+          l.leading_leader_name = null;
+        }
+        if (l.sold_to_team_id === teamId) l.sold_to_team_id = null;
+      });
+      db.transactions = db.transactions.filter((t) => t.team_id !== teamId);
+      db.bids = db.bids.filter((b) => b.team_id !== teamId);
       db.teams = db.teams.filter((t) => t.id !== teamId);
       db.leaders.filter((l) => l.team_id === teamId).forEach((l) => { l.team_id = null; });
       this.audit(db, 'team_deleted', 'team', `Deleted team ${team.name}`, teamId);
