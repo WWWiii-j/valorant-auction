@@ -150,7 +150,7 @@ function ClubLogoShowcase() {
           alt="Esports Club, GITAM VSP"
           width={1000}
           height={619}
-          className="club-logo-art relative z-10 h-auto w-[68%] select-none object-contain transition-transform duration-200 ease-out will-change-transform"
+          className="relative z-10 block h-auto w-[66%] origin-center select-none object-contain transition-transform duration-200 ease-out will-change-transform"
           draggable={false}
         />
       </div>
