@@ -1,4 +1,4 @@
-full_name,ign,college,role,secondary_role,rank,peak_rank,main_agents,acs,kd,hs_pct,win_pct,adr,kast_pct,matches,base_price,photo_url,tracker_url,bio,contact_email,contact_phone
-Riya Nair,R1YAN#IND,GITAM Vizag,controller,flex,Immortal 2,Immortal 3,"Omen, Clove",218,1.16,27,56,144,76,84,80,,,Calm controller with crisp smoke timings,riyan@gitam.example,+91 9800000001
-Karthik Sen,K4RTHIK#VCT,GITAM Vizag,duelist,,Radiant,Radiant,"Jett, Raze",264,1.34,31,61,172,79,112,140,,,Explosive entry fragger and OP user,karthik@gitam.example,+91 9800000002
-Meera Das,M3ERA#GVP,GITAM Vizag,sentinel,initiator,Diamond 3,Ascendant 1,"Killjoy, Cypher",195,1.08,24,52,131,70,65,,https://tracker.gg/valorant/profile/riot/M3ERA%23GVP/overview,,Anchors sites and trades well,meera@gitam.example,+91 9800000003
+full_name,ign,college,role,secondary_role,rank,peak_rank,main_agents,base_price,photo_url,tracker_url,bio,contact_email,contact_phone
+Riya Nair,R1YAN#IND,GITAM Vizag,controller,flex,Immortal 2,Immortal 3,"Omen, Clove",80,,https://tracker.gg/valorant/profile/riot/R1YAN%23IND/overview,Calm controller with crisp smoke timings,riyan@gitam.example,+91 9800000001
+Karthik Sen,K4RTHIK#VCT,GITAM Vizag,duelist,,Radiant,Radiant,"Jett, Raze",140,,https://tracker.gg/valorant/profile/riot/K4RTHIK%23VCT/overview,Explosive entry fragger and OP user,karthik@gitam.example,+91 9800000002
+Meera Das,M3ERA#GVP,GITAM Vizag,sentinel,initiator,Diamond 3,Ascendant 1,"Killjoy, Cypher",75,,https://tracker.gg/valorant/profile/riot/M3ERA%23GVP/overview,Anchors sites and trades well,meera@gitam.example,+91 9800000003

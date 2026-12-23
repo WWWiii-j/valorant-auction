@@ -119,16 +119,6 @@ export interface Team {
   updated_at: string;
 }
 
-export interface ValorantStats {
-  acs?: number | null;
-  kd?: number | null;
-  hs_pct?: number | null;
-  win_pct?: number | null;
-  adr?: number | null;
-  kast_pct?: number | null;
-  matches?: number | null;
-}
-
 export interface Player {
   id: string;
   full_name: string;
@@ -140,7 +130,6 @@ export interface Player {
   peak_rank?: string;
   main_agents?: string[];
   tracker_url?: string | null;
-  stats?: ValorantStats;
   photo_url: string | null;
   bio: string;
   contact_email: string;
@@ -347,7 +336,6 @@ export interface PlayerInput {
   peak_rank?: string;
   main_agents?: string[];
   tracker_url?: string | null;
-  stats?: ValorantStats;
   photo_url: string | null;
   bio: string;
   contact_email: string;
@@ -384,13 +372,6 @@ export interface ImportPlayerRow {
   tracker_url?: string;
   photo_url?: string;
   bio?: string;
-  acs?: number;
-  kd?: number;
-  hs_pct?: number;
-  win_pct?: number;
-  adr?: number;
-  kast_pct?: number;
-  matches?: number;
   base_price?: number;
   contact_email?: string;
   contact_phone?: string;

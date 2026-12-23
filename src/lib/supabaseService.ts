@@ -304,7 +304,6 @@ export class SupabaseService implements AppService {
         peak_rank: row.peak_rank,
         main_agents: row.main_agents ? row.main_agents.split(/[;,/|]/).map((s) => s.trim()).filter(Boolean) : undefined,
         tracker_url: normalizeTrackerUrl(row.tracker_url),
-        stats: { acs: row.acs ?? null, kd: row.kd ?? null, hs_pct: row.hs_pct ?? null, win_pct: row.win_pct ?? null, adr: row.adr ?? null, kast_pct: row.kast_pct ?? null, matches: row.matches ?? null },
         photo_url: row.photo_url || null,
         bio: row.bio || '',
         contact_email: row.contact_email || '',

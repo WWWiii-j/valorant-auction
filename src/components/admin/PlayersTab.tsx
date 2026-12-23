@@ -23,7 +23,6 @@ const EMPTY_FORM: PlayerInput = {
   peak_rank: '',
   main_agents: [],
   tracker_url: null,
-  stats: { acs: null, kd: null, hs_pct: null, win_pct: null, adr: null, kast_pct: null, matches: null },
   photo_url: null,
   bio: '',
   contact_email: '',
@@ -134,7 +133,6 @@ export default function PlayersTab({ state, service, refresh }: {
       peak_rank: entry.player.peak_rank || '',
       main_agents: entry.player.main_agents || [],
       tracker_url: entry.player.tracker_url || null,
-      stats: entry.player.stats || {},
       photo_url: entry.player.photo_url,
       bio: entry.player.bio,
       contact_email: entry.player.contact_email,
@@ -201,11 +199,6 @@ export default function PlayersTab({ state, service, refresh }: {
       toast.info(`${count} players added to pool.`);
       setImportOpen(false);
     });
-  };
-
-  const setStat = (key: keyof NonNullable<PlayerInput['stats']>, raw: string) => {
-    const val = raw === '' ? null : Number(raw);
-    setForm((prev) => ({ ...prev, stats: { ...(prev.stats || {}), [key]: val } }));
   };
 
   return (
@@ -541,44 +534,16 @@ export default function PlayersTab({ state, service, refresh }: {
                   : 'Only HTTPS tracker.gg links show the View Tracker button.'}
               </div>
             </div>
-          </div>
-
-          {/* Valorant Stats */}
-          <div className="rounded-2xl border border-[#D7D7D7]/10 bg-[#26211F]/55 p-4">
-            <div className="mb-3 text-[10px] font-extrabold uppercase tracking-wider text-[#F28316]">Valorant Stats (optional, kept in database)</div>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <div>
-                <label className="mb-1 block text-[10px] uppercase text-[#D7D7D7]/65">ACS</label>
-                <input type="number" step="any" className="field !min-h-9" value={form.stats?.acs ?? ''} onChange={(e) => setStat('acs', e.target.value)} />
-              </div>
-              <div>
-                <label className="mb-1 block text-[10px] uppercase text-[#D7D7D7]/65">K/D</label>
-                <input type="number" step="any" className="field !min-h-9" value={form.stats?.kd ?? ''} onChange={(e) => setStat('kd', e.target.value)} />
-              </div>
-              <div>
-                <label className="mb-1 block text-[10px] uppercase text-[#D7D7D7]/65">HS %</label>
-                <input type="number" step="any" className="field !min-h-9" value={form.stats?.hs_pct ?? ''} onChange={(e) => setStat('hs_pct', e.target.value)} />
-              </div>
-              <div>
-                <label className="mb-1 block text-[10px] uppercase text-[#D7D7D7]/65">Win %</label>
-                <input type="number" step="any" className="field !min-h-9" value={form.stats?.win_pct ?? ''} onChange={(e) => setStat('win_pct', e.target.value)} />
-              </div>
-              <div>
-                <label className="mb-1 block text-[10px] uppercase text-[#D7D7D7]/65">ADR</label>
-                <input type="number" step="any" className="field !min-h-9" value={form.stats?.adr ?? ''} onChange={(e) => setStat('adr', e.target.value)} />
-              </div>
-              <div>
-                <label className="mb-1 block text-[10px] uppercase text-[#D7D7D7]/65">KAST %</label>
-                <input type="number" step="any" className="field !min-h-9" value={form.stats?.kast_pct ?? ''} onChange={(e) => setStat('kast_pct', e.target.value)} />
-              </div>
-              <div>
-                <label className="mb-1 block text-[10px] uppercase text-[#D7D7D7]/65">Matches</label>
-                <input type="number" className="field !min-h-9" value={form.stats?.matches ?? ''} onChange={(e) => setStat('matches', e.target.value)} />
-              </div>
-              <div>
-                <label className="mb-1 block text-[10px] uppercase text-[#D7D7D7]/65">Lot Order</label>
-                <input type="number" min={1} className="field !min-h-9" value={form.lot_order ?? ''} placeholder="Auto" onChange={(e) => setForm({ ...form, lot_order: e.target.value ? Number(e.target.value) : undefined })} />
-              </div>
+            <div>
+              <label className="mb-1 block text-[10px] font-extrabold uppercase tracking-wider text-[#D7D7D7]/65">Lot Order</label>
+              <input
+                type="number"
+                min={1}
+                className="field"
+                value={form.lot_order ?? ''}
+                placeholder="Auto"
+                onChange={(e) => setForm({ ...form, lot_order: e.target.value ? Number(e.target.value) : undefined })}
+              />
             </div>
           </div>
 
@@ -608,7 +573,7 @@ export default function PlayersTab({ state, service, refresh }: {
         open={importOpen}
         onClose={() => setImportOpen(false)}
         title="Import Valorant Players from CSV"
-        subtitle="Upload a .csv file or paste rows. Supports full_name, ign, college, role, secondary_role, rank, peak_rank, main_agents, base_price, photo_url, tracker_url, bio, contact_email, contact_phone. Stats columns (acs, kd, hs_pct, win_pct, adr, kast_pct, matches) are optional. Only valid HTTPS tracker.gg links are used."
+        subtitle="Upload a .csv file or paste rows. Supports full_name, ign, college, role, secondary_role, rank, peak_rank, main_agents, base_price, photo_url, tracker_url, bio, contact_email, contact_phone. Only valid HTTPS tracker.gg links are used."
         size="xl"
         footer={<>
           <button type="button" className="btn-ghost" onClick={() => setImportOpen(false)}>Cancel</button>

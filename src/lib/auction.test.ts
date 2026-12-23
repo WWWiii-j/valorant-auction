@@ -16,14 +16,12 @@ function createMemoryStorage(): Storage {
 }
 
 describe('Valorant CSV parser', () => {
-  it('parses quoted agents, stats, and photo_url', () => {
+  it('parses quoted agents, tracker_url, and base_price', () => {
     const rows = parseValorantPlayersCsv(SAMPLE_VALO_CSV);
     expect(rows).toHaveLength(2);
     expect(rows[0].ign).toBe('R1YAN#IND');
     expect(rows[0].main_agents).toBe('Omen, Clove');
-    expect(rows[0].acs).toBe(218);
-    expect(rows[0].kd).toBe(1.16);
-    expect(rows[0].hs_pct).toBe(27);
+    expect(rows[0].tracker_url).toBe('https://tracker.gg/valorant/profile/riot/R1YAN%23IND/overview');
     expect(rows[1].base_price).toBe(140);
   });
 
@@ -52,12 +50,12 @@ describe('LocalService auction & admin flows', () => {
     Object.assign(globalThis, { localStorage: ls, window: w });
   });
 
-  it('allows admin to import Valorant CSV with stats and photo_url', async () => {
+  it('allows admin to import Valorant CSV with tracker_url and photo_url', async () => {
     const svc = new LocalService();
     await svc.signIn('admin@demo.local', 'admin123');
     const csv = [
-      'full_name,ign,college,role,rank,peak_rank,main_agents,acs,kd,hs_pct,win_pct,base_price,photo_url',
-      'Vikram Das,V1K#01,IIT Delhi,duelist,Radiant,Radiant,"Jett, Neon",275,1.42,32,64,150,https://example.com/vik.png',
+      'full_name,ign,college,role,rank,peak_rank,main_agents,tracker_url,base_price,photo_url',
+      'Vikram Das,V1K#01,IIT Delhi,duelist,Radiant,Radiant,"Jett, Neon",https://tracker.gg/valorant/profile/riot/V1K%2301,150,https://example.com/vik.png',
     ].join('\n');
     const parsed = parseValorantPlayersCsv(csv);
     const count = await svc.importPlayers(parsed);
@@ -68,8 +66,7 @@ describe('LocalService auction & admin flows', () => {
     expect(imported).toBeDefined();
     expect(imported?.player.photo_url).toBe('https://example.com/vik.png');
     expect(imported?.player.main_agents).toEqual(['Jett', 'Neon']);
-    expect(imported?.player.stats?.acs).toBe(275);
-    expect(imported?.player.stats?.kd).toBe(1.42);
+    expect(imported?.player.tracker_url).toBe('https://tracker.gg/valorant/profile/riot/V1K%2301');
     expect(imported?.base_price).toBe(150);
   });
 
@@ -202,7 +199,6 @@ describe('LocalService auction & admin flows', () => {
     admin = await svc.getAdminState();
     const good = admin.pool.find((p) => p.player.ign === 'N0#1')!;
     const bad = admin.pool.find((p) => p.player.ign === 'BAD#2')!;
-    expect(good.player.stats?.acs ?? null).toBeNull();
     expect(good.player.tracker_url).toBe('https://tracker.gg/valorant/profile/riot/N0');
     expect(bad.player.tracker_url).toBeNull();
   });
@@ -221,7 +217,6 @@ describe('LocalService auction & admin flows', () => {
       rank: 'Radiant',
       peak_rank: 'Radiant',
       main_agents: ['Jett'],
-      stats: { acs: 250, kd: 1.3 },
       photo_url: 'https://example.com/p.png',
       bio: 'Test bio',
       contact_email: '',
@@ -276,7 +271,6 @@ describe('LocalService auction & admin flows', () => {
       secondary_role: null,
       rank: 'Immortal 1',
       main_agents: ['Omen'],
-      stats: { acs: 210, kd: 1.1 },
       photo_url: null,
       bio: '',
       contact_email: '',
@@ -292,7 +286,6 @@ describe('LocalService auction & admin flows', () => {
       secondary_role: null,
       rank: 'Ascendant 3',
       main_agents: ['Killjoy'],
-      stats: { acs: 195, kd: 1.05 },
       photo_url: null,
       bio: '',
       contact_email: '',
@@ -317,7 +310,6 @@ describe('LocalService auction & admin flows', () => {
       secondary_role: 'flex',
       rank: 'Immortal 2',
       main_agents: ['Omen', 'Viper'],
-      stats: { acs: 220, kd: 1.15 },
       photo_url: null,
       bio: 'Updated bio',
       contact_email: '',

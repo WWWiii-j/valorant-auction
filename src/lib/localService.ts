@@ -872,15 +872,6 @@ export class LocalService implements AppService {
 
   private upsertPlayerInDb(db: LocalDatabase, input: PlayerInput): Player {
     if (!input.full_name.trim() || !input.ign.trim()) throw new Error('Player name and in-game name are required.');
-    const cleanStats = input.stats ? {
-      acs: input.stats.acs != null && Number.isFinite(Number(input.stats.acs)) ? Number(input.stats.acs) : null,
-      kd: input.stats.kd != null && Number.isFinite(Number(input.stats.kd)) ? Number(input.stats.kd) : null,
-      hs_pct: input.stats.hs_pct != null && Number.isFinite(Number(input.stats.hs_pct)) ? Number(input.stats.hs_pct) : null,
-      win_pct: input.stats.win_pct != null && Number.isFinite(Number(input.stats.win_pct)) ? Number(input.stats.win_pct) : null,
-      adr: input.stats.adr != null && Number.isFinite(Number(input.stats.adr)) ? Number(input.stats.adr) : null,
-      kast_pct: input.stats.kast_pct != null && Number.isFinite(Number(input.stats.kast_pct)) ? Number(input.stats.kast_pct) : null,
-      matches: input.stats.matches != null && Number.isFinite(Number(input.stats.matches)) ? Number(input.stats.matches) : null,
-    } : undefined;
     const fields = {
       full_name: input.full_name.trim(),
       ign: input.ign.trim(),
@@ -897,7 +888,6 @@ export class LocalService implements AppService {
         if (!clean) throw new Error('Tracker link must be a valid HTTPS tracker.gg URL.');
         return clean;
       })(),
-      stats: cleanStats,
       photo_url: input.photo_url || null,
       bio: input.bio.trim(),
       contact_email: input.contact_email.trim(),
@@ -1046,11 +1036,6 @@ export class LocalService implements AppService {
         const agents = row.main_agents
           ? row.main_agents.split(/[;,/|]/).map((s) => s.trim()).filter(Boolean)
           : undefined;
-        const numOrNull = (v: unknown) => {
-          if (v === '' || v == null) return null;
-          const n = Number(v);
-          return Number.isFinite(n) ? n : null;
-        };
         this.upsertPlayerInDb(db, {
           full_name: row.full_name?.trim() || row.ign.trim(),
           ign: row.ign?.trim() || row.full_name.trim(),
@@ -1061,15 +1046,6 @@ export class LocalService implements AppService {
           peak_rank: row.peak_rank?.trim() || undefined,
           main_agents: agents,
           tracker_url: normalizeTrackerUrl(row.tracker_url),
-          stats: {
-            acs: numOrNull(row.acs),
-            kd: numOrNull(row.kd),
-            hs_pct: numOrNull(row.hs_pct),
-            win_pct: numOrNull(row.win_pct),
-            adr: numOrNull(row.adr),
-            kast_pct: numOrNull(row.kast_pct),
-            matches: numOrNull(row.matches),
-          },
           photo_url: row.photo_url?.trim() || null,
           bio: row.bio?.trim() || '',
           contact_email: row.contact_email?.trim() || '',
