@@ -26,7 +26,21 @@ export function useCountdown(endsAt: string | null | undefined, totalSeconds: nu
   useEffect(() => {
     setValue(compute());
     if (paused || !endsAt) return;
-    const id = window.setInterval(() => setValue(compute()), 100);
+    const id = window.setInterval(() => {
+      const next = compute();
+      setValue((prev) => {
+        if (prev.expired && next.expired) return prev;
+        if (
+          prev.seconds === next.seconds
+          && prev.tenths === next.tenths
+          && prev.expired === next.expired
+          && Math.abs(prev.progress - next.progress) < 0.002
+        ) {
+          return prev;
+        }
+        return next;
+      });
+    }, 100);
     return () => window.clearInterval(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [endsAt, paused, totalSeconds]);

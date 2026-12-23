@@ -100,8 +100,8 @@ export default function TeamsTab({ state, service, refresh }: {
     setBusy(true);
     try {
       await fn();
-      await refresh();
       toast.success(label);
+      void refresh().catch(() => {});
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Action failed.');
     } finally {

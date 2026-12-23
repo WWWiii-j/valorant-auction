@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { Link, Route, Routes, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Navbar } from './components/Navbar';
@@ -6,14 +6,16 @@ import { Footer } from './components/Footer';
 import { TacticalBackground } from './components/TacticalBackground';
 import { SmoothScroll } from './components/SmoothScroll';
 import { CursorProvider } from './components/TacticalCursor';
+import { LoadingBlock } from './components/common';
 import { scrollToTop } from './lib/smoothScroll';
 import LandingPage from './pages/LandingPage';
-import LiveAuctionPage from './pages/LiveAuctionPage';
-import TeamsPage from './pages/TeamsPage';
-import PlayersPage from './pages/PlayersPage';
-import ResultsPage from './pages/ResultsPage';
-import LoginPage from './pages/LoginPage';
-import AdminPage from './pages/AdminPage';
+
+const LiveAuctionPage = lazy(() => import('./pages/LiveAuctionPage'));
+const TeamsPage = lazy(() => import('./pages/TeamsPage'));
+const PlayersPage = lazy(() => import('./pages/PlayersPage'));
+const ResultsPage = lazy(() => import('./pages/ResultsPage'));
+const LoginPage = lazy(() => import('./pages/LoginPage'));
+const AdminPage = lazy(() => import('./pages/AdminPage'));
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -54,7 +56,9 @@ function PublicLayout({ children }: { children: React.ReactNode }) {
               exit={reduced ? undefined : { opacity: 0, y: -4 }}
               transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
             >
-              {children}
+              <Suspense fallback={<LoadingBlock label="Loading…" />}>
+                {children}
+              </Suspense>
             </motion.div>
           </AnimatePresence>
         </main>

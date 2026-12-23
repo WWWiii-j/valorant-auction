@@ -37,15 +37,25 @@ export function AuctionProvider({ service, children }: { service: AppService; ch
     }
   }, [service]);
 
+  const isLiveRef = useRef(false);
+  isLiveRef.current = state?.auction?.status === 'live';
+
   useEffect(() => {
     void refresh();
     const off = service.subscribe(() => { void refresh(); });
+    let tickCount = 0;
     const tick = window.setInterval(() => {
+      if (document.visibilityState === 'hidden') return;
+      tickCount += 1;
+      const isLive = isLiveRef.current;
+      if (!isLive && tickCount % 4 !== 0) return;
       if (service.mode === 'local') {
-        void service.tick();
+        if (isLive) void service.tick();
       } else {
         void (async () => {
-          try { await service.tick(); } catch { /* ignore transient errors */ }
+          if (isLive) {
+            try { await service.tick(); } catch { /* ignore transient errors */ }
+          }
           await refresh();
         })();
       }

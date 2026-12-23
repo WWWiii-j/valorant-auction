@@ -180,38 +180,54 @@ export class SupabaseService implements AppService {
   }
 
   async getAdminState(auctionId?: string): Promise<AdminState> {
-    const pub = await this.getPublicState(auctionId);
-    if (!pub.auction) {
+    const { data: auctionsData, error: auctionsError } = await this.client
+      .from('auctions')
+      .select('*')
+      .order('created_at', { ascending: false });
+    if (auctionsError) throw new Error(auctionsError.message);
+    const auctions = auctionsData || [];
+    const auction = auctionId
+      ? auctions.find((a) => a.id === auctionId) || auctions[0] || null
+      : auctions[0] || null;
+    if (!auction) {
       return {
         auctions: [], auction: null, teams: [], pool: [], lots: [], bids: [],
-        transactions: [], activity: [], leaders: [], audit: [], viewer: pub.viewer,
-        server_now: pub.server_now, mode: 'supabase',
+        transactions: [], activity: [], leaders: [], audit: [], viewer: await this.getViewer(),
+        server_now: new Date().toISOString(), mode: 'supabase',
       };
     }
-    const id = pub.auction.id;
-    const [auctionsRes, lotsRes, bidsRes, txRes, leadersRes, auditRes] = await Promise.all([
-      this.client.from('auctions').select('*').order('created_at', { ascending: false }),
+    this.knownLiveAuctionId = auction.status === 'live' ? auction.id : null;
+    const id = auction.id;
+    const [serverTimeRes, teamsRes, poolRes, lotsRes, bidsRes, txRes, actRes, leadersRes, auditRes, viewer] = await Promise.all([
+      this.client.rpc('get_server_time'),
+      this.client.from('teams').select('*').eq('auction_id', id).order('sort_order'),
+      this.client.from('auction_players').select('*, player:players(*)').eq('auction_id', id).order('lot_order'),
       this.client.from('lots').select('*').eq('auction_id', id).order('lot_number', { ascending: false }),
       this.client.from('bids').select('*').eq('auction_id', id).order('created_at', { ascending: false }),
       this.client.from('transactions').select('*').eq('auction_id', id).order('created_at', { ascending: false }),
+      this.client.from('activity_events').select('*').eq('auction_id', id).order('created_at', { ascending: false }).limit(120),
       this.client.rpc('admin_list_leaders'),
       this.client.from('audit_logs').select('*').eq('auction_id', id).order('created_at', { ascending: false }).limit(150),
+      this.getViewer(),
     ]);
     if (leadersRes.error) throw new Error(leadersRes.error.message);
+    const serverNowIso = typeof serverTimeRes.data === 'string' && Number.isFinite(new Date(serverTimeRes.data).getTime())
+      ? new Date(serverTimeRes.data).toISOString()
+      : new Date().toISOString();
     const leaders: LeaderView[] = Array.isArray(leadersRes.data) ? (leadersRes.data as LeaderView[]) : [];
     return {
-      auctions: auctionsRes.data || [pub.auction],
-      auction: pub.auction,
-      teams: pub.teams,
-      pool: pub.pool,
+      auctions,
+      auction,
+      teams: teamsRes.data || [],
+      pool: (poolRes.data || []) as AuctionPlayerView[],
       lots: lotsRes.data || [],
       bids: bidsRes.data || [],
       transactions: txRes.data || [],
-      activity: pub.activity,
+      activity: actRes.data || [],
       leaders,
       audit: auditRes.data || [],
-      viewer: pub.viewer,
-      server_now: pub.server_now,
+      viewer,
+      server_now: serverNowIso,
       mode: 'supabase',
     };
   }
