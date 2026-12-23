@@ -8,9 +8,10 @@ import { useAuction } from '../contexts/AuctionContext';
 import { PlayerAvatar, TeamLogo } from '../components/Brand';
 import { CountUp, HeroItem, HeroStagger } from '../components/MotionPrimitives';
 import { TabularNumber } from '../components/TabularNumber';
+import { useCountdown } from '../components/Countdown';
 import { HeroWireframeOrb } from '../components/HeroWireframeOrb';
 import { scrollToElement } from '../lib/smoothScroll';
-import { ROLE_LABELS, type Team } from '../types';
+import { ROLE_LABELS, type Lot, type Team } from '../types';
 import { cn, formatMoney, formatNumber } from '../lib/format';
 
 function ClubLogoShowcase() {
@@ -103,46 +104,109 @@ function computeAuctionCountdown(targetIso: string | null | undefined) {
 function HeroAuctionCountdown({
   status,
   scheduledStartAt,
+  activeLot,
+  bidTimerSeconds,
 }: {
   status?: string;
   scheduledStartAt?: string | null;
+  activeLot?: Lot | null;
+  bidTimerSeconds?: number;
 }) {
+  const isLive = status === 'live';
+  const isEnded = status === 'completed' || status === 'cancelled';
+  const isBidding = isLive && activeLot?.status === 'bidding';
+  const isPaused = isLive && activeLot?.status === 'paused';
+  const isSettled = isLive && (activeLot?.status === 'sold' || activeLot?.status === 'unsold');
+  const lotTimer = useCountdown(isBidding ? activeLot?.ends_at : null, bidTimerSeconds || 15, !isBidding);
+  const nextTimer = useCountdown(
+    isSettled ? activeLot?.next_advance_at : null,
+    6,
+    !isSettled || !activeLot?.next_advance_at,
+  );
   const [remaining, setRemaining] = useState(() => computeAuctionCountdown(scheduledStartAt));
 
   useEffect(() => {
     setRemaining(computeAuctionCountdown(scheduledStartAt));
-    if (!scheduledStartAt || status === 'live' || status === 'completed' || status === 'cancelled') return;
+    if (!scheduledStartAt || isLive || isEnded) return;
     const id = window.setInterval(() => {
       setRemaining(computeAuctionCountdown(scheduledStartAt));
     }, 1000);
     return () => window.clearInterval(id);
-  }, [scheduledStartAt, status]);
+  }, [scheduledStartAt, isLive, isEnded]);
 
-  if (status === 'live') {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const cardClass = 'inline-block w-full max-w-lg rounded-2xl border border-[#F28316]/30 bg-[#26211F]/70 p-4 sm:p-5';
+
+  if (isLive) {
     return (
-      <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
-        <Link
-          to="/live"
-          className="btn-primary !min-h-14 !px-7 !text-sm shadow-[0_0_36px_rgba(242,131,22,0.58)] hover:shadow-[0_0_48px_rgba(242,131,22,0.82)]"
-        >
-          <span className="live-dot !bg-[#14110F] after:!border-[#14110F]/60" />
-          <span className="font-pixel tracking-wider">LIVE NOW, Watch</span>
-          <ArrowRight size={17} />
-        </Link>
-        <Link to="/teams" className="btn-ghost !min-h-14 !px-6 !text-xs">
-          See the teams <ArrowRight size={15} />
-        </Link>
+      <div className="mt-8 space-y-5">
+        <div className={cardClass}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#F28316]">
+              <span className="live-dot !bg-[#F28316] after:!border-[#F28316]/60" /> Auction is live now
+            </span>
+            {activeLot && (
+              <span className="text-[11px] font-semibold text-[#D7D7D7]/55">Lot {activeLot.lot_number}</span>
+            )}
+          </div>
+          {isBidding && activeLot ? (
+            <>
+              <div className={`mt-2 font-pixel text-4xl leading-none tabular-nums sm:text-5xl ${lotTimer.seconds <= 3 ? 'text-[#F28316] pulse-soft' : 'text-[#D7D7D7]'}`}>
+                <TabularNumber value={lotTimer.seconds} />
+                <span className="ml-1 text-lg text-[#D7D7D7]/50">.<TabularNumber value={lotTimer.tenths} />s</span>
+              </div>
+              <div className="mt-2 text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#D7D7D7]/50">
+                Time left on this player
+              </div>
+            </>
+          ) : isPaused && activeLot ? (
+            <>
+              <div className="mt-2 font-pixel text-4xl leading-none tabular-nums text-[#F28316] sm:text-5xl">
+                <TabularNumber value={Math.ceil((activeLot.paused_remaining_ms || 0) / 1000)} />
+                <span className="ml-1 text-lg text-[#F28316]">s</span>
+              </div>
+              <div className="mt-2 text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#D7D7D7]/50">
+                Clock paused
+              </div>
+            </>
+          ) : isSettled && activeLot?.next_advance_at ? (
+            <>
+              <div className="mt-2 font-pixel text-4xl leading-none tabular-nums text-[#D7D7D7] sm:text-5xl">
+                <TabularNumber value={nextTimer.seconds} />
+                <span className="ml-1 text-lg text-[#D7D7D7]/50">s</span>
+              </div>
+              <div className="mt-2 text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#D7D7D7]/50">
+                Next player in
+              </div>
+            </>
+          ) : (
+            <div className="mt-3 font-pixel text-lg uppercase tracking-wider text-[#F28316] sm:text-xl">
+              Waiting for the next player…
+            </div>
+          )}
+        </div>
+
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <Link
+            to="/live"
+            className="btn-primary !min-h-14 !px-7 !text-sm shadow-[0_0_36px_rgba(242,131,22,0.58)] hover:shadow-[0_0_48px_rgba(242,131,22,0.82)]"
+          >
+            <span className="live-dot !bg-[#14110F] after:!border-[#14110F]/60" />
+            <span className="font-pixel tracking-wider">LIVE NOW, Watch</span>
+            <ArrowRight size={17} />
+          </Link>
+          <Link to="/teams" className="btn-ghost !min-h-14 !px-6 !text-xs">
+            See the teams <ArrowRight size={15} />
+          </Link>
+        </div>
       </div>
     );
   }
 
-  const showTimer = Boolean(remaining && status !== 'completed' && status !== 'cancelled');
-  const pad = (n: number) => String(n).padStart(2, '0');
-
   return (
     <div className="mt-8 space-y-5">
-      {showTimer && remaining && (
-        <div className="inline-block w-full max-w-lg rounded-2xl border border-[#F28316]/30 bg-[#26211F]/70 p-4 sm:p-5">
+      {!isEnded && (
+        <div className={cardClass}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#F28316]">
               <Clock size={12} /> Countdown to auction day
@@ -159,7 +223,7 @@ function HeroAuctionCountdown({
             )}
           </div>
 
-          {remaining.diff > 0 ? (
+          {remaining && remaining.diff > 0 ? (
             <div className="mt-3 grid grid-cols-4 gap-2 sm:gap-3">
               {[
                 { label: 'Days', value: pad(remaining.days) },
@@ -182,7 +246,7 @@ function HeroAuctionCountdown({
             </div>
           ) : (
             <div className="mt-3 font-pixel text-lg uppercase tracking-wider text-[#F28316] sm:text-xl">
-              Starting any moment…
+              {remaining ? 'Starting any moment…' : 'Auction day to be announced'}
             </div>
           )}
         </div>
@@ -1045,7 +1109,12 @@ export default function LandingPage() {
               </p>
             </HeroItem>
             <HeroItem>
-              <HeroAuctionCountdown status={auction?.status} scheduledStartAt={auction?.scheduled_start_at} />
+              <HeroAuctionCountdown
+                status={auction?.status}
+                scheduledStartAt={auction?.scheduled_start_at}
+                activeLot={state?.activeLot}
+                bidTimerSeconds={auction?.bid_timer_seconds}
+              />
             </HeroItem>
             <HeroItem>
               <div className="mt-9 grid max-w-lg grid-cols-3 gap-3">
