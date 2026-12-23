@@ -106,11 +106,13 @@ function HeroAuctionCountdown({
   scheduledStartAt,
   activeLot,
   bidTimerSeconds,
+  canSeeTeams,
 }: {
   status?: string;
   scheduledStartAt?: string | null;
   activeLot?: Lot | null;
   bidTimerSeconds?: number;
+  canSeeTeams: boolean;
 }) {
   const isLive = status === 'live';
   const isEnded = status === 'completed' || status === 'cancelled';
@@ -275,12 +277,20 @@ function HeroAuctionCountdown({
       {dateCard}
 
       <div className="flex flex-col gap-3 sm:flex-row">
-        <Link to="/live" className="btn-primary !min-h-12 !px-6 !text-xs">
-          <Radio size={16} /> Watch the auction
-        </Link>
-        <Link to="/teams" className="btn-ghost !min-h-12 !px-6 !text-xs">
-          See the teams <ArrowRight size={15} />
-        </Link>
+        {canSeeTeams ? (
+          <>
+            <Link to="/live" className="btn-primary !min-h-12 !px-6 !text-xs">
+              <Radio size={16} /> Watch the auction
+            </Link>
+            <Link to="/teams" className="btn-ghost !min-h-12 !px-6 !text-xs">
+              See the teams <ArrowRight size={15} />
+            </Link>
+          </>
+        ) : (
+          <Link to="/login" className="btn-primary !min-h-12 !px-6 !text-xs">
+            <Radio size={16} /> Leader / Admin Login
+          </Link>
+        )}
       </div>
     </div>
   );
@@ -1151,6 +1161,7 @@ export default function LandingPage() {
                 scheduledStartAt={auction?.scheduled_start_at}
                 activeLot={state?.activeLot}
                 bidTimerSeconds={auction?.bid_timer_seconds}
+                canSeeTeams={canSeeTeams}
               />
             </HeroItem>
             <HeroItem>
@@ -1345,8 +1356,10 @@ export default function LandingPage() {
                 >
                   REGISTER NOW <ArrowRight size={16} />
                 </a>
-                <Link to="/live" className="btn-ghost !min-h-12 w-full !px-6">Watch live</Link>
-                <Link to="/login" className="btn-ghost !min-h-12 w-full !px-6">Leader login</Link>
+                {canSeeTeams && (
+                  <Link to="/live" className="btn-ghost !min-h-12 w-full !px-6">Watch live</Link>
+                )}
+                <Link to="/login" className={cn('btn-ghost !min-h-12 w-full !px-6', !canSeeTeams && 'sm:col-span-2')}>Leader login</Link>
               </div>
             </div>
           </div>
