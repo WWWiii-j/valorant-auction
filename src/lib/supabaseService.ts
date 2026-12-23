@@ -28,15 +28,22 @@ export class SupabaseService implements AppService {
   subscribe(listener: () => void): () => void {
     this.listeners.add(listener);
     this.channelSeq += 1;
+    let notifyTimer: number | null = null;
+    const scheduleNotify = () => {
+      if (notifyTimer !== null) return;
+      notifyTimer = window.setTimeout(() => {
+        notifyTimer = null;
+        this.listeners.forEach((fn) => fn());
+      }, 60);
+    };
     const channel = this.client.channel(`vca-realtime-${this.channelSeq}`);
     const tables = ['auctions', 'teams', 'players', 'auction_players', 'lots', 'bids', 'activity_events'] as const;
     for (const table of tables) {
-      channel.on('postgres_changes', { event: '*', schema: 'public', table }, () => {
-        this.listeners.forEach((fn) => fn());
-      });
+      channel.on('postgres_changes', { event: '*', schema: 'public', table }, scheduleNotify);
     }
     channel.subscribe();
     return () => {
+      if (notifyTimer !== null) window.clearTimeout(notifyTimer);
       this.listeners.delete(listener);
       void this.client.removeChannel(channel);
     };
@@ -208,9 +215,9 @@ export class SupabaseService implements AppService {
       this.client.rpc('get_server_time'),
       this.client.from('teams').select('*').eq('auction_id', id).order('sort_order'),
       this.client.from('auction_players').select('*, player:players(*)').eq('auction_id', id).order('lot_order'),
-      this.client.from('lots').select('*').eq('auction_id', id).order('lot_number', { ascending: false }),
-      this.client.from('bids').select('*').eq('auction_id', id).order('created_at', { ascending: false }),
-      this.client.from('transactions').select('*').eq('auction_id', id).order('created_at', { ascending: false }),
+      this.client.from('lots').select('*').eq('auction_id', id).order('lot_number', { ascending: false }).limit(200),
+      this.client.from('bids').select('*').eq('auction_id', id).order('created_at', { ascending: false }).limit(400),
+      this.client.from('transactions').select('*').eq('auction_id', id).order('created_at', { ascending: false }).limit(300),
       this.client.from('activity_events').select('*').eq('auction_id', id).order('created_at', { ascending: false }).limit(120),
       this.client.rpc('admin_list_leaders'),
       this.client.from('audit_logs').select('*').eq('auction_id', id).order('created_at', { ascending: false }).limit(150),

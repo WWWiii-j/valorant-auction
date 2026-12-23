@@ -4,6 +4,7 @@ import {
   KeyRound, LogOut, Radio, ReceiptText, Settings, ShieldAlert, Users, UserCog, Wallet,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { setServerNow } from '../lib/serverClock';
 import type { AdminState } from '../types';
 import { LoadingBlock, SectionTitle, StatusPill } from '../components/common';
 import LiveControlTab from '../components/admin/LiveControlTab';
@@ -33,12 +34,15 @@ export default function AdminPage() {
   const [error, setError] = useState<string | null>(null);
   const inFlight = useRef(false);
   const queued = useRef(false);
+  const isLiveRef = useRef(false);
+  isLiveRef.current = state?.auction?.status === 'live';
 
   const refresh = useCallback(async () => {
     if (inFlight.current) { queued.current = true; return; }
     inFlight.current = true;
     try {
       const next = await service.getAdminState();
+      setServerNow(next.server_now);
       setState(next);
       setError(null);
     } catch (err) {
@@ -55,8 +59,14 @@ export default function AdminPage() {
     setLoading(true);
     void refresh();
     const off = service.subscribe(() => { void refresh(); });
+    let tickCount = 0;
     const poll = service.mode === 'supabase'
-      ? window.setInterval(() => { void refresh(); }, 2000)
+      ? window.setInterval(() => {
+        if (document.visibilityState === 'hidden') return;
+        tickCount += 1;
+        if (!isLiveRef.current && tickCount % 3 !== 0) return;
+        void refresh();
+      }, 2500)
       : null;
     return () => { off(); if (poll) window.clearInterval(poll); };
   }, [isAdmin, service, refresh]);
