@@ -1223,6 +1223,7 @@ export default function LandingPage() {
       )}
 
       {/* TEAMS + SIGNINGS */}
+      {canSeeTeams && (
       <section className="mx-auto grid max-w-7xl gap-6 px-4 pt-20 sm:px-6 lg:grid-cols-[1.1fr_0.9fr] lg:px-8">
         <div className="glass-soft rounded-3xl p-5 sm:p-6">
           <div className="flex items-end justify-between gap-3">
@@ -1233,37 +1234,25 @@ export default function LandingPage() {
             <Link to="/teams" className="inline-flex items-center gap-1 text-[11px] font-extrabold uppercase tracking-[0.1em] text-[#D7D7D7]/80 hover:text-[#D7D7D7]">All teams <ChevronRight size={14} /></Link>
           </div>
           <div className="mt-5 space-y-2.5">
-            {!canSeeTeams ? (
-              <div className="rounded-2xl border border-dashed border-[#D7D7D7]/15 bg-[#14110F]/55 px-5 py-10 text-center">
-                <div className="font-pixel text-xs uppercase tracking-[0.14em] text-[#F28316]">Teams Hidden</div>
-                <p className="mt-2 text-sm text-[#D7D7D7]/65">
-                  Team names unlock when the auction starts. Leaders and admins can sign in to view them early.
-                </p>
-                <Link to="/login" className="btn-ghost mt-4 inline-flex !min-h-9 !px-4 !text-[11px]">
-                  Leader / Admin Sign In
-                </Link>
-              </div>
-            ) : (
-              [...activeTeams].sort((a, b) => b.budget_remaining - a.budget_remaining).slice(0, 5).map((team) => {
-                const spent = team.budget_total - team.budget_remaining;
-                const squadCount = sold.filter((p) => p.team_id === team.id).length;
-                return (
-                  <Link to="/teams" key={team.id} data-cursor="blade" data-cursor-magnet className="flex items-center gap-3 rounded-2xl border border-[#D7D7D7]/10 bg-[#14110F]/65 p-3 transition-colors hover:border-[#D7D7D7]/20 hover:bg-[#E15F03]/[0.035]">
-                    <TeamLogo team={team} size="md" />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="truncate text-sm font-bold text-[#D7D7D7]">{team.name}</span>
-                        <span className="shrink-0 font-pixel text-[11px] text-[#D7D7D7]">{formatMoney(team.budget_remaining, auction)} <span className="font-sans text-[10px] font-medium text-[#D7D7D7]/50">left</span></span>
-                      </div>
-                      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#26211F]/80">
-                        <div className="h-full rounded-full transition-all" style={{ width: `${Math.min(100, (spent / Math.max(1, team.budget_total)) * 100)}%`, backgroundColor: team.primary_color }} />
-                      </div>
-                      <div className="mt-1.5 flex justify-between text-[10px] text-[#D7D7D7]/50"><span>{squadCount} signed</span><span>{formatMoney(spent, auction)} spent</span></div>
+            {[...activeTeams].sort((a, b) => b.budget_remaining - a.budget_remaining).slice(0, 5).map((team) => {
+              const spent = team.budget_total - team.budget_remaining;
+              const squadCount = sold.filter((p) => p.team_id === team.id).length;
+              return (
+                <Link to="/teams" key={team.id} data-cursor="blade" data-cursor-magnet className="flex items-center gap-3 rounded-2xl border border-[#D7D7D7]/10 bg-[#14110F]/65 p-3 transition-colors hover:border-[#D7D7D7]/20 hover:bg-[#E15F03]/[0.035]">
+                  <TeamLogo team={team} size="md" />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate text-sm font-bold text-[#D7D7D7]">{team.name}</span>
+                      <span className="shrink-0 font-pixel text-[11px] text-[#D7D7D7]">{formatMoney(team.budget_remaining, auction)} <span className="font-sans text-[10px] font-medium text-[#D7D7D7]/50">left</span></span>
                     </div>
-                  </Link>
-                );
-              })
-            )}
+                    <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#26211F]/80">
+                      <div className="h-full rounded-full transition-all" style={{ width: `${Math.min(100, (spent / Math.max(1, team.budget_total)) * 100)}%`, backgroundColor: team.primary_color }} />
+                    </div>
+                    <div className="mt-1.5 flex justify-between text-[10px] text-[#D7D7D7]/50"><span>{squadCount} signed</span><span>{formatMoney(spent, auction)} spent</span></div>
+                  </div>
+                </Link>
+              );
+            })}
           </div>
         </div>
 
@@ -1291,13 +1280,7 @@ export default function LandingPage() {
                     <div className="min-w-0 flex-1">
                       <div className="truncate text-sm font-bold text-[#D7D7D7]">{entry.player.ign}</div>
                       <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[#D7D7D7]/50">
-                        {canSeeTeams ? (
-                          <>
-                            <TeamLogo team={team} size="xs" /> <span className="truncate">{team?.name || 'Free agent'}</span>
-                          </>
-                        ) : (
-                          <span className="truncate">Team hidden until live</span>
-                        )}
+                        <TeamLogo team={team} size="xs" /> <span className="truncate">{team?.name || 'Free agent'}</span>
                       </div>
                     </div>
                     <div className="text-right">
@@ -1313,6 +1296,7 @@ export default function LandingPage() {
           )}
         </div>
       </section>
+      )}
 
       {/* CTA */}
       <section className="mx-auto max-w-7xl px-4 pb-20 pt-20 sm:px-6 lg:px-8">
