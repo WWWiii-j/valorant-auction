@@ -286,18 +286,11 @@ export default function PlayersPage() {
                         No Tracker Linked
                       </span>
                     )}
-                    <div className="ml-auto flex items-center gap-1.5 text-xs font-semibold text-slate-300/80">
-                      {entry.player.kd != null && (
+                    <div className="ml-auto flex items-center text-xs font-semibold text-slate-300/80">
+                      {entry.player.kd != null ? (
                         <span className="font-pixel text-xs text-white">{entry.player.kd.toFixed(2)} K/D</span>
-                      )}
-                      {entry.player.peak_rank && (
-                        <span className="truncate">{entry.player.kd != null ? '• ' : ''}Peak: {entry.player.peak_rank}</span>
-                      )}
-                      {entry.player.main_agents && entry.player.main_agents.length > 0 && (
-                        <span className="truncate text-[#FF7A00]">
-                          {(entry.player.kd != null || entry.player.peak_rank) ? '• ' : ''}
-                          {entry.player.main_agents.slice(0, 2).join(', ')}
-                        </span>
+                      ) : (
+                        <span className="text-slate-500">K/D —</span>
                       )}
                     </div>
                   </div>
