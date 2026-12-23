@@ -950,7 +950,22 @@ export class LocalService implements AppService {
   async deletePlayer(playerId: string) {
     this.mutate((db) => {
       const player = this.player(db, playerId);
-      if (db.lots.some((l) => l.player_id === playerId) || db.pool.some((p) => p.player_id === playerId && p.pool_status === 'sold')) throw new Error('This player has auction history. Set them inactive instead.');
+      if (db.lots.some((l) => l.player_id === playerId && ['scouting', 'bidding', 'paused'].includes(l.status))) {
+        throw new Error('Finish or cancel the active lot for this player before deleting.');
+      }
+      db.pool
+        .filter((p) => p.player_id === playerId && p.pool_status === 'sold' && p.team_id && (p.sale_price ?? 0) > 0)
+        .forEach((entry) => {
+          const team = this.team(db, entry.team_id);
+          if (team) {
+            this.addTx(db, team, entry.sale_price!, 'sale_reversal', `Player deleted: ${player?.ign || 'Player'} removed`, {
+              reason: 'Deleted player by admin',
+            });
+          }
+        });
+      const removedLotIds = new Set(db.lots.filter((l) => l.player_id === playerId).map((l) => l.id));
+      db.bids = db.bids.filter((b) => !removedLotIds.has(b.lot_id));
+      db.lots = db.lots.filter((l) => l.player_id !== playerId);
       db.players = db.players.filter((p) => p.id !== playerId);
       db.pool = db.pool.filter((p) => p.player_id !== playerId);
       this.audit(db, 'player_deleted', 'player', `Deleted player ${player?.ign || playerId}`, playerId);

@@ -349,12 +349,17 @@ describe('LocalService auction & admin flows', () => {
     expect(p1Assigned.team_id).toBe(team.id);
     expect(p1Assigned.sale_price).toBe(100);
 
-    // Delete p2 (pending, no lot history) succeeds; deleting p1 (sold) fails
+    // Delete p2 (pending) and p1 (sold, refunds team budget) succeed; active open lot still blocked
+    const budgetBeforeDelete = admin.teams.find((t) => t.id === team.id)!.budget_remaining;
     await svc.deletePlayer(p2.player.id);
-    await expect(svc.deletePlayer(p1.player.id)).rejects.toThrow();
+    await svc.deletePlayer(p1.player.id);
 
     admin = await svc.getAdminState();
     expect(admin.pool.find((p) => p.id === p2.id)).toBeUndefined();
+    expect(admin.pool.find((p) => p.id === p1.id)).toBeUndefined();
+    expect(admin.teams.find((t) => t.id === team.id)!.budget_remaining).toBe(budgetBeforeDelete + 100);
+    const activeLot = admin.lots.find((l) => ['scouting', 'bidding', 'paused'].includes(l.status))!;
+    await expect(svc.deletePlayer(activeLot.player_id)).rejects.toThrow(/active lot/i);
 
     // Clear all players resets pool, lots, bids, and team budgets
     await svc.clearAllPlayers();
