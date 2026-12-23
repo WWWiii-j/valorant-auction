@@ -72,7 +72,7 @@ function ClubLogoShowcase() {
       initial={reduced ? false : { opacity: 0, y: 12, scale: 0.96 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-      className="order-1 flex flex-col items-center lg:order-2 lg:mt-4 lg:self-start"
+      className="order-1 flex flex-col items-center lg:order-2 lg:mt-10 lg:self-start"
     >
       <div
         ref={frameRef}
