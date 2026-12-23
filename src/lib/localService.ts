@@ -1,5 +1,5 @@
 import type {
-  ActivityEvent, AdminState, Auction, AuctionPlayer, AuctionPlayerView, AuctionStatus, AuditEntry, Bid,
+  ActivityEvent, AdminState, Auction, AuctionPlayer, AuctionPlayerView, AuctionStatus, Bid,
   ImportLeaderRow, ImportPlayerRow, Leader, LeaderInput, LeaderView, Lot, Player, PlayerInput, PoolStatus, PublicState,
   Team, TeamInput, Transaction, TransactionType, Viewer,
 } from '../types';
@@ -7,7 +7,7 @@ import { ROLE_LABELS, ROLE_ORDER, basePriceForRank } from '../types';
 import {
   bidConstraintError, computeExtendedEndsAt, effectiveMaxSquad, nextMinBid, squadPlayers, teamRequirementIssues,
 } from './format';
-import { createSeedDatabase, type LocalDatabase } from './seed';
+import { createSeedDatabase, DEMO_AUCTION_COPY, DEMO_COLLEGE, DEMO_SEED_VERSION, type LocalDatabase } from './seed';
 import type { AppService } from './service';
 
 const STORAGE_KEY = 'vca:db:v2';
@@ -57,11 +57,49 @@ function migrateCredentials(db: LocalDatabase): boolean {
   return changed;
 }
 
+const LEGACY_DEMO_COLLEGES = new Set([
+  'IIT Delhi', 'BITS Pilani', 'VIT Vellore', 'NIT Trichy', 'SRM KTR', 'IIT Bombay', 'Manipal MIT',
+  'DTU Delhi', 'IIIT Hyderabad', 'COEP Pune', 'NIT Surathkal', 'Thapar Patiala', 'Jadavpur University',
+  'Ashoka University', 'RVCE Bengaluru', 'IIEST Shibpur', 'LPU Punjab', 'VNIT Nagpur', 'Jamia Millia',
+  'IIT Kharagpur', 'NIT Calicut', 'IIT Roorkee', 'NIT Rourkela', 'IIIT Delhi', 'MIT WPU', 'MNIT Jaipur',
+  'PEC Chandigarh', 'VJTI Mumbai', 'NSUT Delhi', 'PSG Tech', 'IIIT Bangalore', 'Christ University',
+  'BITS Goa', 'DAIICT Gandhinagar', 'IIT Kanpur', 'Symbiosis Pune', 'Aligarh Muslim University',
+  'IIT Guwahati', 'IIIT Allahabad', 'Chandigarh University', 'NIT Warangal', 'AMU Aligarh', 'IIT BHU',
+  'SRM Chennai', 'NMIMS Mumbai', 'IIIT Gwalior', 'NIT Kurukshetra', 'IIT Madras', 'IIIT Pune',
+  'Graphic Era Dehradun', 'IIT Mandi',
+]);
+
+function migrateLegacyDemoData(db: LocalDatabase): boolean {
+  if (db.auction.id !== 'auction-demo' || (db.seed_version ?? 1) >= DEMO_SEED_VERSION) return false;
+  const auction = db.auction;
+  if (auction.name === 'Valorant Auction League') auction.name = DEMO_AUCTION_COPY.name;
+  if (auction.subtitle === 'Season 2026 · National Collegiate Draft') auction.subtitle = DEMO_AUCTION_COPY.subtitle;
+  if (auction.description === 'Sixty college VALORANT players are up for grabs. Eight university teams want them. It all happens at one table.') {
+    auction.description = DEMO_AUCTION_COPY.description;
+  }
+  if (auction.hero_line_one === 'Sixty players.') auction.hero_line_one = DEMO_AUCTION_COPY.hero_line_one;
+  if (auction.hero_line_two === 'Eight teams.') auction.hero_line_two = DEMO_AUCTION_COPY.hero_line_two;
+  if (auction.venue === 'National Esports Arena · Bengaluru') auction.venue = DEMO_AUCTION_COPY.venue;
+  for (const player of db.players) {
+    if (LEGACY_DEMO_COLLEGES.has(player.college)) {
+      const oldCollege = player.college;
+      player.college = DEMO_COLLEGE;
+      if (player.bio) player.bio = player.bio.replace(oldCollege, DEMO_COLLEGE);
+    }
+  }
+  for (const leader of db.leaders) {
+    if (LEGACY_DEMO_COLLEGES.has(leader.college)) leader.college = DEMO_COLLEGE;
+  }
+  db.seed_version = DEMO_SEED_VERSION;
+  auction.updated_at = iso();
+  return true;
+}
+
 function migrateAuctionDefaults(db: LocalDatabase): boolean {
   let changed = false;
-  if (!db.auction.hero_line_one) { db.auction.hero_line_one = 'Sixty players.'; changed = true; }
-  if (!db.auction.hero_line_two) { db.auction.hero_line_two = 'Eight teams.'; changed = true; }
-  if (!db.auction.hero_line_three) { db.auction.hero_line_three = 'Who gets who?'; changed = true; }
+  if (!db.auction.hero_line_one) { db.auction.hero_line_one = DEMO_AUCTION_COPY.hero_line_one; changed = true; }
+  if (!db.auction.hero_line_two) { db.auction.hero_line_two = DEMO_AUCTION_COPY.hero_line_two; changed = true; }
+  if (!db.auction.hero_line_three) { db.auction.hero_line_three = DEMO_AUCTION_COPY.hero_line_three; changed = true; }
   if (typeof db.auction.registration_url !== 'string') { db.auction.registration_url = ''; changed = true; }
   return changed;
 }
@@ -81,7 +119,8 @@ function loadDb(): LocalDatabase {
       if (parsed?.auction && parsed.players) {
         const credentialsChanged = migrateCredentials(parsed);
         const auctionChanged = migrateAuctionDefaults(parsed);
-        if (credentialsChanged || auctionChanged) {
+        const demoChanged = migrateLegacyDemoData(parsed);
+        if (credentialsChanged || auctionChanged || demoChanged) {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
         }
         return parsed;
@@ -136,7 +175,7 @@ export class LocalService implements AppService {
     } catch { return null; }
   }
 
-  private requireAdmin(db: LocalDatabase) {
+  private requireAdmin() {
     const s = this.currentSession();
     if (!s || s.role !== 'admin') throw new Error('Admin access is required.');
   }
@@ -234,7 +273,6 @@ export class LocalService implements AppService {
     const player = db.players.find((p) => p.id === entry.player_id);
     return player ? { ...entry, player } : null;
   }
-  private squad(db: LocalDatabase, teamId: string) { return this.poolViews(db).filter((p) => p.pool_status === 'sold' && p.team_id === teamId); }
   private poolViews(db: LocalDatabase): AuctionPlayerView[] { return db.pool.map((p) => this.poolView(db, p)).filter(Boolean) as AuctionPlayerView[]; }
   private player(db: LocalDatabase, id: string) { return db.players.find((p) => p.id === id)!; }
   private team(db: LocalDatabase, id: string | null) { return db.teams.find((t) => t.id === id); }
@@ -381,7 +419,7 @@ export class LocalService implements AppService {
   private mutate<T>(fn: (db: LocalDatabase) => T, opts: { admin?: boolean; broadcast?: boolean } = {}): T {
     const db = loadDb();
     this.processClock(db);
-    if (opts.admin) this.requireAdmin(db);
+    if (opts.admin) this.requireAdmin();
     const result = fn(db);
     db.auction.updated_at = iso();
     saveDb(db);
@@ -431,7 +469,7 @@ export class LocalService implements AppService {
 
   async getAdminState(): Promise<AdminState> {
     const db = loadDb();
-    this.requireAdmin(db);
+    this.requireAdmin();
     this.processClock(db);
     saveDb(db);
     const leaders: LeaderView[] = db.leaders.map((l) => {
@@ -670,9 +708,9 @@ export class LocalService implements AppService {
         venue: input.venue.trim(),
         season: input.season.trim(),
         description: input.description.trim(),
-        hero_line_one: input.hero_line_one?.trim() || 'Sixty players.',
-        hero_line_two: input.hero_line_two?.trim() || 'Eight teams.',
-        hero_line_three: input.hero_line_three?.trim() || 'Who gets who?',
+        hero_line_one: input.hero_line_one?.trim() || DEMO_AUCTION_COPY.hero_line_one,
+        hero_line_two: input.hero_line_two?.trim() || DEMO_AUCTION_COPY.hero_line_two,
+        hero_line_three: input.hero_line_three?.trim() || DEMO_AUCTION_COPY.hero_line_three,
         registration_url: input.registration_url?.trim() || '',
         bid_increment_tiers: tiers,
         role_limits: input.role_limits || {},
@@ -957,11 +995,6 @@ export class LocalService implements AppService {
       this.audit(db, 'rank_prices_applied', 'player', `Applied rank base prices to ${updated} pool entries`);
       return updated;
     }, { admin: true });
-  }
-
-  private leaderView(db: LocalDatabase, l: Leader): LeaderView {
-    const team = this.team(db, l.team_id);
-    return { ...l, team_name: team?.name || null, team_short_name: team?.short_name || null, team_color: team?.primary_color || null, has_login: Boolean(db.credentials[l.email]) };
   }
 
   async saveLeader(input: LeaderInput) {

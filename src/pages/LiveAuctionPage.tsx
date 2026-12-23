@@ -10,6 +10,7 @@ import { useToast } from '../contexts/ToastContext';
 import { useCountdown } from '../components/Countdown';
 import { PlayerAvatar, TeamLogo } from '../components/Brand';
 import { EmptyState, LoadingBlock, StatusPill } from '../components/common';
+import { TabularNumber } from '../components/TabularNumber';
 import { ROLE_LABELS } from '../types';
 import {
   bidConstraintError, effectiveMaxSquad, formatMoney, formatTime, nextMinBid,
@@ -328,11 +329,15 @@ export default function LiveAuctionPage() {
                     {lot.status === 'sold' ? 'Final winning bid' : 'Current highest bid'}
                   </div>
                   <div className="mt-2 font-pixel text-3xl text-[#D7D7D7] sm:text-4xl">
-                    {lot.status === 'sold'
-                      ? formatMoney(lot.sold_price, auction)
-                      : lot.current_bid != null
-                        ? formatMoney(lot.current_bid, auction)
-                        : 'No bids yet'}
+                    <TabularNumber
+                      value={
+                        lot.status === 'sold'
+                          ? formatMoney(lot.sold_price, auction)
+                          : lot.current_bid != null
+                            ? formatMoney(lot.current_bid, auction)
+                            : 'No bids yet'
+                      }
+                    />
                   </div>
                   <div className="mt-3 flex items-center gap-2.5">
                     {(lot.status === 'sold' ? soldTeam : leadingTeam) ? (
@@ -371,17 +376,17 @@ export default function LiveAuctionPage() {
                   </div>
                   {isBidding ? (
                     <div className={`my-1 font-pixel text-4xl tabular-nums sm:text-5xl ${urgent ? 'text-[#F28316] pulse-soft' : 'text-[#D7D7D7]'}`}>
-                      {timer.seconds}
-                      <span className="ml-1 text-lg text-[#D7D7D7]/50">.{timer.tenths}s</span>
+                      <TabularNumber value={timer.seconds} />
+                      <span className="ml-1 text-lg text-[#D7D7D7]/50">.<TabularNumber value={timer.tenths} />s</span>
                     </div>
                   ) : isPaused ? (
                     <div className="my-1 font-pixel text-4xl tabular-nums text-[#F28316]">
-                      {Math.ceil((lot.paused_remaining_ms || 0) / 1000)}
+                      <TabularNumber value={Math.ceil((lot.paused_remaining_ms || 0) / 1000)} />
                       <span className="ml-1 text-lg text-[#F28316]">s</span>
                     </div>
                   ) : isSettled && lot.next_advance_at ? (
                     <div className="my-1 font-pixel text-4xl tabular-nums text-[#D7D7D7]">
-                      {nextTimer.seconds}
+                      <TabularNumber value={nextTimer.seconds} />
                       <span className="ml-1 text-lg text-[#D7D7D7]/50">s</span>
                     </div>
                   ) : (
@@ -455,7 +460,7 @@ export default function LiveAuctionPage() {
                           onClick={() => { void placeLeaderBid(minBid); }}
                           className="btn-primary !min-h-12 col-span-2 sm:col-span-1"
                         >
-                          <Gavel size={15} /> Bid {formatMoney(minBid, auction)}
+                          <Gavel size={15} /> Bid <TabularNumber value={formatMoney(minBid, auction)} />
                         </button>
                         {[stepInc, stepInc * 2, stepInc * 5].map((bump) => {
                           const target = (lot.current_bid ?? lot.opening_price) + bump;
@@ -467,9 +472,9 @@ export default function LiveAuctionPage() {
                               type="button"
                               disabled={busy || cannot}
                               onClick={() => { void placeLeaderBid(adjusted); }}
-                              className="btn-ghost !min-h-12 !font-pixel !text-[11px]"
+                              className="btn-ghost !min-h-12 !text-[11px] tabular-nums"
                             >
-                              {formatMoney(adjusted, auction)}
+                              <TabularNumber value={formatMoney(adjusted, auction)} />
                             </button>
                           );
                         })}
@@ -643,7 +648,7 @@ export default function LiveAuctionPage() {
                       </div>
                       {isLeading && <span className="h-2 w-2 rounded-full bg-[#E15F03]/15" title="Leading" />}
                     </div>
-                    <div className="mt-2.5 font-pixel text-xs text-[#D7D7D7]">{formatMoney(team.budget_remaining, auction)}</div>
+                    <div className="mt-2.5 font-pixel text-xs text-[#D7D7D7]"><TabularNumber value={formatMoney(team.budget_remaining, auction)} /></div>
                     <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-[#26211F]/80">
                       <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, backgroundColor: team.primary_color }} />
                     </div>
@@ -667,7 +672,7 @@ export default function LiveAuctionPage() {
                 No one's bid yet.
               </div>
             ) : (
-              <div className="mt-4 max-h-60 space-y-2 overflow-y-auto pr-1">
+              <div className="mt-4 max-h-60 space-y-2 overflow-y-auto pr-1" data-lenis-prevent>
                 {bids.map((bid) => {
                   const team = teams.find((t) => t.id === bid.team_id);
                   return (
@@ -691,7 +696,7 @@ export default function LiveAuctionPage() {
                         </div>
                       </div>
                       <div className="text-right">
-                        <div className="font-pixel text-xs text-[#D7D7D7]">{formatMoney(bid.amount, auction)}</div>
+                        <div className="font-pixel text-xs text-[#D7D7D7]"><TabularNumber value={formatMoney(bid.amount, auction)} /></div>
                         <div className="text-[9px] font-bold uppercase tracking-wider text-[#D7D7D7]/65">{bid.status}</div>
                       </div>
                     </div>
@@ -713,13 +718,13 @@ export default function LiveAuctionPage() {
               <div className="mt-4 space-y-2">
                 {upcoming.map((entry, idx) => (
                   <div key={entry.id} data-cursor="blade" className="flex items-center gap-3 rounded-2xl border border-[#D7D7D7]/10 bg-[#14110F]/65 px-3 py-2.5">
-                    <span className="w-5 text-center font-pixel text-[10px] text-[#D7D7D7]/50">{idx + 1}</span>
+                    <span className="w-5 text-center font-pixel text-[10px] text-[#D7D7D7]/50"><TabularNumber value={idx + 1} /></span>
                     <PlayerAvatar name={entry.player.ign} photoUrl={entry.player.photo_url} size="xs" role={entry.player.role} />
                     <div className="min-w-0 flex-1">
                       <div className="truncate text-xs font-bold text-[#D7D7D7]">{entry.player.ign}</div>
                       <div className="truncate text-[10px] text-[#D7D7D7]/50">{ROLE_LABELS[entry.player.role]} · {entry.player.college}</div>
                     </div>
-                    <span className="font-pixel text-[10px] text-[#D7D7D7]/80">{formatMoney(entry.base_price, auction)}</span>
+                    <span className="font-pixel text-[10px] text-[#D7D7D7]/80"><TabularNumber value={formatMoney(entry.base_price, auction)} /></span>
                   </div>
                 ))}
               </div>
@@ -729,7 +734,7 @@ export default function LiveAuctionPage() {
           {/* Activity Feed */}
           <div className="glass-soft rounded-3xl p-5">
             <h2 className="font-pixel text-xs uppercase tracking-[0.12em] text-[#D7D7D7]">Live feed</h2>
-            <div className="mt-4 max-h-72 space-y-2.5 overflow-y-auto pr-1">
+            <div className="mt-4 max-h-72 space-y-2.5 overflow-y-auto pr-1" data-lenis-prevent>
               {activity.slice(0, 20).map((evt) => (
                 <div key={evt.id} className="flex items-start justify-between gap-3 border-b border-[#D7D7D7]/10 pb-2.5 text-xs last:border-0 last:pb-0">
                   <span className="leading-snug text-[#D7D7D7]/80">{evt.message}</span>

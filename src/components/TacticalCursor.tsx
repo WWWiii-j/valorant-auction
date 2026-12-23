@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
-import { MousePointer2 } from 'lucide-react';
+import { ChevronDown, MousePointer2 } from 'lucide-react';
 import { cn } from '../lib/format';
 import { subscribeRaf } from '../lib/rafLoop';
 
@@ -25,11 +25,11 @@ const CursorContext = createContext<{
   supported: true,
 });
 
-function isTouchOrReduced(): boolean {
-  if (typeof window === 'undefined') return true;
-  const coarse = window.matchMedia?.('(pointer: coarse)').matches;
+function hasFinePointer(): boolean {
+  if (typeof window === 'undefined') return false;
   const fine = window.matchMedia?.('(pointer: fine)').matches;
-  return Boolean(coarse && !fine);
+  const anyFine = window.matchMedia?.('(any-pointer: fine)').matches;
+  return Boolean(fine || anyFine);
 }
 
 function isTextInputTarget(el: Element | null): boolean {
@@ -56,7 +56,7 @@ function isInteractiveTarget(el: Element | null): boolean {
 }
 
 export function CursorProvider({ children }: { children: ReactNode }) {
-  const [supported, setSupported] = useState(() => !isTouchOrReduced());
+  const [supported, setSupported] = useState(() => hasFinePointer());
   const [style, setStyleState] = useState<CursorStyle>(() => {
     try {
       const saved = localStorage.getItem(CURSOR_STORAGE_KEY) as CursorStyle | null;
@@ -66,11 +66,22 @@ export function CursorProvider({ children }: { children: ReactNode }) {
   });
 
   useEffect(() => {
-    const mq = window.matchMedia?.('(pointer: coarse)');
-    const update = () => setSupported(!isTouchOrReduced());
+    const mqs = ['(pointer: coarse)', '(pointer: fine)', '(any-pointer: fine)']
+      .map((query) => window.matchMedia?.(query))
+      .filter((mq): mq is MediaQueryList => Boolean(mq));
+    const update = () => setSupported(hasFinePointer());
     update();
-    mq?.addEventListener?.('change', update);
-    return () => mq?.removeEventListener?.('change', update);
+    for (const mq of mqs) mq.addEventListener?.('change', update);
+    const onPointer = (e: PointerEvent) => {
+      if (e.pointerType === 'mouse' || e.pointerType === 'pen') setSupported(true);
+    };
+    window.addEventListener('pointermove', onPointer, { passive: true });
+    window.addEventListener('pointerdown', onPointer, { passive: true });
+    return () => {
+      for (const mq of mqs) mq.removeEventListener?.('change', update);
+      window.removeEventListener('pointermove', onPointer);
+      window.removeEventListener('pointerdown', onPointer);
+    };
   }, []);
 
   const setStyle = (next: CursorStyle) => {
@@ -155,6 +166,10 @@ function TacticalCursorOverlay({ style }: { style: Exclude<CursorStyle, 'system'
     const leavingMagnets = new Map<HTMLElement, { x: number; y: number }>();
     const cursorMagOffset = { x: 0, y: 0 };
     let cursorMagSettled = true;
+    let lastGraphicX = Number.NaN;
+    let lastGraphicY = Number.NaN;
+    let viewportW = window.innerWidth;
+    let viewportH = window.innerHeight;
 
     const refreshMagnetCache = (now: number) => {
       magnetCacheDirty = false;
@@ -171,6 +186,12 @@ function TacticalCursorOverlay({ style }: { style: Exclude<CursorStyle, 'system'
     };
 
     const markMagnetDirty = () => {
+      magnetCacheDirty = true;
+    };
+
+    const onResize = () => {
+      viewportW = window.innerWidth;
+      viewportH = window.innerHeight;
       magnetCacheDirty = true;
     };
 
@@ -269,7 +290,7 @@ function TacticalCursorOverlay({ style }: { style: Exclude<CursorStyle, 'system'
     window.addEventListener('pointerdown', onPointerDown, { passive: true });
     document.addEventListener('mouseleave', onPointerLeave, { passive: true });
     window.addEventListener('scroll', markMagnetDirty, { passive: true, capture: true });
-    window.addEventListener('resize', markMagnetDirty, { passive: true });
+    window.addEventListener('resize', onResize, { passive: true });
 
     const unsubscribe = reducedMotion
       ? () => {}
@@ -376,16 +397,32 @@ function TacticalCursorOverlay({ style }: { style: Exclude<CursorStyle, 'system'
             }
           }
 
-          if (!cursorMagSettled && graphicRef.current) {
+          if (!cursorMagSettled) {
             cursorMagOffset.x += (targetCursorX - cursorMagOffset.x) * magEase;
             cursorMagOffset.y += (targetCursorY - cursorMagOffset.y) * magEase;
             if (!matchedEl && Math.abs(cursorMagOffset.x) < 0.05 && Math.abs(cursorMagOffset.y) < 0.05) {
               cursorMagOffset.x = 0;
               cursorMagOffset.y = 0;
-              graphicRef.current.style.transform = 'translate3d(0px, 0px, 0)';
               cursorMagSettled = true;
-            } else {
-              graphicRef.current.style.transform = `translate3d(${cursorMagOffset.x.toFixed(2)}px, ${cursorMagOffset.y.toFixed(2)}px, 0)`;
+            }
+          }
+
+          const graphicEl = graphicRef.current;
+          if (graphicEl) {
+            const active = resolveActiveStyle();
+            const margin = active === 'blade'
+              ? { left: 4, top: 4, right: 30, bottom: 30 }
+              : { left: 18, top: 18, right: 18, bottom: 18 };
+            const minX = margin.left - x;
+            const maxX = viewportW - margin.right - x;
+            const minY = margin.top - y;
+            const maxY = viewportH - margin.bottom - y;
+            const clampedX = Math.max(minX, Math.min(maxX, cursorMagOffset.x));
+            const clampedY = Math.max(minY, Math.min(maxY, cursorMagOffset.y));
+            if (clampedX !== lastGraphicX || clampedY !== lastGraphicY) {
+              graphicEl.style.transform = `translate3d(${clampedX.toFixed(2)}px, ${clampedY.toFixed(2)}px, 0)`;
+              lastGraphicX = clampedX;
+              lastGraphicY = clampedY;
             }
           }
 
@@ -425,7 +462,7 @@ function TacticalCursorOverlay({ style }: { style: Exclude<CursorStyle, 'system'
       window.removeEventListener('pointerdown', onPointerDown);
       document.removeEventListener('mouseleave', onPointerLeave);
       window.removeEventListener('scroll', markMagnetDirty, { capture: true });
-      window.removeEventListener('resize', markMagnetDirty);
+      window.removeEventListener('resize', onResize);
       if (activeMagnetEl) {
         activeMagnetEl.style.transform = '';
         activeMagnetEl.style.transition = '';
@@ -493,8 +530,8 @@ function TacticalCursorOverlay({ style }: { style: Exclude<CursorStyle, 'system'
   );
 }
 
-export function CursorSelector({ compact = false }: { compact?: boolean }) {
-  const { style, setStyle, supported } = useCursorStyle();
+export function CursorSelector({ variant = 'icon' }: { variant?: 'icon' | 'menu' }) {
+  const { style, setStyle } = useCursorStyle();
   const [open, setOpen] = useState(false);
   const boxRef = useRef<HTMLDivElement | null>(null);
 
@@ -507,29 +544,55 @@ export function CursorSelector({ compact = false }: { compact?: boolean }) {
     return () => document.removeEventListener('mousedown', onDown);
   }, [open]);
 
-  if (!supported) return null;
-
   const activeLabel = CURSOR_OPTIONS.find((o) => o.id === style)?.label || 'Cursor';
+  const isMenu = variant === 'menu';
 
   return (
-    <div ref={boxRef} className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        className={cn(
-          'inline-flex items-center gap-1.5 rounded-full border border-[#D7D7D7]/15 bg-[#26211F]/70 text-[#D7D7D7]/80 transition-colors hover:border-[#F28316]/45 hover:text-[#F28316]',
-          compact ? 'h-9 px-2.5 text-[10px] font-bold uppercase tracking-wider' : 'h-9 px-3 text-[11px] font-semibold',
+    <div ref={boxRef} className={cn('relative', isMenu && 'w-full')}>
+      <span className={cn('nav-cut-frame', isMenu && 'w-full')}>
+        {isMenu ? (
+          <button
+            type="button"
+            onClick={() => setOpen((v) => !v)}
+            className="nav-cut-button flex h-11 w-full items-center justify-between gap-3 bg-[#26211F] px-3.5 text-left transition-colors hover:bg-[#E15F03]/15 focus-visible:outline-none"
+            title={`Cursor: ${activeLabel}`}
+            aria-label={`Switch cursor style (current: ${activeLabel})`}
+            aria-expanded={open}
+            aria-haspopup="menu"
+          >
+            <span className="flex shrink-0 items-center gap-2">
+              <MousePointer2 size={15} className="text-[#F28316]" />
+              <span className="font-pixel text-[16px] uppercase leading-none tracking-[0.08em] text-[#D7D7D7]">Cursor</span>
+            </span>
+            <span className="flex min-w-0 items-center gap-1.5">
+              <span className="truncate text-[11px] font-semibold text-[#D7D7D7]/60">{activeLabel}</span>
+              <ChevronDown size={14} className={cn('shrink-0 text-[#D7D7D7]/50 transition-transform', open && 'rotate-180')} aria-hidden="true" />
+            </span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setOpen((v) => !v)}
+            className="nav-cut-button flex h-10 w-10 items-center justify-center bg-[#26211F] transition-colors hover:bg-[#E15F03]/20 focus-visible:outline-none"
+            title={`Cursor: ${activeLabel}`}
+            aria-label={`Switch cursor style (current: ${activeLabel})`}
+            aria-expanded={open}
+            aria-haspopup="menu"
+          >
+            <MousePointer2 size={16} className="text-[#F28316]" />
+          </button>
         )}
-        title={`Cursor: ${activeLabel}`}
-        aria-label={`Switch cursor style (current: ${activeLabel})`}
-        aria-expanded={open}
-      >
-        <MousePointer2 size={13} className="text-[#F28316]" />
-        {!compact && <span className="hidden xl:inline">{activeLabel}</span>}
-      </button>
+      </span>
 
       {open && (
-        <div className="absolute right-0 top-full z-[120] mt-2 w-48 rounded-2xl border border-[#D7D7D7]/15 bg-[#26211F] p-1.5 shadow-[0_18px_48px_rgba(20,17,15,0.9)]">
+        <div
+          role="menu"
+          aria-label="Cursor style"
+          className={cn(
+            'absolute top-full z-[120] mt-2 rounded-2xl border border-[#D7D7D7]/15 bg-[#26211F] p-1.5 shadow-[0_18px_48px_rgba(20,17,15,0.9)]',
+            isMenu ? 'left-0 right-0' : 'right-0 w-48',
+          )}
+        >
           <div className="px-2.5 py-1.5 text-[9px] font-extrabold uppercase tracking-[0.16em] text-[#D7D7D7]/50">
             Cursor Pack
           </div>
@@ -537,9 +600,11 @@ export function CursorSelector({ compact = false }: { compact?: boolean }) {
             <button
               key={opt.id}
               type="button"
+              role="menuitemradio"
+              aria-checked={style === opt.id}
               onClick={() => { setStyle(opt.id); setOpen(false); }}
               className={cn(
-                'flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-left text-xs font-semibold transition-colors',
+                'flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-left text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F28316]',
                 style === opt.id
                   ? 'bg-[#E15F03]/20 text-[#F28316]'
                   : 'text-[#D7D7D7]/80 hover:bg-[#14110F]/60 hover:text-[#D7D7D7]',

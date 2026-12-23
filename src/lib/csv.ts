@@ -138,8 +138,8 @@ export function parseValorantPlayersCsv(text: string): ImportPlayerRow[] {
 
 export const SAMPLE_VALO_CSV = [
   'full_name,ign,college,role,secondary_role,rank,peak_rank,main_agents,acs,kd,hs_pct,win_pct,adr,kast_pct,matches,base_price,photo_url,tracker_url,bio,contact_email,contact_phone',
-  'Riya Nair,R1YAN#IND,IIT Bombay,controller,flex,Immortal 2,Immortal 3,"Omen, Clove",218,1.16,27,56,144,76,84,80,,,Calm controller with crisp smoke timings,riyan@college.example,+91 9800000001',
-  'Karthik Sen,K4RTHIK#VCT,BITS Pilani,duelist,,Radiant,Radiant,"Jett, Raze",264,1.34,31,61,172,79,112,140,,,Explosive entry fragger and OP user,karthik@college.example,+91 9800000002',
+  'Riya Nair,R1YAN#IND,GITAM Vizag,controller,flex,Immortal 2,Immortal 3,"Omen, Clove",218,1.16,27,56,144,76,84,80,,,Calm controller with crisp smoke timings,riyan@gitam.example,+91 9800000001',
+  'Karthik Sen,K4RTHIK#VCT,GITAM Vizag,duelist,,Radiant,Radiant,"Jett, Raze",264,1.34,31,61,172,79,112,140,,,Explosive entry fragger and OP user,karthik@gitam.example,+91 9800000002',
 ].join('\n');
 
 const LEADER_HEADER_ALIASES: Record<string, string> = {
@@ -194,6 +194,6 @@ export function parseLeadersCsv(text: string): ImportLeaderRow[] {
 
 export const SAMPLE_LEADERS_CSV = [
   'display_name,email,phone,college,team,status,password,photo_url',
-  'Arjun Mehta,arjun.leader@college.example,+91 9811111111,IIT Delhi,VANGUARD,active,leader123,',
-  'Sneha Rao,sneha.leader@college.example,+91 9822222222,BITS Pilani,RADIANT,active,leader123,',
+  'Arjun Mehta,arjun.leader@gitam.example,+91 9811111111,GITAM Vizag,Team Inferno,active,leader123,',
+  'Sneha Rao,sneha.leader@gitam.example,+91 9822222222,GITAM Vizag,Nova Core,active,leader123,',
 ].join('\n');

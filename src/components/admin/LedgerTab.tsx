@@ -4,6 +4,7 @@ import type { AdminState, Bid, Transaction } from '../../types';
 import type { AppService } from '../../lib/service';
 import { TeamLogo } from '../Brand';
 import { Modal, StatusPill } from '../common';
+import { TabularNumber } from '../TabularNumber';
 import { useToast } from '../../contexts/ToastContext';
 import { formatDateTime, formatMoney, formatSignedMoney } from '../../lib/format';
 
@@ -93,7 +94,7 @@ export default function LedgerTab({ state, service, refresh }: {
                         </div>
                       </td>
                       <td className="px-4 py-3 text-[#D7D7D7]/65">{bid.placed_by_name}</td>
-                      <td className="px-4 py-3 font-pixel text-[11px] text-[#D7D7D7]">{formatMoney(bid.amount, auction)}</td>
+                      <td className="px-4 py-3 font-pixel text-[11px] text-[#D7D7D7]"><TabularNumber value={formatMoney(bid.amount, auction)} /></td>
                       <td className="px-4 py-3"><StatusPill status={bid.status} /></td>
                       <td className="px-4 py-3 text-right">
                         {canVoid ? (
@@ -150,7 +151,7 @@ export default function LedgerTab({ state, service, refresh }: {
                       <td className="px-4 py-3"><span className="chip !text-[9px]">{tx.type.replaceAll('_', ' ')}</span></td>
                       <td className="px-4 py-3 text-[#D7D7D7]/80">{tx.description}</td>
                       <td className={`px-4 py-3 font-pixel text-[11px] ${tx.amount >= 0 ? 'text-[#F28316]' : 'text-[#E15F03]'}`}>
-                        {formatSignedMoney(tx.amount, auction)}
+                        <TabularNumber value={formatSignedMoney(tx.amount, auction)} />
                       </td>
                       <td className="px-4 py-3 text-[#D7D7D7]/65">{formatMoney(tx.budget_after, auction)}</td>
                       <td className="px-4 py-3 text-right">

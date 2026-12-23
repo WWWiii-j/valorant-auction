@@ -44,6 +44,7 @@ export function TacticalBackground() {
 
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const isCoarse = window.matchMedia('(pointer: coarse)').matches;
+    const animate = !reducedMotion && !isCoarse;
 
     let width = window.innerWidth;
     let height = window.innerHeight;
@@ -72,7 +73,7 @@ export function TacticalBackground() {
       gctx.fillRect(0, 0, 256, 256);
     }
 
-    const maxEmbers = isCoarse ? 10 : 18;
+    const maxEmbers = 8;
     const embers: Ember[] = Array.from({ length: maxEmbers }, () => ({
       x: Math.random() * width,
       y: Math.random() * height,
@@ -83,7 +84,7 @@ export function TacticalBackground() {
       phase: Math.random() * Math.PI * 2,
     }));
 
-    const shapes: TacticalShape[] = Array.from({ length: isCoarse ? 4 : 7 }, (_, i) => ({
+    const shapes: TacticalShape[] = Array.from({ length: 4 }, (_, i) => ({
       x: Math.random() * width,
       y: Math.random() * height,
       vx: (Math.random() - 0.5) * 8,
@@ -117,8 +118,10 @@ export function TacticalBackground() {
     };
 
     window.addEventListener('resize', resize, { passive: true });
-    if (!isCoarse) window.addEventListener('pointermove', onPointerMove, { passive: true });
-    window.addEventListener('scroll', onScroll, { passive: true });
+    if (animate) {
+      window.addEventListener('pointermove', onPointerMove, { passive: true });
+      window.addEventListener('scroll', onScroll, { passive: true });
+    }
 
     const drawFrame = (dt: number) => {
       const calm = calmRef.current;
@@ -166,7 +169,7 @@ export function TacticalBackground() {
       ctx.stroke();
 
       // 3. Thin angular tactical shapes
-      const shapeCount = calm ? Math.min(4, shapes.length) : shapes.length;
+      const shapeCount = calm ? Math.min(2, shapes.length) : shapes.length;
       const orangeStroke = `rgba(225, 95, 3, ${(0.095 * intensity).toFixed(4)})`;
       const silverStroke = `rgba(215, 215, 215, ${(0.08 * intensity).toFixed(4)})`;
       for (let i = 0; i < shapeCount; i += 1) {
@@ -207,7 +210,7 @@ export function TacticalBackground() {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
 
       // 4. Floating ember particles (single fillStyle, no per-particle string alloc)
-      const emberLimit = calm ? Math.min(8, activeEmberCount) : activeEmberCount;
+      const emberLimit = calm ? Math.min(4, activeEmberCount) : activeEmberCount;
       ctx.fillStyle = '#F28316';
       for (let i = 0; i < emberLimit; i += 1) {
         const e = embers[i];
@@ -229,35 +232,38 @@ export function TacticalBackground() {
       ctx.globalAlpha = 1;
     };
 
-    if (reducedMotion) {
+    if (!animate) {
       drawFrame(0);
       return () => {
         window.removeEventListener('resize', resize);
-        if (!isCoarse) window.removeEventListener('pointermove', onPointerMove);
-        window.removeEventListener('scroll', onScroll);
       };
     }
 
+    let drawAccumulator = 0;
     const unsubscribe = subscribeRaf((_now, dt, rawDt) => {
-      // Adaptive particle throttling if frame budget (>12.5ms) is exceeded repeatedly
+      drawAccumulator += dt;
+      if (drawAccumulator < 1 / 30) return;
+      const frameDt = Math.min(drawAccumulator, 0.05);
+      drawAccumulator = 0;
+
       frameTimeAvg = frameTimeAvg * 0.9 + rawDt * 0.1;
-      if (frameTimeAvg > 12.5 && activeEmberCount > 6) {
+      if (frameTimeAvg > 12.5 && activeEmberCount > 4) {
         slowFrames += 1;
         if (slowFrames > 20) {
-          activeEmberCount = Math.max(6, Math.floor(activeEmberCount * 0.65));
+          activeEmberCount = Math.max(4, Math.floor(activeEmberCount * 0.65));
           slowFrames = 0;
         }
       } else {
         slowFrames = Math.max(0, slowFrames - 1);
       }
 
-      drawFrame(dt);
+      drawFrame(frameDt);
     });
 
     return () => {
       unsubscribe();
       window.removeEventListener('resize', resize);
-      if (!isCoarse) window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('scroll', onScroll);
     };
   }, []);

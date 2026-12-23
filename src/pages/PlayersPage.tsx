@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { ExternalLink, Search, Users } from 'lucide-react';
 import { useAuction } from '../contexts/AuctionContext';
 import { PlayerAvatar, TeamLogo } from '../components/Brand';
@@ -10,6 +11,8 @@ type SortKey = 'lot_order' | 'base_desc' | 'price_desc' | 'ign_asc';
 
 export default function PlayersPage() {
   const { state, loading } = useAuction();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedPlayerId = searchParams.get('player');
   const [query, setQuery] = useState('');
   const [roleFilter, setRoleFilter] = useState<'all' | PlayerRole>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | PoolStatus>('all');
@@ -19,6 +22,20 @@ export default function PlayersPage() {
   const auction = state?.auction;
   const teams = state?.teams || [];
   const pool = state?.pool || [];
+
+  useEffect(() => {
+    if (!requestedPlayerId) return;
+    const match = pool.find((entry) => entry.player_id === requestedPlayerId);
+    if (match) setSelected(match);
+  }, [pool, requestedPlayerId]);
+
+  const closeSelected = () => {
+    setSelected(null);
+    if (!searchParams.has('player')) return;
+    const next = new URLSearchParams(searchParams);
+    next.delete('player');
+    setSearchParams(next, { replace: true });
+  };
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -184,7 +201,7 @@ export default function PlayersPage() {
       {/* Detail modal */}
       <Modal
         open={Boolean(selected)}
-        onClose={() => setSelected(null)}
+        onClose={closeSelected}
         title={selected ? selected.player.ign : 'Player'}
         subtitle={selected ? `${selected.player.full_name} · ${selected.player.college}` : undefined}
       >

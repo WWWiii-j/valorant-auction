@@ -1,23 +1,32 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { X, AlertTriangle } from 'lucide-react';
 import { cn } from '../lib/format';
+import { lockSmoothScroll } from '../lib/smoothScroll';
 
 export function Modal({ open, onClose, title, subtitle, children, footer, size = 'md' }: {
   open: boolean; onClose: () => void; title: string; subtitle?: string; children: ReactNode; footer?: ReactNode; size?: 'sm' | 'md' | 'lg' | 'xl';
 }) {
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onCloseRef.current(); };
     document.addEventListener('keydown', onKey);
     const previous = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = previous; };
-  }, [open, onClose]);
+    const unlockScroll = lockSmoothScroll();
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = previous;
+      unlockScroll();
+    };
+  }, [open]);
   if (!open) return null;
   const widths = { sm: 'max-w-md', md: 'max-w-xl', lg: 'max-w-3xl', xl: 'max-w-5xl' }[size];
   const content = (
-    <div className="fixed inset-0 z-[150] flex items-end justify-center sm:items-center sm:p-5" role="dialog" aria-modal="true" aria-label={title}>
+    <div className="fixed inset-0 z-[150] flex items-end justify-center sm:items-center sm:p-5" role="dialog" aria-modal="true" aria-label={title} data-lenis-prevent>
       <button type="button" aria-label="Close dialog" onClick={onClose} className="absolute inset-0 cursor-default bg-[#14110F]/85 backdrop-blur-sm" />
       <div className={cn('relative z-10 flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[1.75rem] border border-[#D7D7D7]/15 bg-[#26211F] shadow-[0_30px_80px_rgba(20,17,15,0.9)] sm:rounded-[1.75rem]', widths)}>
         <div className="flex items-start justify-between gap-4 border-b border-[#D7D7D7]/10 px-5 py-4 sm:px-6">
@@ -27,7 +36,7 @@ export function Modal({ open, onClose, title, subtitle, children, footer, size =
           </div>
           <button type="button" onClick={onClose} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#D7D7D7]/15 bg-[#14110F]/60 text-[#D7D7D7]/70 transition-colors hover:bg-[#14110F] hover:text-[#F28316]" aria-label="Close"><X size={16} /></button>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-6">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-6" data-lenis-prevent>{children}</div>
         {footer && <div className="flex flex-col-reverse gap-2 border-t border-[#D7D7D7]/10 bg-[#14110F]/55 px-5 py-4 sm:flex-row sm:justify-end sm:px-6">{footer}</div>}
       </div>
     </div>

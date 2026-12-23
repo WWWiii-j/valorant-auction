@@ -175,7 +175,7 @@ export default function SettingsTab({ state, service, refresh }: {
                 <input
                   className="field"
                   value={form.hero_line_one ?? ''}
-                  placeholder="Sixty players."
+                  placeholder="Sixty GITAM players."
                   onChange={(e) => setForm({ ...form, hero_line_one: e.target.value })}
                 />
               </div>
@@ -184,7 +184,7 @@ export default function SettingsTab({ state, service, refresh }: {
                 <input
                   className="field"
                   value={form.hero_line_two ?? ''}
-                  placeholder="Eight teams."
+                  placeholder="Eight campus teams."
                   onChange={(e) => setForm({ ...form, hero_line_two: e.target.value })}
                 />
               </div>

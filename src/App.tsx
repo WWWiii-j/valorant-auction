@@ -4,7 +4,9 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
 import { TacticalBackground } from './components/TacticalBackground';
+import { SmoothScroll } from './components/SmoothScroll';
 import { CursorProvider } from './components/TacticalCursor';
+import { scrollToTop } from './lib/smoothScroll';
 import LandingPage from './pages/LandingPage';
 import LiveAuctionPage from './pages/LiveAuctionPage';
 import TeamsPage from './pages/TeamsPage';
@@ -14,10 +16,10 @@ import LoginPage from './pages/LoginPage';
 import AdminPage from './pages/AdminPage';
 
 function ScrollToTop() {
-  const location = useLocation();
+  const { pathname } = useLocation();
   useEffect(() => {
-    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-  }, [location.key]);
+    scrollToTop();
+  }, [pathname]);
   return null;
 }
 
@@ -65,6 +67,7 @@ function PublicLayout({ children }: { children: React.ReactNode }) {
 export default function App() {
   return (
     <CursorProvider>
+      <SmoothScroll />
       <ScrollToTop />
       <Routes>
         <Route path="/" element={<PublicLayout><LandingPage /></PublicLayout>} />

@@ -1,11 +1,15 @@
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { forwardRef, memo, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { motion, useReducedMotion } from 'motion/react';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ArrowRight, Clock, Gavel, Mail, ShieldCheck, Timer, Trophy, Users, Wallet, Radio, ChevronRight } from 'lucide-react';
 import { useAuction } from '../contexts/AuctionContext';
 import { PlayerAvatar, TeamLogo } from '../components/Brand';
 import { CountUp, HeroItem, HeroStagger } from '../components/MotionPrimitives';
+import { TabularNumber } from '../components/TabularNumber';
+import { HeroWireframeOrb } from '../components/HeroWireframeOrb';
+import { scrollToElement } from '../lib/smoothScroll';
 import { ROLE_LABELS } from '../types';
 import { cn, formatMoney, formatNumber } from '../lib/format';
 
@@ -33,10 +37,10 @@ function ClubLogoShowcase() {
       if (!rect.width || !rect.height) return;
       const nx = clamp((e.clientX - rect.left) / rect.width - 0.5, -0.5, 0.5);
       const ny = clamp((e.clientY - rect.top) / rect.height - 0.5, -0.5, 0.5);
-      const rx = (-ny * 16).toFixed(2); // max ±8 deg
-      const ry = (nx * 16).toFixed(2);  // max ±8 deg
-      const tx = (nx * 20).toFixed(2);  // max ±10 px
-      const ty = (ny * 20).toFixed(2);  // max ±10 px
+      const rx = (-ny * 16).toFixed(2);
+      const ry = (nx * 16).toFixed(2);
+      const tx = (nx * 20).toFixed(2);
+      const ty = (ny * 20).toFixed(2);
       el.style.transform = `perspective(900px) translate3d(${tx}px, ${ty}px, 0) rotateX(${rx}deg) rotateY(${ry}deg)`;
     };
 
@@ -64,15 +68,15 @@ function ClubLogoShowcase() {
     >
       <div
         ref={cardRef}
-        className="relative flex w-full max-w-[230px] items-center justify-center transition-transform duration-200 ease-out will-change-transform sm:max-w-[280px] lg:max-w-[440px] xl:max-w-[480px]"
+        className="club-logo relative flex w-full max-w-[230px] items-center justify-center transition-transform duration-200 ease-out will-change-transform sm:max-w-[280px] lg:max-w-[440px] xl:max-w-[480px]"
       >
-        <div className="pointer-events-none absolute inset-4 -z-10 rounded-full bg-[#E15F03]/20 blur-3xl" />
+        <div className="club-logo-glow pointer-events-none absolute inset-4 -z-10 rounded-full" />
         <img
           src="/esports-club-logo.png"
           alt="Esports Club, GITAM VSP"
           width={1000}
           height={619}
-          className="h-auto w-full select-none object-contain"
+          className="club-logo-art h-auto w-full select-none object-contain"
           draggable={false}
         />
       </div>
@@ -168,7 +172,7 @@ function HeroAuctionCountdown({
                   className="rounded-xl border border-[#D7D7D7]/10 bg-[#14110F]/80 px-2 py-2.5 text-center sm:py-3"
                 >
                   <div className="font-pixel text-2xl leading-none tabular-nums text-[#D7D7D7] sm:text-4xl">
-                    {unit.value}
+                    <TabularNumber value={unit.value} />
                   </div>
                   <div className="mt-1.5 text-[9px] font-extrabold uppercase tracking-[0.16em] text-[#D7D7D7]/50">
                     {unit.label}
@@ -202,7 +206,7 @@ const STORY_STEPS = [
   { icon: Trophy, step: '03', title: 'Sold', text: 'Clock hits zero, top bid wins. The money comes out of the budget and the player is on the team.' },
 ];
 
-const SAMPLE_PLAYER = { name: 'Akshith', ign: 'AKSHITH', college: 'GITAM', rank: 'Silver', role: 'Duelist', basePrice: 50 };
+const SAMPLE_PLAYER = { name: 'Akshith', ign: 'AKSHITH', college: 'GITAM Vizag', rank: 'Silver', role: 'Duelist', basePrice: 50 };
 const SAMPLE_BIDS = [
   { team: 'Ascent Five', short: 'ASC', color: '#D7D7D7', textColor: '#14110F', amount: 60 },
   { team: 'Nova Core', short: 'NVA', color: '#F28316', textColor: '#14110F', amount: 70 },
@@ -213,7 +217,6 @@ const WINNING_BID = SAMPLE_BIDS[SAMPLE_BIDS.length - 1];
 const STORY_BID_THRESHOLDS = [0.14, 0.34, 0.54, 0.74];
 const STORY_START_TIMER = 8;
 const STORY_BID_EXTENSION = 3;
-const STORY_STEP_DURATIONS = [1000, 1900, 2300];
 
 function clamp01(value: number): number {
   return Math.max(0, Math.min(1, value));
@@ -321,24 +324,102 @@ function getStoryBeat(progress: number) {
   return { activeStep, timeline: activeStep + clamp01(local / 0.55) };
 }
 
-function AuctionScene({ t, focus }: { t: number; focus: number }) {
-  const frame = buildStoryFrame(t);
-  const focusStep = Math.max(0, Math.min(2, focus));
-  const cardSlideScale = frame.cardScale * (1 - 0.5 * frame.slide);
-  const timerSeconds = Math.max(0, Math.ceil(frame.timer - 0.0001));
-  const amountLabel = t >= 2.28 ? 'Winning bid' : frame.leaderIndex >= 0 ? 'Current bid' : 'Base price';
+interface AuctionSceneHandle {
+  update: (t: number, focus: number) => void;
+}
+
+const AuctionScene = memo(forwardRef<AuctionSceneHandle>(function AuctionScene(_props, ref) {
+  const spotlightRef = useRef<HTMLDivElement>(null);
+  const timerBadgeRef = useRef<HTMLDivElement>(null);
+  const timerTextRef = useRef<HTMLSpanElement>(null);
+  const slotRef = useRef<HTMLDivElement>(null);
+  const slotGlowRef = useRef<HTMLDivElement>(null);
+  const slotBorderRef = useRef<HTMLDivElement>(null);
+  const slotContentRef = useRef<HTMLDivElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const cardRiseRef = useRef<HTMLDivElement>(null);
+  const basePriceRef = useRef<HTMLDivElement>(null);
+  const stampRef = useRef<HTMLDivElement>(null);
+  const sidePanelRef = useRef<HTMLDivElement>(null);
+  const amountLabelRef = useRef<HTMLDivElement>(null);
+  const amountValueRef = useRef<HTMLSpanElement>(null);
+  const flashRef = useRef<HTMLDivElement>(null);
+  const bidRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const bidActiveRef = useRef<boolean[]>(SAMPLE_BIDS.map(() => false));
+
+  const apply = (t: number, focus: number) => {
+    const frame = buildStoryFrame(t);
+    const focusStep = Math.max(0, Math.min(2, focus));
+    const cardSlideScale = frame.cardScale * (1 - 0.5 * frame.slide);
+    const timerSeconds = Math.max(0, Math.ceil(frame.timer - 0.0001));
+    const amountLabel = t >= 2.28 ? 'Winning bid' : frame.leaderIndex >= 0 ? 'Current bid' : 'Base price';
+
+    if (spotlightRef.current) {
+      spotlightRef.current.style.opacity = String(frame.spotlight * 0.9);
+      spotlightRef.current.style.transform = `translateX(-50%) scale(${0.84 + 0.16 * frame.rise})`;
+    }
+    if (timerBadgeRef.current) {
+      timerBadgeRef.current.style.transform = `scale(${1 + frame.timerPop})`;
+    }
+    if (timerTextRef.current) {
+      timerTextRef.current.textContent = formatStoryClock(timerSeconds);
+      timerTextRef.current.dataset.urgent = String(timerSeconds <= 5);
+    }
+    if (slotRef.current) slotRef.current.style.opacity = focusStep === 2 ? '1' : '0.32';
+    if (slotGlowRef.current) slotGlowRef.current.style.opacity = String(frame.slotGlow);
+    if (slotBorderRef.current) slotBorderRef.current.style.opacity = String(frame.slotGlow * 0.9);
+    if (slotContentRef.current) slotContentRef.current.style.opacity = focusStep === 2 ? '1' : '0';
+    if (cardRef.current) {
+      cardRef.current.style.opacity = String(frame.cardOpacity * (focusStep === 1 ? 0.72 : 1));
+      cardRef.current.style.transform = `translate3d(${frame.shakeX}px, ${frame.cardRiseY + frame.shakeY}px, 0)`;
+    }
+    if (cardRiseRef.current) {
+      cardRiseRef.current.style.transform = `translateY(${frame.slide * 68}%) scale(${cardSlideScale})`;
+    }
+    if (basePriceRef.current) {
+      basePriceRef.current.style.opacity = String(frame.basePrice);
+      basePriceRef.current.style.transform = `translateY(${(1 - frame.basePrice) * 8}px)`;
+    }
+    if (stampRef.current) {
+      stampRef.current.style.opacity = String(frame.stampOpacity);
+      stampRef.current.style.transform = `scale(${frame.stampScale}) rotate(${frame.stampRotate}deg)`;
+    }
+    if (sidePanelRef.current) sidePanelRef.current.style.opacity = focusStep === 2 ? '0.68' : '1';
+    if (amountLabelRef.current) amountLabelRef.current.textContent = amountLabel;
+    if (amountValueRef.current) amountValueRef.current.textContent = formatNumber(Math.round(frame.amount));
+    if (flashRef.current) flashRef.current.style.opacity = String(frame.flash);
+
+    frame.bids.forEach((chip, index) => {
+      const el = bidRefs.current[index];
+      if (!el) return;
+      el.style.opacity = String(chip.opacity);
+      el.style.transform = `translate3d(0, ${chip.y}px, 0) scale(${chip.scale})`;
+      if (bidActiveRef.current[index] !== chip.active) {
+        bidActiveRef.current[index] = chip.active;
+        el.classList.toggle('story-bid-active', chip.active);
+      }
+    });
+  };
+
+  useImperativeHandle(ref, () => ({ update: apply }), []);
+  useLayoutEffect(() => {
+    apply(0, 0);
+  }, []);
+
+  const initialTimer = Math.max(0, Math.ceil(buildStoryFrame(0).timer - 0.0001));
 
   return (
-    <div className="relative aspect-[4/3] w-full select-none overflow-hidden rounded-3xl border border-[#D7D7D7]/10 bg-[#14110F] shadow-[0_30px_80px_-36px_rgba(20,17,15,0.95)]">
+    <div className="relative aspect-[4/3] w-full select-none overflow-hidden rounded-3xl border border-[#D7D7D7]/10 bg-[#14110F] shadow-[0_30px_70px_-40px_rgba(20,17,15,0.85)]">
       <div className="hero-grid pointer-events-none absolute inset-0 opacity-70" />
-      <div className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full bg-[#E15F03]/10 blur-3xl" />
-      <div className="pointer-events-none absolute bottom-[-30%] right-[10%] h-64 w-64 rounded-full bg-[#F28316]/8 blur-3xl" />
+      <div className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full bg-[radial-gradient(circle,rgba(225,95,3,0.14),transparent_68%)]" />
+      <div className="pointer-events-none absolute bottom-[-30%] right-[10%] h-64 w-64 rounded-full bg-[radial-gradient(circle,rgba(242,131,22,0.10),transparent_68%)]" />
 
       <div
+        ref={spotlightRef}
         className="pointer-events-none absolute left-[24%] top-[-8%] h-[100%] w-[64%]"
         style={{
-          opacity: frame.spotlight * 0.9,
-          transform: `translateX(-50%) scale(${0.84 + 0.16 * frame.rise})`,
+          opacity: 0,
+          transform: 'translateX(-50%) scale(0.84)',
           backgroundImage: 'radial-gradient(ellipse at 50% 34%, rgba(242,131,22,0.34), rgba(242,131,22,0.08) 42%, transparent 70%)',
         }}
       />
@@ -349,28 +430,35 @@ function AuctionScene({ t, focus }: { t: number; focus: number }) {
           Lot 08
         </div>
         <div
+          ref={timerBadgeRef}
           className="rounded-xl border border-[#D7D7D7]/12 bg-[#26211F]/85 px-2.5 py-1.5"
-          style={{ transform: `scale(${1 + frame.timerPop})`, transformOrigin: 'right top' }}
+          style={{ transformOrigin: 'right top' }}
         >
           <div className="flex items-center justify-end gap-1.5">
             <Timer size={11} className="text-[#D7D7D7]/50" />
-            <div className={cn('font-pixel text-base leading-none tabular-nums sm:text-2xl lg:text-3xl', timerSeconds <= 5 ? 'text-[#F28316]' : 'text-[#D7D7D7]')}>
-              {formatStoryClock(timerSeconds)}
-            </div>
+            <span
+              ref={timerTextRef}
+              data-urgent="false"
+              className="story-timer font-pixel text-base leading-none tabular-nums sm:text-2xl lg:text-3xl"
+            >
+              {formatStoryClock(initialTimer)}
+            </span>
           </div>
         </div>
       </div>
 
       <div
+        ref={slotRef}
         className="absolute left-[4%] top-[65%] z-10 h-[30%] w-[40%] rounded-xl border border-dashed border-[#D7D7D7]/15 bg-[#26211F]/35 transition-opacity duration-500"
-        style={{ opacity: focusStep === 2 ? 1 : 0.32 }}
+        style={{ opacity: 0.32 }}
         aria-hidden="true"
       >
-        <div className="absolute inset-0 rounded-xl bg-[#E15F03]/10" style={{ opacity: frame.slotGlow }} />
-        <div className="absolute inset-0 rounded-xl border-2 border-[#F28316]" style={{ opacity: frame.slotGlow * 0.9 }} />
+        <div ref={slotGlowRef} className="absolute inset-0 rounded-xl bg-[#E15F03]/10" style={{ opacity: 0 }} />
+        <div ref={slotBorderRef} className="absolute inset-0 rounded-xl border-2 border-[#F28316]" style={{ opacity: 0 }} />
         <div
+          ref={slotContentRef}
           className="absolute inset-0 flex items-center justify-between px-[8%] transition-opacity duration-500"
-          style={{ opacity: focusStep === 2 ? 1 : 0 }}
+          style={{ opacity: 0 }}
         >
           <span
             className="flex h-7 w-7 items-center justify-center rounded-md border border-[#D7D7D7]/20 font-pixel text-[7px] sm:h-9 sm:w-9 sm:text-[9px]"
@@ -378,21 +466,16 @@ function AuctionScene({ t, focus }: { t: number; focus: number }) {
           >
             {WINNING_BID.short}
           </span>
-          <span className="font-pixel text-[8px] text-[#F28316] sm:text-[10px]">PTS {WINNING_BID.amount}</span>
+          <span className="font-pixel text-[8px] text-[#F28316] sm:text-[10px]">PTS <TabularNumber value={WINNING_BID.amount} /></span>
         </div>
       </div>
 
       <div
+        ref={cardRef}
         className="absolute left-[8%] top-[12%] z-20 w-[32%] transition-opacity duration-500"
-        style={{
-          opacity: frame.cardOpacity * (focusStep === 1 ? 0.72 : 1),
-          transform: `translate3d(${frame.shakeX}px, ${frame.cardRiseY + frame.shakeY}px, 0)`,
-        }}
+        style={{ opacity: 0, transform: 'translate3d(0, 54px, 0)' }}
       >
-        <div
-          className="relative aspect-[3/4] w-full origin-center"
-          style={{ transform: `translateY(${frame.slide * 68}%) scale(${cardSlideScale})` }}
-        >
+        <div ref={cardRiseRef} className="relative aspect-[3/4] w-full origin-center">
           <div className="relative flex h-full w-full flex-col overflow-hidden rounded-2xl border border-[#D7D7D7]/15 bg-[linear-gradient(160deg,#26211F,#14110F)] p-[9%] shadow-[0_20px_36px_-18px_rgba(0,0,0,0.9)]">
             <div className="absolute inset-x-0 top-0 h-[3px] bg-[#E15F03]" />
             <div className="absolute inset-0 opacity-[0.18]" style={{ backgroundImage: 'radial-gradient(rgba(215,215,215,0.6) 0.5px, transparent 0.5px)', backgroundSize: '8px 8px' }} />
@@ -407,16 +490,18 @@ function AuctionScene({ t, focus }: { t: number; focus: number }) {
               </div>
             </div>
             <div
+              ref={basePriceRef}
               className="relative rounded-lg border border-[#F28316]/35 bg-[#E15F03]/10 px-[6%] py-[5%] text-center"
-              style={{ opacity: frame.basePrice, transform: `translateY(${(1 - frame.basePrice) * 8}px)` }}
+              style={{ opacity: 0, transform: 'translateY(8px)' }}
             >
               <div className="text-[5px] font-extrabold uppercase tracking-[0.18em] text-[#D7D7D7]/55 sm:text-[7px] lg:text-[8px]">Base price</div>
-              <div className="mt-0.5 font-pixel text-[10px] text-[#F28316] sm:text-sm lg:text-base">PTS {SAMPLE_PLAYER.basePrice}</div>
+              <div className="mt-0.5 font-pixel text-[10px] text-[#F28316] sm:text-sm lg:text-base">PTS <TabularNumber value={SAMPLE_PLAYER.basePrice} /></div>
             </div>
           </div>
           <div
+            ref={stampRef}
             className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center"
-            style={{ opacity: frame.stampOpacity, transform: `scale(${frame.stampScale}) rotate(${frame.stampRotate}deg)` }}
+            style={{ opacity: 0, transform: 'scale(2.2) rotate(-34deg)' }}
           >
             <span className="stamp-border rounded-md px-2.5 py-1 font-pixel text-lg uppercase tracking-wider sm:px-3 sm:text-2xl lg:text-3xl">SOLD</span>
           </div>
@@ -424,60 +509,53 @@ function AuctionScene({ t, focus }: { t: number; focus: number }) {
       </div>
 
       <div
+        ref={sidePanelRef}
         className="absolute right-[4%] top-[18%] z-20 flex w-[45%] flex-col gap-[3%] transition-opacity duration-500"
-        style={{ opacity: focusStep === 2 ? 0.68 : 1 }}
+        style={{ opacity: 1 }}
       >
         <div className="rounded-2xl border border-[#D7D7D7]/10 bg-[#26211F]/80 px-[6%] py-[4.5%]">
-          <div className="text-[8px] font-extrabold uppercase tracking-[0.16em] text-[#D7D7D7]/55 sm:text-[9px] lg:text-[10px]">{amountLabel}</div>
+          <div ref={amountLabelRef} className="text-[8px] font-extrabold uppercase tracking-[0.16em] text-[#D7D7D7]/55 sm:text-[9px] lg:text-[10px]">Base price</div>
           <div className="mt-1 font-pixel text-lg leading-none tabular-nums text-[#D7D7D7] sm:text-2xl lg:text-3xl">
-            PTS {formatNumber(Math.round(frame.amount))}
+            PTS <span ref={amountValueRef}>{formatNumber(SAMPLE_PLAYER.basePrice)}</span>
           </div>
           <div className="mt-1.5 text-[7px] font-semibold text-[#D7D7D7]/45 sm:text-[8px]">
             Every bid adds +{STORY_BID_EXTENSION}s
           </div>
         </div>
         <div className="flex flex-col gap-[5%]">
-          {SAMPLE_BIDS.map((bid, index) => {
-            const chip = frame.bids[index];
-            return (
-              <div
-                key={`${bid.short}-${index}`}
-                className={cn(
-                  'flex items-center gap-2 rounded-xl border bg-[#14110F]/85 px-[5%] py-[4%]',
-                  chip.active ? 'border-[#E15F03]/65 bg-[#E15F03]/10' : 'border-[#D7D7D7]/10',
-                )}
-                style={{
-                  opacity: chip.opacity,
-                  transform: `translate3d(0, ${chip.y}px, 0) scale(${chip.scale})`,
-                  transformOrigin: 'left center',
-                }}
+          {SAMPLE_BIDS.map((bid, index) => (
+            <div
+              key={`${bid.short}-${index}`}
+              ref={(el) => { bidRefs.current[index] = el; }}
+              className="story-bid flex items-center gap-2 rounded-xl border px-[5%] py-[4%]"
+              style={{ opacity: 0, transformOrigin: 'left center' }}
+            >
+              <span
+                className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-[#D7D7D7]/15 font-pixel text-[6px] sm:h-6 sm:w-6 sm:text-[7px] lg:h-8 lg:w-8 lg:text-[9px]"
+                style={{ backgroundColor: bid.color, color: bid.textColor }}
               >
-                <span
-                  className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-[#D7D7D7]/15 font-pixel text-[6px] sm:h-6 sm:w-6 sm:text-[7px] lg:h-8 lg:w-8 lg:text-[9px]"
-                  style={{ backgroundColor: bid.color, color: bid.textColor }}
-                >
-                  {bid.short}
-                </span>
-                <div className="min-w-0 flex-1 truncate text-[9px] font-bold text-[#D7D7D7] sm:text-[11px] lg:text-xs">{bid.team}</div>
-                <span className={cn('shrink-0 font-pixel text-[8px] sm:text-[10px] lg:text-xs', chip.active ? 'text-[#F28316]' : 'text-[#D7D7D7]')}>
-                  PTS {bid.amount}
-                </span>
-              </div>
-            );
-          })}
+                {bid.short}
+              </span>
+              <div className="min-w-0 flex-1 truncate text-[9px] font-bold text-[#D7D7D7] sm:text-[11px] lg:text-xs">{bid.team}</div>
+              <span className="story-bid-amount shrink-0 font-pixel text-[8px] sm:text-[10px] lg:text-xs">
+                PTS <TabularNumber value={bid.amount} />
+              </span>
+            </div>
+          ))}
         </div>
       </div>
 
       <div
+        ref={flashRef}
         className="pointer-events-none absolute inset-0 z-40"
         style={{
-          opacity: frame.flash,
+          opacity: 0,
           backgroundImage: 'radial-gradient(circle at 24% 55%, rgba(242,131,22,0.95), rgba(225,95,3,0.3) 58%, transparent 82%)',
         }}
       />
     </div>
   );
-}
+}));
 
 function useMediaQuery(query: string): boolean {
   const [matches, setMatches] = useState(() => (typeof window !== 'undefined' ? window.matchMedia(query).matches : false));
@@ -491,91 +569,6 @@ function useMediaQuery(query: string): boolean {
   return matches;
 }
 
-function useStoryProgress(trackRef: RefObject<HTMLDivElement | null>, enabled: boolean): number {
-  const [progress, setProgress] = useState(0);
-  const maxProgress = useRef(0);
-  useEffect(() => {
-    if (!enabled) {
-      maxProgress.current = 0;
-      setProgress(0);
-      return;
-    }
-    let raf = 0;
-    const update = () => {
-      raf = 0;
-      const el = trackRef.current;
-      if (!el) return;
-      const navHeight = 64;
-      const stickyHeight = Math.max(1, window.innerHeight - navHeight);
-      const distance = el.offsetHeight - stickyHeight;
-      const rect = el.getBoundingClientRect();
-      if (rect.top >= window.innerHeight && maxProgress.current > 0) {
-        maxProgress.current = 0;
-        setProgress(0);
-        return;
-      }
-      const raw = distance > 0 ? clamp01((navHeight - rect.top) / distance) : 0;
-      const next = Math.max(maxProgress.current, raw);
-      maxProgress.current = next;
-      setProgress((prev) => (Math.abs(prev - next) > 0.0004 ? next : prev));
-    };
-    const onScroll = () => {
-      if (!raf) raf = requestAnimationFrame(update);
-    };
-    update();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onScroll);
-    return () => {
-      window.removeEventListener('scroll', onScroll);
-      window.removeEventListener('resize', onScroll);
-      if (raf) cancelAnimationFrame(raf);
-    };
-  }, [enabled, trackRef]);
-  return progress;
-}
-
-function useInViewPlayback(duration: number, staticFinal: boolean) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [progress, setProgress] = useState(staticFinal ? 1 : 0);
-
-  useEffect(() => {
-    if (staticFinal) {
-      setProgress(1);
-      return;
-    }
-    const el = ref.current;
-    if (!el) return;
-    let value = 0;
-    let raf = 0;
-    const tweenTo = (target: number) => {
-      cancelAnimationFrame(raf);
-      const from = value;
-      const start = performance.now();
-      const tick = (now: number) => {
-        const k = clamp01((now - start) / duration);
-        value = from + (target - from) * easeOutCubic(k);
-        setProgress(value);
-        if (k < 1) raf = requestAnimationFrame(tick);
-      };
-      raf = requestAnimationFrame(tick);
-    };
-    const observer = new IntersectionObserver((entries) => {
-      for (const entry of entries) {
-        if (entry.isIntersecting && value < 0.999) {
-          tweenTo(1);
-        }
-      }
-    }, { threshold: 0.3 });
-    observer.observe(el);
-    return () => {
-      observer.disconnect();
-      cancelAnimationFrame(raf);
-    };
-  }, [duration, staticFinal]);
-
-  return { ref, progress };
-}
-
 function StoryHeading() {
   return (
     <div className="max-w-2xl">
@@ -587,8 +580,32 @@ function StoryHeading() {
 
 function DesktopStory() {
   const trackRef = useRef<HTMLDivElement>(null);
-  const progress = useStoryProgress(trackRef, true);
-  const { activeStep, timeline } = getStoryBeat(progress);
+  const sceneRef = useRef<AuctionSceneHandle>(null);
+  const [activeStep, setActiveStep] = useState(0);
+
+  useLayoutEffect(() => {
+    const track = trackRef.current;
+    if (!track) return;
+    let lastStep = 0;
+    const apply = (progress: number) => {
+      const beat = getStoryBeat(clamp01(progress));
+      sceneRef.current?.update(beat.timeline, beat.activeStep);
+      if (beat.activeStep !== lastStep) {
+        lastStep = beat.activeStep;
+        setActiveStep(beat.activeStep);
+      }
+    };
+    const trigger = ScrollTrigger.create({
+      trigger: track,
+      start: 'top top+=64',
+      end: 'bottom bottom',
+      invalidateOnRefresh: true,
+      onUpdate: (self) => apply(self.progress),
+      onRefresh: (self) => apply(self.progress),
+    });
+    apply(trigger.progress);
+    return () => trigger.kill();
+  }, []);
 
   return (
     <section className="mx-auto max-w-7xl px-4 pt-20 sm:px-6 lg:px-8">
@@ -658,7 +675,7 @@ function DesktopStory() {
                 </ol>
               </div>
               <div className="mx-auto w-full max-w-[640px]">
-                <AuctionScene t={timeline} focus={activeStep} />
+                <AuctionScene ref={sceneRef} />
               </div>
             </div>
           </div>
@@ -669,7 +686,38 @@ function DesktopStory() {
 }
 
 function StackedStoryStep({ item, index, staticFinal }: { item: (typeof STORY_STEPS)[number]; index: number; staticFinal: boolean }) {
-  const { ref, progress } = useInViewPlayback(STORY_STEP_DURATIONS[index], staticFinal);
+  const ref = useRef<HTMLDivElement>(null);
+  const sceneRef = useRef<AuctionSceneHandle>(null);
+
+  useLayoutEffect(() => {
+    if (staticFinal) {
+      sceneRef.current?.update(index + 1, index);
+      return;
+    }
+    const el = ref.current;
+    if (!el) return;
+    const apply = (progress: number) => sceneRef.current?.update(index + clamp01(progress), index);
+    const trigger = ScrollTrigger.create({
+      trigger: el,
+      start: () => {
+        const rect = el.getBoundingClientRect();
+        return window.scrollY + rect.top - (window.innerHeight || document.documentElement.clientHeight);
+      },
+      end: () => {
+        const rect = el.getBoundingClientRect();
+        const vh = window.innerHeight || document.documentElement.clientHeight;
+        const usable = Math.max(1, vh - 64);
+        const target = Math.min(rect.height, usable);
+        return window.scrollY + rect.top - (vh - target);
+      },
+      invalidateOnRefresh: true,
+      onUpdate: (self) => apply(self.progress),
+      onRefresh: (self) => apply(self.progress),
+    });
+    apply(trigger.progress);
+    return () => trigger.kill();
+  }, [index, staticFinal]);
+
   return (
     <div ref={ref} className="glass-soft overflow-hidden rounded-3xl p-5 sm:p-6">
       <div className="flex items-start gap-3.5">
@@ -685,7 +733,7 @@ function StackedStoryStep({ item, index, staticFinal }: { item: (typeof STORY_ST
         </div>
       </div>
       <div className="mx-auto mt-5 w-full max-w-[560px]">
-        <AuctionScene t={index + progress} focus={index} />
+        <AuctionScene ref={sceneRef} />
       </div>
     </div>
   );
@@ -750,7 +798,7 @@ export default function LandingPage() {
   const teams = state?.teams || [];
   const pool = state?.pool || [];
   const reducedMotion = useReducedMotion();
-  const isDesktop = useMediaQuery('(min-width: 1024px)');
+  const isDesktop = useMediaQuery('(min-width: 1024px) and (min-height: 700px)');
   const registerButtonRef = useRef<HTMLAnchorElement | null>(null);
   const pulseTimers = useRef<number[]>([]);
   const [registerButtonVisible, setRegisterButtonVisible] = useState(false);
@@ -772,7 +820,7 @@ export default function LandingPage() {
   const jumpToRegister = () => {
     const btn = registerButtonRef.current;
     if (!btn) return;
-    btn.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'center' });
+    scrollToElement(btn, { block: 'center' });
     pulseTimers.current.forEach((id) => window.clearTimeout(id));
     setRegisterPulse(false);
     const startDelay = reducedMotion ? 0 : 300;
@@ -791,17 +839,18 @@ export default function LandingPage() {
   return (
     <div className="page-enter">
       {/* HERO */}
-      <section className="relative overflow-hidden">
-        <div className="hero-grid pointer-events-none absolute inset-0 -z-0 opacity-70" />
-        <div className="pointer-events-none absolute left-1/2 top-[-20rem] -z-0 h-[34rem] w-[58rem] -translate-x-1/2 rounded-full bg-[#E15F03]/10 blur-[130px]" />
-        <div className="relative mx-auto grid max-w-7xl items-center gap-10 px-4 pb-14 pt-10 sm:px-6 sm:pb-20 sm:pt-16 lg:grid-cols-[1.15fr_0.85fr] lg:gap-12 lg:px-8 lg:pt-20">
+      <section className="relative isolate overflow-hidden">
+        <div className="hero-grid pointer-events-none absolute inset-0 z-0 opacity-70" />
+        <HeroWireframeOrb />
+        <div className="pointer-events-none absolute left-1/2 top-[-20rem] z-0 h-[34rem] w-[58rem] -translate-x-1/2 bg-[radial-gradient(ellipse_at_center,rgba(225,95,3,0.14),rgba(225,95,3,0.04)_42%,transparent_72%)]" />
+        <div className="relative z-10 mx-auto grid max-w-7xl items-center gap-10 px-4 pb-14 pt-10 sm:px-6 sm:pb-20 sm:pt-16 lg:grid-cols-[1.15fr_0.85fr] lg:gap-12 lg:px-8 lg:pt-20">
           <HeroStagger className="order-2 max-w-3xl lg:order-1">
             <HeroItem>
               <div className="inline-flex items-center gap-2 rounded-full border border-[#D7D7D7]/15 bg-[#26211F]/55 px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#D7D7D7]/80">
                 <Trophy size={12} className="text-[#F28316]" />
-                <span>{auction?.season || '2026'} {auction?.subtitle || 'National Collegiate Draft'}</span>
+                <span>{auction?.season || '2026'} {auction?.subtitle || 'GITAM Vizag · Hosted by Esports Club VSP'}</span>
                 <span className="text-[#D7D7D7]/35">/</span>
-                <span>{auction?.venue?.trim() || 'Bengaluru'}</span>
+                <span>{auction?.venue?.trim() || 'KRC, GITAM Vizag'}</span>
               </div>
             </HeroItem>
             {auction?.name && (
@@ -813,8 +862,8 @@ export default function LandingPage() {
             )}
             <HeroItem>
               <h1 className="mt-3 font-pixel text-[2.35rem] uppercase leading-[1.08] tracking-tight text-[#D7D7D7] sm:text-6xl lg:text-[4.2rem]">
-                {auction?.hero_line_one || 'Sixty players.'}<br />
-                <span className="text-[#D7D7D7]/50">{auction?.hero_line_two || 'Eight teams.'}</span><br />
+                {auction?.hero_line_one || 'Sixty GITAM players.'}<br />
+                <span className="text-[#D7D7D7]/50">{auction?.hero_line_two || 'Eight campus teams.'}</span><br />
                 <span className="relative inline-block text-[#E15F03]">{auction?.hero_line_three || 'Who gets who?'}
                   <span className="absolute -bottom-1 left-0 h-[3px] w-full bg-gradient-to-r from-[#E15F03] via-[#F28316] to-transparent" />
                 </span>
@@ -822,7 +871,7 @@ export default function LandingPage() {
             </HeroItem>
             <HeroItem>
               <p className="mt-6 max-w-xl text-sm leading-relaxed text-[#D7D7D7]/65 sm:text-base">
-                {auction?.description || 'Sixty college VALORANT players are up for grabs. Eight university teams want them. It all happens at one table.'}
+                {auction?.description || 'Sixty GITAM Vizag VALORANT players are up for grabs. Eight campus teams want them. Hosted by Esports Club VSP at KRC.'}
               </p>
             </HeroItem>
             <HeroItem>
@@ -831,16 +880,22 @@ export default function LandingPage() {
             <HeroItem>
               <div className="mt-9 grid max-w-lg grid-cols-3 gap-3">
                 {[
-                  { value: pool.length, label: 'Players up' },
-                  { value: activeTeams.length, label: 'Teams' },
-                  { value: sold.length, label: 'Signed so far' },
+                  { value: pool.length, label: 'Players up', to: '/players' },
+                  { value: activeTeams.length, label: 'Teams', to: '/teams' },
+                  { value: sold.length, label: 'Signed so far', to: '/results' },
                 ].map((stat) => (
-                  <div key={stat.label} className="rounded-2xl border border-[#D7D7D7]/10 bg-[#E15F03]/[0.025] px-4 py-3.5">
+                  <Link
+                    key={stat.label}
+                    to={stat.to}
+                    data-cursor="blade"
+                    data-cursor-magnet
+                    className="block rounded-2xl border border-[#D7D7D7]/10 bg-[#E15F03]/[0.025] px-4 py-3.5 transition-colors hover:border-[#F28316]/40 hover:bg-[#E15F03]/[0.07] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F28316]/70"
+                  >
                     <div className="font-pixel text-2xl text-[#D7D7D7]">
                       <CountUp value={stat.value} />
                     </div>
                     <div className="mt-1 text-[10px] font-bold uppercase tracking-[0.12em] text-[#D7D7D7]/50">{stat.label}</div>
-                  </div>
+                  </Link>
                 ))}
               </div>
             </HeroItem>
@@ -924,7 +979,12 @@ export default function LandingPage() {
               {topSignings.map((entry, idx) => {
                 const team = teams.find((t) => t.id === entry.team_id);
                 return (
-                  <div key={entry.id} data-cursor="blade" className="flex items-center gap-3 rounded-2xl border border-[#D7D7D7]/10 bg-[#14110F]/65 p-3">
+                  <Link
+                    to={`/players?player=${encodeURIComponent(entry.player_id)}`}
+                    key={entry.id}
+                    data-cursor="blade"
+                    className="flex items-center gap-3 rounded-2xl border border-[#D7D7D7]/10 bg-[#14110F]/65 p-3 transition-colors hover:border-[#F28316]/35 hover:bg-[#26211F]/65"
+                  >
                     <span className="w-5 text-center font-pixel text-[11px] text-[#D7D7D7]/50">{String(idx + 1).padStart(2, '0')}</span>
                     <PlayerAvatar name={entry.player.ign} photoUrl={entry.player.photo_url} size="sm" role={entry.player.role} />
                     <div className="min-w-0 flex-1">
@@ -935,7 +995,7 @@ export default function LandingPage() {
                       <div className="font-pixel text-xs text-[#D7D7D7]">{formatMoney(entry.sale_price, auction)}</div>
                       <div className="mt-0.5 text-[9px] font-bold uppercase tracking-wider text-[#D7D7D7]/50">{ROLE_LABELS[entry.player.role]}</div>
                     </div>
-                  </div>
+                  </Link>
                 );
               })}
             </div>
@@ -948,7 +1008,7 @@ export default function LandingPage() {
       {/* CTA */}
       <section className="mx-auto max-w-7xl px-4 pb-20 pt-20 sm:px-6 lg:px-8">
         <div className="relative overflow-hidden rounded-[2rem] border border-[#D7D7D7]/15 bg-[#26211F] px-6 py-10 sm:px-10 sm:py-12">
-          <div className="pointer-events-none absolute -right-16 -top-24 h-72 w-72 rounded-full bg-[#E15F03]/20 blur-3xl" />
+          <div className="pointer-events-none absolute -right-16 -top-24 h-72 w-72 rounded-full bg-[radial-gradient(circle,rgba(225,95,3,0.24),transparent_68%)]" />
           <div className="pointer-events-none absolute inset-0 opacity-40" style={{ backgroundImage: 'linear-gradient(rgba(255,255,255,0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.05) 1px, transparent 1px)', backgroundSize: '38px 38px', maskImage: 'linear-gradient(90deg, transparent, black)' }} />
           <div className="relative flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
             <div className="max-w-xl">

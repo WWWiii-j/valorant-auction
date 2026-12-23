@@ -1,9 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
-import '@fontsource-variable/inter';
-import '@fontsource/silkscreen/400.css';
-import '@fontsource/silkscreen/700.css';
+import 'lenis/dist/lenis.css';
 import './index.css';
 import App from './App';
 import { getService } from './lib/serviceFactory';

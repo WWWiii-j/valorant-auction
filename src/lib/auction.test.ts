@@ -360,6 +360,37 @@ describe('LocalService auction & admin flows', () => {
     await expect(svc.signIn('alex.csv@demo.local', 'secret123')).rejects.toThrow();
   });
 
+  it('seeds and migrates the demo dataset to GITAM Vizag with all players from GITAM', async () => {
+    const fresh = new LocalService();
+    const initial = await fresh.getPublicState();
+    expect(initial.auction?.venue).toBe('KRC, GITAM Vizag');
+    expect(initial.auction?.subtitle).toContain('Esports Club VSP');
+    expect(initial.pool.every((p) => p.player.college === 'GITAM Vizag')).toBe(true);
+
+    const key = 'vca:db:v2';
+    const legacy = JSON.parse(globalThis.localStorage.getItem(key)!);
+    delete legacy.seed_version;
+    legacy.auction.name = 'Valorant Auction League';
+    legacy.auction.subtitle = 'Season 2026 · National Collegiate Draft';
+    legacy.auction.venue = 'National Esports Arena · Bengaluru';
+    legacy.auction.hero_line_one = 'Sixty players.';
+    legacy.auction.hero_line_two = 'Eight teams.';
+    legacy.players[0].college = 'IIT Delhi';
+    legacy.players[0].bio = 'Duelist prospect from IIT Delhi.';
+    legacy.leaders[0].college = 'IIT Delhi';
+    globalThis.localStorage.setItem(key, JSON.stringify(legacy));
+
+    const migrated = new LocalService();
+    const state = await migrated.getPublicState();
+    expect(state.auction?.name).toBe('GITAM Vizag Valorant Auction');
+    expect(state.auction?.venue).toBe('KRC, GITAM Vizag');
+    expect(state.auction?.hero_line_one).toBe('Sixty GITAM players.');
+    expect(state.pool.every((p) => p.player.college === 'GITAM Vizag')).toBe(true);
+    const raw = JSON.parse(globalThis.localStorage.getItem(key)!);
+    expect(raw.players[0].bio).toContain('GITAM Vizag');
+    expect(raw.leaders.every((l: { college: string }) => l.college === 'GITAM Vizag')).toBe(true);
+  });
+
   it('protects admin console: hashes passwords, rejects spoofed session emails, rate-limits brute force, and supports changing admin password', async () => {
     const svc = new LocalService();
     await svc.getPublicState();

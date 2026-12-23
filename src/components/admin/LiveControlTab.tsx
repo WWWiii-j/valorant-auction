@@ -7,6 +7,7 @@ import type { AppService } from '../../lib/service';
 import { useCountdown } from '../Countdown';
 import { PlayerAvatar, TeamLogo } from '../Brand';
 import { ConfirmDialog, StatusPill } from '../common';
+import { TabularNumber } from '../TabularNumber';
 import { useToast } from '../../contexts/ToastContext';
 import { formatMoney, formatTime, nextMinBid } from '../../lib/format';
 import { ROLE_LABELS } from '../../types';
@@ -243,7 +244,15 @@ export default function LiveControlTab({ state, service, refresh }: {
                     <div className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#D7D7D7]/50">Clock</div>
                     <div className={`mt-1 flex items-center justify-end gap-1 font-pixel text-2xl tabular-nums ${isBidding && timer.seconds <= 3 ? 'text-[#F28316]' : 'text-[#D7D7D7]'}`}>
                       <Timer size={16} />
-                      {isBidding ? `${timer.seconds}s` : isPaused ? `${Math.ceil((displayLot.paused_remaining_ms || 0) / 1000)}s` : '—'}
+                      <span>
+                        {isBidding ? (
+                          <><TabularNumber value={timer.seconds} />s</>
+                        ) : isPaused ? (
+                          <><TabularNumber value={Math.ceil((displayLot.paused_remaining_ms || 0) / 1000)} />s</>
+                        ) : (
+                          '—'
+                        )}
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -253,7 +262,7 @@ export default function LiveControlTab({ state, service, refresh }: {
                   <div>
                     <div className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#D7D7D7]/50">Current bid</div>
                     <div className="mt-1 font-pixel text-2xl text-[#D7D7D7]">
-                      {displayLot.current_bid != null ? formatMoney(displayLot.current_bid, auction) : 'No bids'}
+                      <TabularNumber value={displayLot.current_bid != null ? formatMoney(displayLot.current_bid, auction) : 'No bids'} />
                     </div>
                   </div>
                   {leadingTeam ? (
@@ -380,7 +389,7 @@ export default function LiveControlTab({ state, service, refresh }: {
                               </div>
                             </div>
                             <div className="flex items-center gap-2">
-                              <span className="font-pixel text-[11px] text-[#D7D7D7]">{formatMoney(bid.amount, auction)}</span>
+                              <span className="font-pixel text-[11px] text-[#D7D7D7]"><TabularNumber value={formatMoney(bid.amount, auction)} /></span>
                               <StatusPill status={bid.status} />
                               {activeLot && bid.status === 'leading' && (
                                 <button

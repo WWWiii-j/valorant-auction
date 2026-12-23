@@ -24,69 +24,82 @@ export interface LocalDatabase {
     leader_id?: string;
   }>;
   sessions?: Record<string, { email: string; created_at: string }>;
+  seed_version?: number;
 }
 
-const PLAYER_NAMES: [string, string, string, string][] = [
-  ['Aarav Mehta', 'AARAV', 'IIT Delhi', 'Radiant'],
-  ['Rohan Iyer', 'ROH4N', 'BITS Pilani', 'Immortal 3'],
-  ['Kabir Nair', 'KAB1R', 'VIT Vellore', 'Immortal 3'],
-  ['Ishaan Verma', 'ISHXN', 'NIT Trichy', 'Immortal 2'],
-  ['Aditya Rao', 'AD1TYA', 'SRM KTR', 'Immortal 3'],
-  ['Vihaan Shah', 'VIH4AN', 'IIT Bombay', 'Radiant'],
-  ['Arjun Kapoor', 'ARJXN', 'Manipal MIT', 'Immortal 2'],
-  ['Dev Malhotra', 'D3V', 'DTU Delhi', 'Immortal 3'],
-  ['Krishna Reddy', 'KR1SH', 'IIIT Hyderabad', 'Radiant'],
-  ['Yash Joshi', 'Y4SH', 'COEP Pune', 'Immortal 2'],
-  ['Neel Bhatt', 'NE3L', 'NIT Surathkal', 'Immortal 3'],
-  ['Veer Singh', 'V3ER', 'Thapar Patiala', 'Immortal 2'],
-  ['Ananya Das', 'ANXNYA', 'Jadavpur University', 'Immortal 3'],
-  ['Diya Menon', 'D1YA', 'Ashoka University', 'Immortal 2'],
-  ['Saanvi Kulkarni', 'SA4NVI', 'COEP Pune', 'Immortal 3'],
-  ['Myra Shetty', 'MYR4', 'RVCE Bengaluru', 'Immortal 1'],
-  ['Riya Chatterjee', 'R1YA', 'IIEST Shibpur', 'Immortal 2'],
-  ['Kiara Gill', 'K1ARA', 'LPU Punjab', 'Immortal 3'],
-  ['Tanvi Deshmukh', 'T4NVI', 'VNIT Nagpur', 'Immortal 2'],
-  ['Aisha Khan', 'A1SHA', 'Jamia Millia', 'Immortal 3'],
-  ['Siddharth Bose', 'S1D', 'IIT Kharagpur', 'Radiant'],
-  ['Nikhil Pillai', 'N1KHIL', 'NIT Calicut', 'Immortal 3'],
-  ['Rudra Pratap', 'RUDRA', 'IIT Roorkee', 'Immortal 2'],
-  ['Om Prakash', '0MP', 'NIT Rourkela', 'Immortal 3'],
-  ['Harsh Vardhan', 'H4RSH', 'IIIT Delhi', 'Immortal 2'],
-  ['Pranav Kulkarni', 'PR4NAV', 'MIT WPU', 'Radiant'],
-  ['Abhinav Jain', 'ABH1', 'MNIT Jaipur', 'Immortal 3'],
-  ['Ritvik Sharma', 'R1TV1K', 'PEC Chandigarh', 'Immortal 2'],
-  ['Sarthak Patil', 'S4RTHAK', 'VJTI Mumbai', 'Immortal 3'],
-  ['Aryan Chauhan', '4RYAN', 'NSUT Delhi', 'Immortal 2'],
-  ['Meera Krishnan', 'ME3RA', 'PSG Tech', 'Immortal 3'],
-  ['Nandini Rao', 'N4NDINI', 'IIIT Bangalore', 'Radiant'],
-  ['Ira Bhatia', '1RA', 'Ashoka University', 'Immortal 2'],
-  ['Tara Nair', 'T4RA', 'Christ University', 'Immortal 3'],
-  ['Sara Fernandes', 'S4RA', 'BITS Goa', 'Immortal 2'],
-  ['Nyra Patel', 'NYRA', 'DAIICT Gandhinagar', 'Immortal 3'],
-  ['Anvi Gupta', '4NVI', 'IIT Kanpur', 'Immortal 1'],
-  ['Mira Sen', 'M1RA', 'Jadavpur University', 'Immortal 3'],
-  ['Rhea Kapoor', 'RH3A', 'Symbiosis Pune', 'Immortal 2'],
-  ['Zoya Ahmed', 'Z0YA', 'Aligarh Muslim University', 'Immortal 3'],
-  ['Vivaan Chawla', 'V1VAAN', 'IIT Guwahati', 'Radiant'],
-  ['Reyansh Gupta', 'R3Y', 'IIIT Allahabad', 'Immortal 3'],
-  ['Kiaan Oberoi', 'K1AAN', 'Chandigarh University', 'Immortal 2'],
-  ['Shaurya Rathore', 'SH4URYA', 'NIT Warangal', 'Immortal 3'],
-  ['Ayaan Qureshi', '4YAAN', 'AMU Aligarh', 'Immortal 2'],
-  ['Dhruv Bansal', 'DHRUV', 'IIT BHU', 'Immortal 3'],
-  ['Ranbir Sethi', 'R4NBIR', 'SRM Chennai', 'Immortal 2'],
-  ['Kunal Bajaj', 'KUN4L', 'NMIMS Mumbai', 'Immortal 3'],
-  ['Aarush Tiwari', '4ARUSH', 'IIIT Gwalior', 'Immortal 2'],
-  ['Lakshya Yadav', 'L4KSHYA', 'NIT Kurukshetra', 'Radiant'],
-  ['Riyaan Mirza', 'R1YAAN', 'Jamia Millia', 'Immortal 3'],
-  ['Advait Kulkarni', '4DVAIT', 'IIT Madras', 'Immortal 2'],
-  ['Aryan Bhatia', '4RY4N', 'IIIT Pune', 'Immortal 3'],
-  ['Samar Ali', 'S4MAR', 'Aligarh Muslim University', 'Immortal 2'],
-  ['Tejas Shetty', 'T3JAS', 'NIT Surathkal', 'Immortal 3'],
-  ['Gaurav Rawat', 'G4URAV', 'Graphic Era Dehradun', 'Immortal 2'],
-  ['Mihir Soni', 'M1HIR', 'DAIICT Gandhinagar', 'Immortal 3'],
-  ['Aryan Gill', '4RY', 'LPU Punjab', 'Immortal 2'],
-  ['Raghav Dua', 'R4GHAV', 'IIT Mandi', 'Immortal 3'],
-  ['Nakul Joshi', 'N4KUL', 'VNIT Nagpur', 'Immortal 2'],
+export const DEMO_COLLEGE = 'GITAM Vizag';
+export const DEMO_SEED_VERSION = 2;
+export const DEMO_AUCTION_COPY = {
+  name: 'GITAM Vizag Valorant Auction',
+  subtitle: 'GITAM Vizag · Hosted by Esports Club VSP',
+  description: 'Sixty GITAM Vizag VALORANT players are up for grabs. Eight campus teams want them. Hosted by Esports Club VSP at KRC.',
+  hero_line_one: 'Sixty GITAM players.',
+  hero_line_two: 'Eight campus teams.',
+  hero_line_three: 'Who gets who?',
+  venue: 'KRC, GITAM Vizag',
+} as const;
+
+const PLAYER_NAMES: [string, string, string][] = [
+  ['Aarav Mehta', 'AARAV', 'Radiant'],
+  ['Rohan Iyer', 'ROH4N', 'Immortal 3'],
+  ['Kabir Nair', 'KAB1R', 'Immortal 3'],
+  ['Ishaan Verma', 'ISHXN', 'Immortal 2'],
+  ['Aditya Rao', 'AD1TYA', 'Immortal 3'],
+  ['Vihaan Shah', 'VIH4AN', 'Radiant'],
+  ['Arjun Kapoor', 'ARJXN', 'Immortal 2'],
+  ['Dev Malhotra', 'D3V', 'Immortal 3'],
+  ['Krishna Reddy', 'KR1SH', 'Radiant'],
+  ['Yash Joshi', 'Y4SH', 'Immortal 2'],
+  ['Neel Bhatt', 'NE3L', 'Immortal 3'],
+  ['Veer Singh', 'V3ER', 'Immortal 2'],
+  ['Ananya Das', 'ANXNYA', 'Immortal 3'],
+  ['Diya Menon', 'D1YA', 'Immortal 2'],
+  ['Saanvi Kulkarni', 'SA4NVI', 'Immortal 3'],
+  ['Myra Shetty', 'MYR4', 'Immortal 1'],
+  ['Riya Chatterjee', 'R1YA', 'Immortal 2'],
+  ['Kiara Gill', 'K1ARA', 'Immortal 3'],
+  ['Tanvi Deshmukh', 'T4NVI', 'Immortal 2'],
+  ['Aisha Khan', 'A1SHA', 'Immortal 3'],
+  ['Siddharth Bose', 'S1D', 'Radiant'],
+  ['Nikhil Pillai', 'N1KHIL', 'Immortal 3'],
+  ['Rudra Pratap', 'RUDRA', 'Immortal 2'],
+  ['Om Prakash', '0MP', 'Immortal 3'],
+  ['Harsh Vardhan', 'H4RSH', 'Immortal 2'],
+  ['Pranav Kulkarni', 'PR4NAV', 'Radiant'],
+  ['Abhinav Jain', 'ABH1', 'Immortal 3'],
+  ['Ritvik Sharma', 'R1TV1K', 'Immortal 2'],
+  ['Sarthak Patil', 'S4RTHAK', 'Immortal 3'],
+  ['Aryan Chauhan', '4RYAN', 'Immortal 2'],
+  ['Meera Krishnan', 'ME3RA', 'Immortal 3'],
+  ['Nandini Rao', 'N4NDINI', 'Radiant'],
+  ['Ira Bhatia', '1RA', 'Immortal 2'],
+  ['Tara Nair', 'T4RA', 'Immortal 3'],
+  ['Sara Fernandes', 'S4RA', 'Immortal 2'],
+  ['Nyra Patel', 'NYRA', 'Immortal 3'],
+  ['Anvi Gupta', '4NVI', 'Immortal 1'],
+  ['Mira Sen', 'M1RA', 'Immortal 3'],
+  ['Rhea Kapoor', 'RH3A', 'Immortal 2'],
+  ['Zoya Ahmed', 'Z0YA', 'Immortal 3'],
+  ['Vivaan Chawla', 'V1VAAN', 'Radiant'],
+  ['Reyansh Gupta', 'R3Y', 'Immortal 3'],
+  ['Kiaan Oberoi', 'K1AAN', 'Immortal 2'],
+  ['Shaurya Rathore', 'SH4URYA', 'Immortal 3'],
+  ['Ayaan Qureshi', '4YAAN', 'Immortal 2'],
+  ['Dhruv Bansal', 'DHRUV', 'Immortal 3'],
+  ['Ranbir Sethi', 'R4NBIR', 'Immortal 2'],
+  ['Kunal Bajaj', 'KUN4L', 'Immortal 3'],
+  ['Aarush Tiwari', '4ARUSH', 'Immortal 2'],
+  ['Lakshya Yadav', 'L4KSHYA', 'Radiant'],
+  ['Riyaan Mirza', 'R1YAAN', 'Immortal 3'],
+  ['Advait Kulkarni', '4DVAIT', 'Immortal 2'],
+  ['Aryan Bhatia', '4RY4N', 'Immortal 3'],
+  ['Samar Ali', 'S4MAR', 'Immortal 2'],
+  ['Tejas Shetty', 'T3JAS', 'Immortal 3'],
+  ['Gaurav Rawat', 'G4URAV', 'Immortal 2'],
+  ['Mihir Soni', 'M1HIR', 'Immortal 3'],
+  ['Aryan Gill', '4RY', 'Immortal 2'],
+  ['Raghav Dua', 'R4GHAV', 'Immortal 3'],
+  ['Nakul Joshi', 'N4KUL', 'Immortal 2'],
 ];
 
 const TEAM_SEEDS: [string, string, string, string][] = [
@@ -111,14 +124,8 @@ export function createSeedDatabase(): LocalDatabase {
   const auctionId = 'auction-demo';
   const auction: Auction = {
     id: auctionId,
-    name: 'Valorant Auction League',
-    subtitle: 'Season 2026 · National Collegiate Draft',
-    description: 'Sixty college VALORANT players are up for grabs. Eight university teams want them. It all happens at one table.',
-    hero_line_one: 'Sixty players.',
-    hero_line_two: 'Eight teams.',
-    hero_line_three: 'Who gets who?',
+    ...DEMO_AUCTION_COPY,
     registration_url: '',
-    venue: 'National Esports Arena · Bengaluru',
     season: '2026',
     status: 'live',
     is_public: true,
@@ -178,7 +185,7 @@ export function createSeedDatabase(): LocalDatabase {
     flex: [['KAY/O', 'Omen'], ['Clove', 'Gekko'], ['Viper', 'Skye'], ['Chamber', 'Jett']],
   };
 
-  const players: Player[] = PLAYER_NAMES.map(([fullName, ign, college, rank], i) => {
+  const players: Player[] = PLAYER_NAMES.map(([fullName, ign, rank], i) => {
     const role = ROLE_ORDER[i % ROLE_ORDER.length];
     const isRadiant = rank === 'Radiant';
     const agentPair = ROLE_AGENTS[role][i % ROLE_AGENTS[role].length];
@@ -186,7 +193,7 @@ export function createSeedDatabase(): LocalDatabase {
       id: uid('player', i + 1),
       full_name: fullName,
       ign,
-      college,
+      college: DEMO_COLLEGE,
       role,
       secondary_role: i % 4 === 0 ? 'flex' : null,
       rank,
@@ -203,8 +210,8 @@ export function createSeedDatabase(): LocalDatabase {
         matches: 45 + ((i * 13) % 90),
       },
       photo_url: null,
-      bio: `${ROLE_ORDER[i % ROLE_ORDER.length]} prospect from ${college}. Known for calm mid-round calls and sharp mechanics.`,
-      contact_email: `${ign.toLowerCase()}@college.example`,
+      bio: `${ROLE_ORDER[i % ROLE_ORDER.length]} prospect from ${DEMO_COLLEGE}. Known for calm mid-round calls and sharp mechanics.`,
+      contact_email: `${ign.toLowerCase()}@gitam.example`,
       contact_phone: `+91 98${String(10000000 + i * 137).slice(0, 8)}`,
       is_active: true,
       created_at: createdAt,
@@ -405,7 +412,7 @@ export function createSeedDatabase(): LocalDatabase {
   const credentials: LocalDatabase['credentials'] = {
     'admin@demo.local': { user_id: 'user-admin', email: 'admin@demo.local', password: 'admin123', role: 'admin' },
   };
-  leaders.forEach((leader, i) => {
+  leaders.forEach((leader) => {
     credentials[leader.email] = {
       user_id: leader.user_id!, email: leader.email, password: 'leader123', role: 'leader', leader_id: leader.id,
     };
@@ -424,10 +431,12 @@ export function createSeedDatabase(): LocalDatabase {
     audit: [
       {
         id: 'audit-seed', auction_id: auctionId, actor_name: 'System', action: 'auction_seeded',
-        entity_type: 'auction', entity_id: auctionId, summary: 'Demo auction created with 60 players and 8 teams',
+        entity_type: 'auction', entity_id: auctionId,
+        summary: 'GITAM Vizag demo auction created with 60 players and 8 teams',
         created_at: createdAt,
       },
     ],
     credentials,
+    seed_version: DEMO_SEED_VERSION,
   };
 }
