@@ -9,54 +9,61 @@ import { PlayerAvatar, TeamLogo } from '../components/Brand';
 import { CountUp, HeroItem, HeroStagger } from '../components/MotionPrimitives';
 import { TabularNumber } from '../components/TabularNumber';
 import { useCountdown } from '../components/Countdown';
-import { HeroWireframeOrb } from '../components/HeroWireframeOrb';
 import { scrollToElement } from '../lib/smoothScroll';
 import { ROLE_LABELS, SCOUTING_SECONDS, type Lot, type Team } from '../types';
 import { cn, formatMoney, formatNumber } from '../lib/format';
 
 function ClubLogoShowcase() {
-  const cardRef = useRef<HTMLDivElement | null>(null);
+  const frameRef = useRef<HTMLDivElement | null>(null);
+  const logoRef = useRef<HTMLImageElement | null>(null);
   const reduced = useReducedMotion();
 
   useEffect(() => {
     if (reduced) return;
     const isCoarse = window.matchMedia?.('(pointer: coarse)').matches;
     if (isCoarse) return;
-    const el = cardRef.current;
-    if (!el) return;
+    const frame = frameRef.current;
+    const logo = logoRef.current;
+    if (!frame) return;
 
     let rect: DOMRect | null = null;
     const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 
     const onEnter = () => {
-      rect = el.getBoundingClientRect();
+      rect = frame.getBoundingClientRect();
     };
 
     const onMove = (e: PointerEvent) => {
       if (e.pointerType && e.pointerType !== 'mouse') return;
-      if (!rect) rect = el.getBoundingClientRect();
+      if (!rect) rect = frame.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
       const nx = clamp((e.clientX - rect.left) / rect.width - 0.5, -0.5, 0.5);
       const ny = clamp((e.clientY - rect.top) / rect.height - 0.5, -0.5, 0.5);
-      const rx = (-ny * 16).toFixed(2);
-      const ry = (nx * 16).toFixed(2);
-      const tx = (nx * 20).toFixed(2);
-      const ty = (ny * 20).toFixed(2);
-      el.style.transform = `perspective(900px) translate3d(${tx}px, ${ty}px, 0) rotateX(${rx}deg) rotateY(${ry}deg)`;
+      const rx = (-ny * 14).toFixed(2);
+      const ry = (nx * 14).toFixed(2);
+      const tx = (nx * 24).toFixed(2);
+      const ty = (ny * 24).toFixed(2);
+      frame.style.transform = `perspective(900px) translate3d(${tx}px, ${ty}px, 0) rotateX(${rx}deg) rotateY(${ry}deg)`;
+      if (logo) {
+        const lx = (nx * 14).toFixed(2);
+        const ly = (ny * 14).toFixed(2);
+        logo.style.transform = `translate3d(${lx}px, ${ly}px, 0) scale(1.04)`;
+      }
     };
 
     const onLeave = () => {
       rect = null;
-      el.style.transform = 'perspective(900px) translate3d(0px, 0px, 0) rotateX(0deg) rotateY(0deg)';
+      frame.style.transform = 'perspective(900px) translate3d(0px, 0px, 0) rotateX(0deg) rotateY(0deg)';
+      if (logo) logo.style.transform = 'translate3d(0px, 0px, 0) scale(1)';
     };
 
-    el.addEventListener('pointerenter', onEnter, { passive: true });
-    el.addEventListener('pointermove', onMove, { passive: true });
-    el.addEventListener('pointerleave', onLeave, { passive: true });
+    frame.addEventListener('pointerenter', onEnter, { passive: true });
+    frame.addEventListener('pointermove', onMove, { passive: true });
+    frame.addEventListener('pointerleave', onLeave, { passive: true });
     return () => {
-      el.removeEventListener('pointerenter', onEnter);
-      el.removeEventListener('pointermove', onMove);
-      el.removeEventListener('pointerleave', onLeave);
+      frame.removeEventListener('pointerenter', onEnter);
+      frame.removeEventListener('pointermove', onMove);
+      frame.removeEventListener('pointerleave', onLeave);
     };
   }, [reduced]);
 
@@ -68,21 +75,87 @@ function ClubLogoShowcase() {
       className="order-1 flex flex-col items-center lg:order-2"
     >
       <div
-        ref={cardRef}
-        className="club-logo relative flex w-full max-w-[230px] items-center justify-center transition-transform duration-200 ease-out will-change-transform sm:max-w-[280px] lg:max-w-[440px] xl:max-w-[480px]"
+        ref={frameRef}
+        data-cursor="blade"
+        className="relative flex aspect-square w-full max-w-[280px] items-center justify-center transition-transform duration-200 ease-out will-change-transform sm:max-w-[340px] lg:max-w-[440px] xl:max-w-[470px]"
       >
-        <div className="club-logo-glow pointer-events-none absolute -inset-12 z-0 rounded-full sm:-inset-16" />
+        <div className="club-logo-glow pointer-events-none absolute inset-12 z-0 rounded-full opacity-45" />
+
+        {/* Minimal Valorant tactical reticle */}
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 440 440"
+          fill="none"
+          className="pointer-events-none absolute inset-0 z-0 h-full w-full select-none"
+        >
+          {/* Rotating outer concentric ring */}
+          <g className="tactical-reticle-ring">
+            <circle
+              cx="220"
+              cy="220"
+              r="184"
+              stroke="#D7D7D7"
+              strokeOpacity="0.14"
+              strokeWidth="1"
+              strokeDasharray="10 14"
+            />
+            <path
+              d="M 220 36 A 184 184 0 0 1 350 90"
+              stroke="#FF4655"
+              strokeOpacity="0.45"
+              strokeWidth="1.25"
+            />
+            <path
+              d="M 220 404 A 184 184 0 0 1 90 350"
+              stroke="#FF4655"
+              strokeOpacity="0.35"
+              strokeWidth="1.25"
+            />
+          </g>
+
+          {/* Inner concentric ring */}
+          <circle cx="220" cy="220" r="142" stroke="#D7D7D7" strokeOpacity="0.1" strokeWidth="1" />
+
+          {/* 4 crosshair tick lines */}
+          <path
+            d="M220 18 V48 M220 392 V422 M18 220 H48 M392 220 H422"
+            stroke="#D7D7D7"
+            strokeOpacity="0.22"
+            strokeWidth="1.2"
+          />
+
+          {/* Faint corner brackets */}
+          <path
+            d="M36 56 V36 H56 M384 36 H404 V56 M404 384 V404 H384 M56 404 H36 V384"
+            stroke="#D7D7D7"
+            strokeOpacity="0.18"
+            strokeWidth="1.15"
+          />
+
+          {/* Small HUD labels */}
+          <text x="42" y="28" fill="#D7D7D7" fillOpacity="0.38" fontSize="8.5" fontFamily="monospace" letterSpacing="1.6">
+            VAL // TRGT // VSP-01
+          </text>
+          <text x="330" y="28" fill="#FF4655" fillOpacity="0.65" fontSize="8.5" fontFamily="monospace" letterSpacing="1.6">
+            SECTOR KRC
+          </text>
+          <text x="42" y="420" fill="#D7D7D7" fillOpacity="0.35" fontSize="8.5" fontFamily="monospace" letterSpacing="1.6">
+            SYS // ACTIVE
+          </text>
+        </svg>
+
         <img
+          ref={logoRef}
           src="/esports-club-logo.png"
           alt="Esports Club, GITAM VSP"
           width={1000}
           height={619}
-          className="club-logo-art relative z-10 h-auto w-full select-none object-contain"
+          className="club-logo-art relative z-10 h-auto w-[68%] select-none object-contain transition-transform duration-200 ease-out will-change-transform"
           draggable={false}
         />
       </div>
-      <p className="mt-3 text-center text-[11px] font-bold uppercase tracking-[0.18em] text-[#D7D7D7]/60">
-        Presented by Esports Club, GITAM VSP
+      <p className="mt-2 text-center text-[11px] font-bold uppercase tracking-[0.18em] text-[#D7D7D7]/60">
+        PRESENTED BY ESPORTS CLUB, GITAM VSP
       </p>
     </motion.div>
   );
@@ -1118,7 +1191,6 @@ export default function LandingPage() {
       {/* HERO */}
       <section className="relative isolate overflow-hidden">
         <div className="hero-grid pointer-events-none absolute inset-0 z-0 opacity-70" />
-        <HeroWireframeOrb />
         <div className="pointer-events-none absolute left-1/2 top-[-20rem] z-0 h-[34rem] w-[58rem] -translate-x-1/2 bg-[radial-gradient(ellipse_at_center,rgba(225,95,3,0.14),rgba(225,95,3,0.04)_42%,transparent_72%)]" />
         <div className="relative z-10 mx-auto grid max-w-7xl items-center gap-10 px-4 pb-14 pt-10 sm:px-6 sm:pb-20 sm:pt-16 lg:grid-cols-[1.15fr_0.85fr] lg:gap-12 lg:px-8 lg:pt-20">
           <HeroStagger className="order-2 max-w-3xl lg:order-1">

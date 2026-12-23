@@ -518,6 +518,17 @@ textarea.field { resize: vertical; min-height: 88px; }
   50% { opacity: 1; transform: scale(1.08); }
 }
 
+@keyframes reticle-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.tactical-reticle-ring {
+  transform-origin: 220px 220px;
+  animation: reticle-spin 40s linear infinite;
+  will-change: transform;
+}
+
 .club-logo-art {
   transform-origin: 50% 55%;
   animation: logo-breathe 5.2s ease-in-out infinite;
@@ -542,5 +553,6 @@ textarea.field { resize: vertical; min-height: 88px; }
   *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: 0.001ms !important; }
   .register-pill-float, .register-pulse { animation: none !important; }
   .valo-route-transition { animation: none !important; clip-path: none !important; transform: none !important; }
+  .tactical-reticle-ring { animation: none !important; }
   html { scroll-behavior: auto !important; }
 }
