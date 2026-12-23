@@ -286,11 +286,11 @@ export default function PlayersPage() {
                         No Tracker Linked
                       </span>
                     )}
-                    <div className="ml-auto flex items-center text-xs font-semibold text-slate-300/80">
+                    <div className="ml-auto flex items-center text-sm font-semibold text-slate-300/80">
                       {entry.player.kd != null ? (
-                        <span className="font-pixel text-xs text-white">{entry.player.kd.toFixed(2)} K/D</span>
+                        <span className="font-sans text-sm font-bold tabular-nums tracking-wide text-white">{entry.player.kd.toFixed(2)} K/D</span>
                       ) : (
-                        <span className="text-slate-500">K/D —</span>
+                        <span className="text-sm font-medium text-slate-400">K/D —</span>
                       )}
                     </div>
                   </div>
