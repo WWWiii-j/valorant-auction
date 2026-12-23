@@ -1,6 +1,7 @@
-import { useState, type ChangeEvent, type FormEvent } from 'react';
-import { Edit2, ImagePlus, Plus, Trash2, UserMinus, Wallet } from 'lucide-react';
+import { useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
+import { Edit2, ImagePlus, Plus, Trash2, UserMinus, UserPlus, Wallet } from 'lucide-react';
 import type { AdminState, Team, TeamInput } from '../../types';
+import { ROLE_LABELS } from '../../types';
 import type { AppService } from '../../lib/service';
 import { TeamLogo } from '../Brand';
 import { ConfirmDialog, Modal, StatusPill } from '../common';
@@ -62,6 +63,38 @@ export default function TeamsTab({ state, service, refresh }: {
 
   const [deleteTarget, setDeleteTarget] = useState<Team | null>(null);
   const [clearTarget, setClearTarget] = useState<Team | null>(null);
+
+  const [assignTeam, setAssignTeam] = useState<Team | null>(null);
+  const [assignPlayerId, setAssignPlayerId] = useState('');
+  const [assignSearch, setAssignSearch] = useState('');
+  const [assignPrice, setAssignPrice] = useState('50');
+  const [assignReason, setAssignReason] = useState('Manual assignment');
+
+  const assignablePool = useMemo(
+    () => state.pool
+      .filter((e) => ['pending', 'unsold', 'withdrawn'].includes(e.pool_status))
+      .sort((a, b) => a.lot_order - b.lot_order),
+    [state.pool],
+  );
+
+  const filteredAssignable = useMemo(() => {
+    const q = assignSearch.trim().toLowerCase();
+    if (!q) return assignablePool;
+    return assignablePool.filter((e) =>
+      (e.player.ign || '').toLowerCase().includes(q)
+      || (e.player.full_name || '').toLowerCase().includes(q)
+      || (e.player.role || '').toLowerCase().includes(q),
+    );
+  }, [assignablePool, assignSearch]);
+
+  const openAssignModal = (team: Team) => {
+    const first = assignablePool[0];
+    setAssignTeam(team);
+    setAssignSearch('');
+    setAssignPlayerId(first?.id || '');
+    setAssignPrice(String(first?.base_price ?? 50));
+    setAssignReason('Manual assignment');
+  };
 
   const run = async (label: string, fn: () => Promise<void>) => {
     setBusy(true);
@@ -195,6 +228,14 @@ export default function TeamsTab({ state, service, refresh }: {
                     onChange={(e) => { void handleCardLogoUpload(team, e); }}
                   />
                 </label>
+                <button
+                  type="button"
+                  disabled={busy || assignablePool.length === 0}
+                  className="btn-ghost !min-h-9 !px-3 !text-[11px]"
+                  onClick={() => openAssignModal(team)}
+                >
+                  <UserPlus size={13} /> Add Player
+                </button>
                 <button
                   type="button"
                   disabled={busy}
@@ -345,6 +386,89 @@ export default function TeamsTab({ state, service, refresh }: {
           <div>
             <label className="mb-1 block text-[10px] font-extrabold uppercase tracking-wider text-[#D7D7D7]/65">Reason *</label>
             <input className="field" placeholder="e.g. Sponsor bonus / penalty" value={reason} onChange={(e) => setReason(e.target.value)} />
+          </div>
+        </div>
+      </Modal>
+
+      {/* Manual Assign Player Modal */}
+      <Modal
+        open={Boolean(assignTeam)}
+        onClose={() => setAssignTeam(null)}
+        title={assignTeam ? `Add Player to ${assignTeam.name}` : 'Add Player'}
+        subtitle={assignTeam ? `Remaining budget: ${formatMoney(assignTeam.budget_remaining, auction)}. Picks from pending, unsold or withdrawn players.` : undefined}
+        footer={<>
+          <button type="button" className="btn-ghost" onClick={() => setAssignTeam(null)}>Cancel</button>
+          <button
+            type="button"
+            disabled={busy || !assignPlayerId || !assignReason.trim()}
+            className="btn-primary"
+            onClick={() => {
+              if (!assignTeam || !assignPlayerId) return;
+              const selected = assignablePool.find((e) => e.id === assignPlayerId);
+              void run(`Assigned ${selected?.player.ign || 'player'} to ${assignTeam.name}`, async () => {
+                await service.adminAssignPlayer(assignPlayerId, assignTeam.id, Number(assignPrice), assignReason);
+                setAssignTeam(null);
+              });
+            }}
+          >
+            Assign Player
+          </button>
+        </>}
+      >
+        <div className="space-y-4">
+          <div>
+            <label className="mb-1 block text-[10px] font-extrabold uppercase tracking-wider text-[#D7D7D7]/65">Search Pool</label>
+            <input
+              className="field"
+              placeholder="Filter by IGN, name or role…"
+              value={assignSearch}
+              onChange={(e) => {
+                const nextSearch = e.target.value;
+                setAssignSearch(nextSearch);
+                const q = nextSearch.trim().toLowerCase();
+                const matches = assignablePool.filter((p) => !q
+                  || (p.player.ign || '').toLowerCase().includes(q)
+                  || (p.player.full_name || '').toLowerCase().includes(q)
+                  || (p.player.role || '').toLowerCase().includes(q));
+                if (matches.length > 0 && !matches.some((m) => m.id === assignPlayerId)) {
+                  setAssignPlayerId(matches[0].id);
+                  setAssignPrice(String(matches[0].base_price));
+                }
+              }}
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-[10px] font-extrabold uppercase tracking-wider text-[#D7D7D7]/65">Player *</label>
+            <select
+              className="field"
+              value={assignPlayerId}
+              onChange={(e) => {
+                const id = e.target.value;
+                setAssignPlayerId(id);
+                const entry = assignablePool.find((p) => p.id === id);
+                if (entry) setAssignPrice(String(entry.base_price));
+              }}
+            >
+              {filteredAssignable.length === 0 ? (
+                <option value="">No matching players</option>
+              ) : (
+                filteredAssignable.map((entry) => (
+                  <option key={entry.id} value={entry.id}>
+                    {entry.player.ign} · {ROLE_LABELS[entry.player.role]} · {entry.player.rank} ({entry.pool_status}, base {formatMoney(entry.base_price, auction)})
+                  </option>
+                ))
+              )}
+            </select>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-[10px] font-extrabold uppercase tracking-wider text-[#D7D7D7]/65">Sale Price ({auction.currency_symbol})</label>
+              <input type="number" min={0} className="field" value={assignPrice} onChange={(e) => setAssignPrice(e.target.value)} />
+            </div>
+            <div>
+              <label className="mb-1 block text-[10px] font-extrabold uppercase tracking-wider text-[#D7D7D7]/65">Reason *</label>
+              <input className="field" required placeholder="e.g. Manual assignment" value={assignReason} onChange={(e) => setAssignReason(e.target.value)} />
+            </div>
           </div>
         </div>
       </Modal>
