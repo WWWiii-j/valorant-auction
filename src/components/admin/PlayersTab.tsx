@@ -23,6 +23,7 @@ const EMPTY_FORM: PlayerInput = {
   peak_rank: '',
   main_agents: [],
   tracker_url: null,
+  kd: null,
   photo_url: null,
   bio: '',
   contact_email: '',
@@ -133,6 +134,7 @@ export default function PlayersTab({ state, service, refresh }: {
       peak_rank: entry.player.peak_rank || '',
       main_agents: entry.player.main_agents || [],
       tracker_url: entry.player.tracker_url || null,
+      kd: entry.player.kd ?? null,
       photo_url: entry.player.photo_url,
       bio: entry.player.bio,
       contact_email: entry.player.contact_email,
@@ -533,6 +535,18 @@ export default function PlayersTab({ state, service, refresh }: {
                   ? 'Enter a valid HTTPS tracker.gg link.'
                   : 'Only HTTPS tracker.gg links show the View Tracker button.'}
               </div>
+            </div>
+            <div>
+              <label className="mb-1 block text-[10px] font-extrabold uppercase tracking-wider text-[#D7D7D7]/65">K/D (optional)</label>
+              <input
+                type="number"
+                step="any"
+                min={0}
+                className="field"
+                placeholder="e.g. 1.24"
+                value={form.kd ?? ''}
+                onChange={(e) => setForm({ ...form, kd: e.target.value === '' ? null : Number(e.target.value) })}
+              />
             </div>
             <div>
               <label className="mb-1 block text-[10px] font-extrabold uppercase tracking-wider text-[#D7D7D7]/65">Lot Order</label>

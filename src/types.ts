@@ -130,6 +130,7 @@ export interface Player {
   peak_rank?: string;
   main_agents?: string[];
   tracker_url?: string | null;
+  kd?: number | null;
   photo_url: string | null;
   bio: string;
   contact_email: string;
@@ -336,6 +337,7 @@ export interface PlayerInput {
   peak_rank?: string;
   main_agents?: string[];
   tracker_url?: string | null;
+  kd?: number | null;
   photo_url: string | null;
   bio: string;
   contact_email: string;
@@ -370,6 +372,7 @@ export interface ImportPlayerRow {
   peak_rank?: string;
   main_agents?: string;
   tracker_url?: string;
+  kd?: number;
   photo_url?: string;
   bio?: string;
   base_price?: number;

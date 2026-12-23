@@ -167,7 +167,13 @@ export class SupabaseService implements AppService {
     return {
       auction,
       teams: teamsRes.data || [],
-      pool: (poolRes.data || []) as AuctionPlayerView[],
+      pool: ((poolRes.data || []) as AuctionPlayerView[]).map((entry) => ({
+        ...entry,
+        player: {
+          ...entry.player,
+          kd: entry.player.kd ?? (entry.player as { stats?: { kd?: number | null } }).stats?.kd ?? null,
+        },
+      })),
       leaders: (leadersRes.data || []) as PublicLeader[],
       activeLot,
       activeLotBids,
@@ -219,7 +225,13 @@ export class SupabaseService implements AppService {
       auctions,
       auction,
       teams: teamsRes.data || [],
-      pool: (poolRes.data || []) as AuctionPlayerView[],
+      pool: ((poolRes.data || []) as AuctionPlayerView[]).map((entry) => ({
+        ...entry,
+        player: {
+          ...entry.player,
+          kd: entry.player.kd ?? (entry.player as { stats?: { kd?: number | null } }).stats?.kd ?? null,
+        },
+      })),
       lots: lotsRes.data || [],
       bids: bidsRes.data || [],
       transactions: txRes.data || [],
@@ -286,7 +298,8 @@ export class SupabaseService implements AppService {
     if (error) throw new Error(error.message);
   }
   async savePlayer(input: PlayerInput) {
-    const { base_price, lot_order, auction_player_id, ...playerFields } = input;
+    const { base_price, lot_order, auction_player_id, kd, ...playerFields } = input;
+    const cleanKd = kd != null && Number.isFinite(Number(kd)) ? Number(kd) : null;
     if (playerFields.tracker_url && playerFields.tracker_url.trim()) {
       const clean = normalizeTrackerUrl(playerFields.tracker_url);
       if (!clean) throw new Error('Tracker link must be a valid HTTPS tracker.gg URL.');
@@ -294,7 +307,8 @@ export class SupabaseService implements AppService {
     } else {
       playerFields.tracker_url = null;
     }
-    const { data, error } = await this.client.from('players').upsert(playerFields).select().single();
+    const payload = { ...playerFields, stats: { kd: cleanKd } };
+    const { data, error } = await this.client.from('players').upsert(payload).select().single();
     if (error) throw new Error(error.message);
     if (auction_player_id) {
       const patch: { base_price?: number; lot_order?: number } = {};
@@ -366,6 +380,7 @@ export class SupabaseService implements AppService {
       peak_rank: row.peak_rank || '',
       main_agents: row.main_agents ? row.main_agents.split(/[;,/|]/).map((s) => s.trim()).filter(Boolean) : [],
       tracker_url: normalizeTrackerUrl(row.tracker_url),
+      stats: { kd: row.kd != null && Number.isFinite(Number(row.kd)) ? Number(row.kd) : null },
       photo_url: row.photo_url || null,
       bio: row.bio || '',
       contact_email: row.contact_email || '',

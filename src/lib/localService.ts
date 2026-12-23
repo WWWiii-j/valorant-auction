@@ -888,6 +888,7 @@ export class LocalService implements AppService {
         if (!clean) throw new Error('Tracker link must be a valid HTTPS tracker.gg URL.');
         return clean;
       })(),
+      kd: input.kd != null && Number.isFinite(Number(input.kd)) ? Number(input.kd) : null,
       photo_url: input.photo_url || null,
       bio: input.bio.trim(),
       contact_email: input.contact_email.trim(),
@@ -1046,6 +1047,7 @@ export class LocalService implements AppService {
           peak_rank: row.peak_rank?.trim() || undefined,
           main_agents: agents,
           tracker_url: normalizeTrackerUrl(row.tracker_url),
+          kd: row.kd != null && Number.isFinite(Number(row.kd)) ? Number(row.kd) : null,
           photo_url: row.photo_url?.trim() || null,
           bio: row.bio?.trim() || '',
           contact_email: row.contact_email?.trim() || '',
