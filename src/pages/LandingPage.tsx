@@ -786,12 +786,9 @@ function useStoryBids(): StoryBid[] {
   const { state } = useAuction();
   const teams = state?.teams;
   const viewer = state?.viewer;
-  const status = state?.auction?.status;
   const canSeeTeams = Boolean(
     viewer?.role === 'admin'
-    || (viewer?.role === 'leader' && viewer.status === 'active')
-    || status === 'live'
-    || status === 'completed',
+    || (viewer?.role === 'leader' && viewer.status === 'active'),
   );
   return useMemo(() => buildStoryBids(canSeeTeams ? (teams ?? []) : []), [canSeeTeams, teams]);
 }
@@ -1184,9 +1181,7 @@ export default function LandingPage() {
   const viewer = state?.viewer;
   const canSeeTeams = Boolean(
     viewer?.role === 'admin'
-    || (viewer?.role === 'leader' && viewer.status === 'active')
-    || auction?.status === 'live'
-    || auction?.status === 'completed',
+    || (viewer?.role === 'leader' && viewer.status === 'active'),
   );
   const totalSpend = teams.reduce((sum, t) => sum + (t.budget_total - t.budget_remaining), 0);
   const totalBudget = teams.reduce((sum, t) => sum + t.budget_total, 0);
