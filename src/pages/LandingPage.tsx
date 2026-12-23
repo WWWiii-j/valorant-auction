@@ -71,7 +71,7 @@ function ClubLogoShowcase() {
         ref={cardRef}
         className="club-logo relative flex w-full max-w-[230px] items-center justify-center transition-transform duration-200 ease-out will-change-transform sm:max-w-[280px] lg:max-w-[440px] xl:max-w-[480px]"
       >
-        <div className="club-logo-glow pointer-events-none absolute inset-4 -z-10 rounded-full" />
+        <div className="club-logo-glow pointer-events-none absolute -inset-12 -z-10 rounded-full sm:-inset-16" />
         <img
           src="/esports-club-logo.png"
           alt="Esports Club, GITAM VSP"

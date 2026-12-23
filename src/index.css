@@ -508,7 +508,14 @@ textarea.field { resize: vertical; min-height: 88px; }
 }
 
 .club-logo-glow {
-  background: radial-gradient(circle, rgba(225, 95, 3, 0.3), rgba(242, 131, 22, 0.1) 44%, transparent 70%);
+  background: radial-gradient(
+    closest-side,
+    rgba(225, 95, 3, 0.32) 0%,
+    rgba(242, 131, 22, 0.14) 42%,
+    rgba(242, 131, 22, 0.03) 74%,
+    transparent 100%
+  );
+  filter: blur(28px);
   opacity: 0.55;
   transform: scale(0.94);
   animation: logo-glow-breathe 5.2s ease-in-out infinite;
