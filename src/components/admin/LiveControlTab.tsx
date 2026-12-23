@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   Ban, Gavel, Pause, Play, Plus, Radio, RotateCcw, SkipForward, Square, Timer, XCircle,
 } from 'lucide-react';
@@ -11,6 +11,32 @@ import { TabularNumber } from '../TabularNumber';
 import { useToast } from '../../contexts/ToastContext';
 import { formatMoney, formatTime, nextMinBid } from '../../lib/format';
 import { ROLE_LABELS } from '../../types';
+
+function useAuctionDayCountdown(targetIso: string | null | undefined) {
+  const compute = () => {
+    if (!targetIso) return null;
+    const ms = new Date(targetIso).getTime();
+    if (!Number.isFinite(ms)) return null;
+    const diff = Math.max(0, ms - Date.now());
+    const total = Math.floor(diff / 1000);
+    return {
+      diff,
+      days: Math.floor(total / 86400),
+      hours: Math.floor((total % 86400) / 3600),
+      minutes: Math.floor((total % 3600) / 60),
+      seconds: total % 60,
+    };
+  };
+  const [value, setValue] = useState(compute);
+  useEffect(() => {
+    setValue(compute());
+    if (!targetIso) return;
+    const id = window.setInterval(() => setValue(compute()), 1000);
+    return () => window.clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [targetIso]);
+  return value;
+}
 
 export default function LiveControlTab({ state, service, refresh }: {
   state: AdminState;
@@ -31,6 +57,8 @@ export default function LiveControlTab({ state, service, refresh }: {
   const isBidding = activeLot?.status === 'bidding';
   const isPaused = activeLot?.status === 'paused';
   const timer = useCountdown(isBidding ? activeLot?.ends_at : null, auction.bid_timer_seconds, !isBidding);
+  const dayCountdown = useAuctionDayCountdown(auction.scheduled_start_at);
+  const pad2 = (n: number) => String(n).padStart(2, '0');
 
   const [busy, setBusy] = useState(false);
   const [proxyTeamId, setProxyTeamId] = useState(teams[0]?.id || '');
@@ -166,54 +194,68 @@ export default function LiveControlTab({ state, service, refresh }: {
         </div>
       </div>
 
-      {/* Countdown Scheduler (when not live) */}
-      {auction.status !== 'live' && auction.status !== 'completed' && (
-        <div className="glass-soft flex flex-wrap items-end justify-between gap-3 rounded-3xl p-4 sm:px-5">
-          <div className="min-w-[220px] flex-1">
-            <label className="mb-1.5 block text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#F28316]">
-              Hero Countdown Target (Auction Day)
-            </label>
-            <input
-              type="datetime-local"
-              className="field !min-h-10 max-w-xs"
-              value={scheduleInput}
-              onChange={(e) => setScheduleInput(e.target.value)}
-            />
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              disabled={busy || !scheduleInput}
-              className="btn-primary !min-h-10 !px-4 !text-[11px]"
-              onClick={() => {
-                const d = new Date(scheduleInput);
-                if (!Number.isFinite(d.getTime())) {
-                  toast.error('Enter a valid date and time.');
-                  return;
-                }
-                void run('Auction countdown updated', () =>
-                  service.saveAuction({ ...auction, scheduled_start_at: d.toISOString(), status: 'scheduled' }),
-                );
-              }}
-            >
-              Set Countdown
-            </button>
-            {auction.scheduled_start_at && (
-              <button
-                type="button"
-                disabled={busy}
-                className="btn-ghost !min-h-10 !px-3.5 !text-[11px]"
-                onClick={() => {
-                  setScheduleInput('');
-                  void run('Countdown cleared', () => service.saveAuction({ ...auction, scheduled_start_at: null }));
-                }}
-              >
-                Clear
-              </button>
+      {/* Countdown Scheduler */}
+      <div className="glass-soft flex flex-wrap items-end justify-between gap-3 rounded-3xl p-4 sm:px-5">
+        <div className="min-w-[240px] flex-1">
+          <label className="mb-1.5 block text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#F28316]">
+            Hero Countdown Target (Auction Day)
+          </label>
+          <input
+            type="datetime-local"
+            className="field !min-h-10 max-w-xs"
+            value={scheduleInput}
+            onChange={(e) => setScheduleInput(e.target.value)}
+          />
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            {dayCountdown && dayCountdown.diff > 0 ? (
+              <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#F28316]/35 bg-[#E15F03]/10 px-2.5 py-1.5 font-pixel text-sm tabular-nums text-[#D7D7D7]">
+                {pad2(dayCountdown.days)}d {pad2(dayCountdown.hours)}h {pad2(dayCountdown.minutes)}m {pad2(dayCountdown.seconds)}s
+              </span>
+            ) : (
+              <span className="text-[11px] font-semibold text-[#D7D7D7]/55">
+                {auction.scheduled_start_at
+                  ? dayCountdown
+                    ? 'Auction day has passed'
+                    : 'Pick a valid date and time'
+                  : 'No countdown date set'}
+              </span>
             )}
+            <span className="text-[11px] font-semibold text-[#D7D7D7]/45">shown on the homepage hero</span>
           </div>
         </div>
-      )}
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            disabled={busy || !scheduleInput}
+            className="btn-primary !min-h-10 !px-4 !text-[11px]"
+            onClick={() => {
+              const d = new Date(scheduleInput);
+              if (!Number.isFinite(d.getTime())) {
+                toast.error('Enter a valid date and time.');
+                return;
+              }
+              void run('Auction countdown updated', () =>
+                service.saveAuction({ ...auction, scheduled_start_at: d.toISOString() }),
+              );
+            }}
+          >
+            Set Countdown
+          </button>
+          {auction.scheduled_start_at && (
+            <button
+              type="button"
+              disabled={busy}
+              className="btn-ghost !min-h-10 !px-3.5 !text-[11px]"
+              onClick={() => {
+                setScheduleInput('');
+                void run('Countdown cleared', () => service.saveAuction({ ...auction, scheduled_start_at: null }));
+              }}
+            >
+              Clear
+            </button>
+          )}
+        </div>
+      </div>
 
       <div className="grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
         {/* Active Lot Panel */}
