@@ -587,7 +587,7 @@ export default function PlayersTab({ state, service, refresh }: {
         open={importOpen}
         onClose={() => setImportOpen(false)}
         title="Import Valorant Players from CSV"
-        subtitle="Upload a .csv file or paste rows. Supports full_name, ign, college, role, secondary_role, rank, peak_rank, main_agents, base_price, photo_url, tracker_url, bio, contact_email, contact_phone. Only valid HTTPS tracker.gg links are used."
+        subtitle="Upload a .csv file or paste rows. Supports full_name, ign, college, role, secondary_role, rank, peak_rank, main_agents, kd, base_price, photo_url, tracker_url, bio, contact_email, contact_phone. Only valid HTTPS tracker.gg links are used."
         size="xl"
         footer={<>
           <button type="button" className="btn-ghost" onClick={() => setImportOpen(false)}>Cancel</button>
@@ -625,6 +625,7 @@ export default function PlayersTab({ state, service, refresh }: {
                     <th className="px-3 py-2">Role</th>
                     <th className="px-3 py-2">Rank</th>
                     <th className="px-3 py-2">Agents</th>
+                    <th className="px-3 py-2">K/D</th>
                     <th className="px-3 py-2">Tracker</th>
                     <th className="px-3 py-2">Base</th>
                     <th className="px-3 py-2">Photo</th>
@@ -637,6 +638,7 @@ export default function PlayersTab({ state, service, refresh }: {
                       <td className="px-3 py-2 text-[#D7D7D7]/80">{r.role}</td>
                       <td className="px-3 py-2 text-[#D7D7D7]/80">{r.rank}</td>
                       <td className="px-3 py-2 text-[#D7D7D7]/65">{r.main_agents || '—'}</td>
+                      <td className="px-3 py-2 text-[#D7D7D7]/80">{r.kd != null ? r.kd : '—'}</td>
                       <td className="px-3 py-2 text-[#D7D7D7]/80">
                         {r.tracker_url ? 'Yes' : '—'}
                       </td>

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense, useEffect, type ComponentType } from 'react';
 import { Link, Route, Routes, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Navbar } from './components/Navbar';
@@ -10,12 +10,27 @@ import { LoadingBlock } from './components/common';
 import { scrollToTop } from './lib/smoothScroll';
 import LandingPage from './pages/LandingPage';
 
-const LiveAuctionPage = lazy(() => import('./pages/LiveAuctionPage'));
-const TeamsPage = lazy(() => import('./pages/TeamsPage'));
-const PlayersPage = lazy(() => import('./pages/PlayersPage'));
-const ResultsPage = lazy(() => import('./pages/ResultsPage'));
-const LoginPage = lazy(() => import('./pages/LoginPage'));
-const AdminPage = lazy(() => import('./pages/AdminPage'));
+function lazyWithRetry(loader: () => Promise<{ default: ComponentType }>) {
+  return lazy(async () => {
+    try {
+      return await loader();
+    } catch (err) {
+      const key = 'vca:chunk-reload';
+      if (typeof window !== 'undefined' && !window.sessionStorage.getItem(key)) {
+        window.sessionStorage.setItem(key, '1');
+        window.location.reload();
+      }
+      throw err;
+    }
+  });
+}
+
+const LiveAuctionPage = lazyWithRetry(() => import('./pages/LiveAuctionPage'));
+const TeamsPage = lazyWithRetry(() => import('./pages/TeamsPage'));
+const PlayersPage = lazyWithRetry(() => import('./pages/PlayersPage'));
+const ResultsPage = lazyWithRetry(() => import('./pages/ResultsPage'));
+const LoginPage = lazyWithRetry(() => import('./pages/LoginPage'));
+const AdminPage = lazyWithRetry(() => import('./pages/AdminPage'));
 
 function ScrollToTop() {
   const { pathname } = useLocation();

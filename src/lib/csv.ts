@@ -117,9 +117,9 @@ export function parseValorantPlayersCsv(text: string): ImportPlayerRow[] {
 }
 
 export const SAMPLE_VALO_CSV = [
-  'full_name,ign,college,role,secondary_role,rank,peak_rank,main_agents,base_price,photo_url,tracker_url,bio,contact_email,contact_phone',
-  'Riya Nair,R1YAN#IND,GITAM Vizag,controller,flex,Immortal 2,Immortal 3,"Omen, Clove",80,,https://tracker.gg/valorant/profile/riot/R1YAN%23IND/overview,Calm controller with crisp smoke timings,riyan@gitam.example,+91 9800000001',
-  'Karthik Sen,K4RTHIK#VCT,GITAM Vizag,duelist,,Radiant,Radiant,"Jett, Raze",140,,https://tracker.gg/valorant/profile/riot/K4RTHIK%23VCT/overview,Explosive entry fragger and OP user,karthik@gitam.example,+91 9800000002',
+  'full_name,ign,college,role,secondary_role,rank,peak_rank,main_agents,kd,base_price,photo_url,tracker_url,bio,contact_email,contact_phone',
+  'Riya Nair,R1YAN#IND,GITAM Vizag,controller,flex,Immortal 2,Immortal 3,"Omen, Clove",1.16,80,,https://tracker.gg/valorant/profile/riot/R1YAN%23IND/overview,Calm controller with crisp smoke timings,riyan@gitam.example,+91 9800000001',
+  'Karthik Sen,K4RTHIK#VCT,GITAM Vizag,duelist,,Radiant,Radiant,"Jett, Raze",1.34,140,,https://tracker.gg/valorant/profile/riot/K4RTHIK%23VCT/overview,Explosive entry fragger and OP user,karthik@gitam.example,+91 9800000002',
 ].join('\n');
 
 const LEADER_HEADER_ALIASES: Record<string, string> = {

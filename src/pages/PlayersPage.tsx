@@ -101,7 +101,7 @@ export default function PlayersPage() {
         style={{ background: 'radial-gradient(circle, rgba(255,70,85,0.45), rgba(255,122,0,0.22) 45%, transparent 72%)' }}
       />
 
-      <div className="relative mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-12 lg:px-8">
+      <div className="relative mx-auto max-w-[1440px] px-4 py-10 sm:px-6 sm:py-12 lg:px-8">
         {/* Header with angular chevron accents */}
         <div className="relative border-l-2 border-[#FF4655] pl-4 sm:pl-5">
           <div className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.24em] text-[#FF7A00]">
@@ -187,7 +187,7 @@ export default function PlayersPage() {
             </EmptyState>
           </div>
         ) : (
-          <div className="mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-7 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {filtered.map((entry) => {
               const team = entry.team_id ? teams.find((t) => t.id === entry.team_id) : null;
               const rank = parseRank(entry.player.rank);
@@ -206,19 +206,19 @@ export default function PlayersPage() {
                   data-cursor="blade"
                   onClick={() => setSelected(entry)}
                   onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelected(entry); } }}
-                  className="group relative flex cursor-pointer flex-col gap-3.5 overflow-hidden border border-white/10 bg-[#121722]/80 p-4 text-left backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 hover:border-[#FF4655]/55 hover:shadow-[0_12px_36px_-12px_rgba(255,70,85,0.35)]"
-                  style={{ clipPath: 'polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px))' }}
+                  className="group relative flex min-h-[285px] cursor-pointer flex-col gap-4.5 overflow-hidden border border-white/10 bg-[#121722]/80 p-6 text-left backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 hover:border-[#FF4655]/55 hover:shadow-[0_12px_36px_-12px_rgba(255,70,85,0.35)]"
+                  style={{ clipPath: 'polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 16px 100%, 0 calc(100% - 16px))' }}
                 >
                   {/* Subtle corner brackets */}
-                  <span aria-hidden="true" className="pointer-events-none absolute left-0 top-0 h-3.5 w-3.5 border-l-2 border-t-2 border-[#FF4655]/75 transition-colors group-hover:border-[#FF7A00]" />
-                  <span aria-hidden="true" className="pointer-events-none absolute bottom-0 right-0 h-3.5 w-3.5 border-b-2 border-r-2 border-[#FF7A00]/65 transition-colors group-hover:border-[#FF4655]" />
+                  <span aria-hidden="true" className="pointer-events-none absolute left-0 top-0 h-4 w-4 border-l-2 border-t-2 border-[#FF4655]/75 transition-colors group-hover:border-[#FF7A00]" />
+                  <span aria-hidden="true" className="pointer-events-none absolute bottom-0 right-0 h-4 w-4 border-b-2 border-r-2 border-[#FF7A00]/65 transition-colors group-hover:border-[#FF4655]" />
 
                   {/* Top Row: Stylized Avatar Frame + Identity + Status */}
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex min-w-0 items-center gap-3">
+                  <div className="flex items-start justify-between gap-3.5">
+                    <div className="flex min-w-0 items-center gap-3.5">
                       <div
-                        className="relative flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden border border-[#FF4655]/45 bg-gradient-to-br from-[#1C2333] to-[#0B0E14]"
-                        style={{ clipPath: 'polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px))' }}
+                        className="relative flex h-[74px] w-[74px] shrink-0 items-center justify-center overflow-hidden border border-[#FF4655]/45 bg-gradient-to-br from-[#1C2333] to-[#0B0E14]"
+                        style={{ clipPath: 'polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px))' }}
                       >
                         {entry.player.photo_url ? (
                           <img
@@ -229,19 +229,19 @@ export default function PlayersPage() {
                           />
                         ) : (
                           <>
-                            <User size={22} className="text-slate-400/70" />
-                            <span className="absolute bottom-0.5 right-1 font-pixel text-[9px] font-bold tracking-wider text-[#FF7A00]">
+                            <User size={28} className="text-slate-400/70" />
+                            <span className="absolute bottom-1 right-1.5 font-pixel text-[10px] font-bold tracking-wider text-[#FF7A00]">
                               {letterTag}
                             </span>
                           </>
                         )}
                       </div>
                       <div className="min-w-0">
-                        <div className="truncate font-pixel text-sm uppercase tracking-wide text-white group-hover:text-[#FF7A00]">
+                        <div className="truncate font-pixel text-base uppercase tracking-wide text-white group-hover:text-[#FF7A00]">
                           {entry.player.ign}
                         </div>
-                        <div className="truncate text-xs text-slate-300/80">{entry.player.full_name}</div>
-                        <div className="truncate text-[11px] text-slate-400/75">{entry.player.college}</div>
+                        <div className="mt-0.5 truncate text-sm text-slate-300/80">{entry.player.full_name}</div>
+                        <div className="truncate text-xs text-slate-400/75">{entry.player.college}</div>
                       </div>
                     </div>
                     <StatusPill status={entry.pool_status} />
@@ -303,12 +303,12 @@ export default function PlayersPage() {
                   </div>
 
                   {/* Bottom Card Bar */}
-                  <div className="mt-auto flex items-center justify-between gap-2 border-t border-white/10 pt-3">
-                    <div className="inline-flex items-center gap-1.5 rounded-full border border-[#FF7A00]/45 bg-gradient-to-r from-[#FF4655]/20 to-[#FF7A00]/20 px-3 py-1 shadow-[0_0_16px_rgba(255,122,0,0.2)]">
-                      <span className="text-[9px] font-extrabold uppercase tracking-[0.12em] text-[#FFA94D]">
+                  <div className="mt-auto flex items-center justify-between gap-2 border-t border-white/10 pt-3.5">
+                    <div className="inline-flex items-center gap-1.5 rounded-full border border-[#FF7A00]/45 bg-gradient-to-r from-[#FF4655]/20 to-[#FF7A00]/20 px-3.5 py-1.5 shadow-[0_0_16px_rgba(255,122,0,0.2)]">
+                      <span className="text-[10px] font-normal uppercase tracking-[0.12em] text-[#FFA94D]">
                         {entry.pool_status === 'sold' ? 'Sold:' : 'Base Price:'}
                       </span>
-                      <span className="font-pixel text-xs text-white">
+                      <span className="text-xs font-normal tabular-nums text-white">
                         {formatMoney(entry.pool_status === 'sold' ? entry.sale_price : entry.base_price, auction)}
                       </span>
                     </div>

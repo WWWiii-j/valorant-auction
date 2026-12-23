@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { basePriceForRank } from '../types';
+import { basePriceForRank, ROLE_ORDER } from '../types';
 import type {
   AdminState, Auction, AuctionPlayerView, AuctionStatus, ImportLeaderRow, ImportPlayerRow, LeaderInput,
   LeaderView, PlayerInput, PoolStatus, PublicLeader, PublicState, TeamInput, Viewer,
@@ -370,23 +370,29 @@ export class SupabaseService implements AppService {
   async importPlayers(rows: ImportPlayerRow[]): Promise<number> {
     if (rows.length === 0) return 0;
     const meta = await this.getLatestAuctionMeta();
-    const playerRows = rows.map((row) => ({
-      full_name: row.full_name,
-      ign: row.ign,
-      college: row.college,
-      role: (row.role?.toLowerCase() as PlayerInput['role']) || 'flex',
-      secondary_role: (row.secondary_role?.toLowerCase() as PlayerInput['secondary_role']) || null,
-      rank: row.rank || 'Unranked',
-      peak_rank: row.peak_rank || '',
-      main_agents: row.main_agents ? row.main_agents.split(/[;,/|]/).map((s) => s.trim()).filter(Boolean) : [],
-      tracker_url: normalizeTrackerUrl(row.tracker_url),
-      stats: { kd: row.kd != null && Number.isFinite(Number(row.kd)) ? Number(row.kd) : null },
-      photo_url: row.photo_url || null,
-      bio: row.bio || '',
-      contact_email: row.contact_email || '',
-      contact_phone: row.contact_phone || '',
-      is_active: true,
-    }));
+    const playerRows = rows.map((row) => {
+      const roleKey = (row.role || '').trim().toLowerCase();
+      const role = ROLE_ORDER.includes(roleKey as PlayerInput['role']) ? (roleKey as PlayerInput['role']) : 'flex';
+      const secKey = (row.secondary_role || '').trim().toLowerCase();
+      const secondary_role = ROLE_ORDER.includes(secKey as PlayerInput['role']) ? (secKey as PlayerInput['role']) : null;
+      return {
+        full_name: (row.full_name || row.ign || '').trim(),
+        ign: (row.ign || row.full_name || '').trim(),
+        college: (row.college || '').trim(),
+        role,
+        secondary_role,
+        rank: (row.rank || '').trim() || 'Unranked',
+        peak_rank: (row.peak_rank || '').trim(),
+        main_agents: row.main_agents ? row.main_agents.split(/[;,/|]/).map((s) => s.trim()).filter(Boolean) : [],
+        tracker_url: normalizeTrackerUrl(row.tracker_url),
+        stats: { kd: row.kd != null && Number.isFinite(Number(row.kd)) ? Number(row.kd) : null },
+        photo_url: row.photo_url?.trim() || null,
+        bio: (row.bio || '').trim(),
+        contact_email: (row.contact_email || '').trim(),
+        contact_phone: (row.contact_phone || '').trim(),
+        is_active: true,
+      };
+    });
     const { data: inserted, error: insertError } = await this.client
       .from('players')
       .insert(playerRows)
@@ -394,11 +400,14 @@ export class SupabaseService implements AppService {
     if (insertError) throw new Error(insertError.message);
     const poolRows = (inserted || []).map((p, idx) => {
       const row = rows[idx];
-      const rank = row.rank || 'Unranked';
+      const rank = (row.rank || '').trim() || 'Unranked';
+      const explicitBase = row.base_price != null && Number.isFinite(Number(row.base_price)) && Number(row.base_price) >= 0
+        ? Number(row.base_price)
+        : null;
       return {
         auction_id: meta.id,
         player_id: p.id,
-        base_price: row.base_price ?? basePriceForRank(rank, meta.rank_base_prices),
+        base_price: explicitBase ?? basePriceForRank(rank, meta.rank_base_prices),
         lot_order: meta.nextOrder + idx,
         pool_status: 'pending' as const,
       };
