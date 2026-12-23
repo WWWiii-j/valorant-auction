@@ -148,13 +148,7 @@ export function createSeedDatabase(): LocalDatabase {
       { min: 500, increment: 20 },
       { min: 900, increment: 25 },
     ],
-    role_limits: {
-      duelist: { min: 1, max: 2 },
-      controller: { min: 1, max: 2 },
-      initiator: { min: 1, max: 2 },
-      sentinel: { min: 1, max: 2 },
-      flex: { min: 0, max: 2 },
-    },
+    role_limits: {},
     created_at: createdAt,
     updated_at: iso(now),
   };

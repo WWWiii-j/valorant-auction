@@ -376,27 +376,19 @@ export default function TeamsPage() {
                 </div>
 
                 <div className="mt-4 flex flex-wrap gap-1.5">
-                  {ROLE_ORDER.map((role) => {
-                    const limit = auction.role_limits[role];
-                    const minimum = limit?.min ?? 0;
-                    const missing = selectedCounts[role] < minimum;
-                    return (
-                      <span
-                        key={role}
-                        className={cn(
-                          'rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.06em]',
-                          missing
-                            ? 'border-[#F28316]/40 bg-[#E15F03]/15 text-[#F28316]'
-                            : selectedCounts[role] > 0
-                              ? 'border-[#D7D7D7]/20 bg-[#26211F]/80 text-[#D7D7D7]'
-                              : 'border-[#D7D7D7]/10 bg-[#14110F]/55 text-[#D7D7D7]/45',
-                        )}
-                      >
-                        {ROLE_LABELS[role]} {selectedCounts[role]}
-                        {limit?.max != null ? `/${limit.max}` : ''}
-                      </span>
-                    );
-                  })}
+                  {ROLE_ORDER.map((role) => (
+                    <span
+                      key={role}
+                      className={cn(
+                        'rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.06em]',
+                        selectedCounts[role] > 0
+                          ? 'border-[#D7D7D7]/20 bg-[#26211F]/80 text-[#D7D7D7]'
+                          : 'border-[#D7D7D7]/10 bg-[#14110F]/55 text-[#D7D7D7]/45',
+                      )}
+                    >
+                      {ROLE_LABELS[role]} {selectedCounts[role]}
+                    </span>
+                  ))}
                 </div>
 
                 <div className="mt-3 flex flex-wrap gap-1.5">

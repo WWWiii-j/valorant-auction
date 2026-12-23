@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { KeyRound, Plus, Save, Trash2 } from 'lucide-react';
-import type { AdminState, Auction, PlayerRole } from '../../types';
-import { DEFAULT_RANK_BASE_PRICES, ROLE_LABELS, ROLE_ORDER, VALORANT_RANK_TIERS } from '../../types';
+import type { AdminState, Auction } from '../../types';
+import { DEFAULT_RANK_BASE_PRICES, VALORANT_RANK_TIERS } from '../../types';
 import type { AppService } from '../../lib/service';
 import { useToast } from '../../contexts/ToastContext';
 
@@ -54,20 +54,6 @@ export default function SettingsTab({ state, service, refresh }: {
     const next = [...form.bid_increment_tiers];
     next[idx] = { ...next[idx], [key]: value };
     setForm({ ...form, bid_increment_tiers: next });
-  };
-
-  const updateRoleLimit = (role: PlayerRole, key: 'min' | 'max', value: string) => {
-    const current = form.role_limits[role] || { min: 0, max: null };
-    setForm({
-      ...form,
-      role_limits: {
-        ...form.role_limits,
-        [role]: {
-          ...current,
-          [key]: key === 'min' ? Number(value) || 0 : value === '' ? null : Number(value),
-        },
-      },
-    });
   };
 
   const updateRankPrice = (tier: string, raw: string) => {
@@ -310,31 +296,6 @@ export default function SettingsTab({ state, service, refresh }: {
               </button>
             </div>
           ))}
-        </div>
-      </div>
-
-      {/* Role Limits */}
-      <div className="glass-soft rounded-3xl p-5 sm:p-6">
-        <h2 className="font-pixel text-xs uppercase tracking-[0.14em] text-[#D7D7D7]">Squad Role Limits</h2>
-        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          {ROLE_ORDER.map((role) => {
-            const limit = form.role_limits[role] || { min: 0, max: null };
-            return (
-              <div key={role} className="rounded-2xl border border-[#D7D7D7]/10 bg-[#14110F]/65 p-3.5">
-                <div className="mb-2 text-xs font-bold text-[#D7D7D7]">{ROLE_LABELS[role]}</div>
-                <div className="space-y-2">
-                  <div>
-                    <label className="text-[10px] uppercase text-[#D7D7D7]/50">Min</label>
-                    <input type="number" min={0} className="field !min-h-9 !py-1.5" value={limit.min} onChange={(e) => updateRoleLimit(role, 'min', e.target.value)} />
-                  </div>
-                  <div>
-                    <label className="text-[10px] uppercase text-[#D7D7D7]/50">Max (blank = ∞)</label>
-                    <input type="number" min={0} className="field !min-h-9 !py-1.5" placeholder="∞" value={limit.max ?? ''} onChange={(e) => updateRoleLimit(role, 'max', e.target.value)} />
-                  </div>
-                </div>
-              </div>
-            );
-          })}
         </div>
       </div>
 

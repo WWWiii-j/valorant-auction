@@ -117,11 +117,6 @@ export function bidConstraintError(
   const squad = squadPlayers(team.id, pool);
   if (squad.some((p) => p.player_id === playerId)) return 'This player is already in your squad.';
   if (squad.length >= effectiveMaxSquad(auction, team)) return 'Squad is full.';
-  const role = entry.player.role;
-  const limit = auction.role_limits[role];
-  if (limit?.max != null && roleCounts(team.id, pool)[role] >= limit.max) {
-    return `Role limit reached: maximum ${limit.max} ${role}s.`;
-  }
   return null;
 }
 
@@ -132,11 +127,6 @@ export function teamRequirementIssues(team: Team, auction: Auction, pool: Auctio
   const maxSize = effectiveMaxSquad(auction, team);
   if (squad.length < minSize) issues.push(`Needs ${minSize - squad.length} more player${minSize - squad.length === 1 ? '' : 's'}`);
   if (squad.length > maxSize) issues.push(`Over squad limit by ${squad.length - maxSize}`);
-  const counts = roleCounts(team.id, pool);
-  (Object.keys(auction.role_limits) as PlayerRole[]).forEach((role) => {
-    const limit = auction.role_limits[role];
-    if (limit?.min && counts[role] < limit.min) issues.push(`Needs a ${role}`);
-  });
   return issues;
 }
 
