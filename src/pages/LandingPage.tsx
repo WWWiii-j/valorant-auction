@@ -1223,7 +1223,7 @@ export default function LandingPage() {
               </h1>
             </HeroItem>
             <HeroItem>
-              <p className="mt-6 max-w-xl text-sm leading-relaxed text-[#D7D7D7]/65 sm:text-base">
+              <p className="mt-6 max-w-xl whitespace-pre-line text-sm leading-relaxed text-[#D7D7D7]/65 sm:text-base">
                 {auction?.description || 'Sixty GITAM Vizag VALORANT players are up for grabs. Eight campus teams want them. Hosted by Esports Club VSP at KRC.'}
               </p>
             </HeroItem>
