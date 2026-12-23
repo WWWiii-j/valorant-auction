@@ -214,7 +214,49 @@ export default function SettingsTab({ state, service, refresh }: {
             <input className="field" value={form.currency_symbol} onChange={(e) => setForm({ ...form, currency_symbol: e.target.value })} />
           </div>
           <div>
-            <label className="mb-1 block text-[10px] font-extrabold uppercase tracking-wider text-[#D7D7D7]/65">Default Team Budget</label>
+            <div className="mb-1 flex items-center justify-between gap-2">
+              <label className="block text-[10px] font-extrabold uppercase tracking-wider text-[#D7D7D7]/65">Default Team Budget</label>
+              <button
+                type="button"
+                disabled={busy}
+                className="text-[10px] font-bold text-[#F28316] hover:underline"
+                onClick={() => {
+                  const targetBudget = Number(form.budget_total);
+                  if (!Number.isFinite(targetBudget) || targetBudget <= 0) {
+                    toast.error('Budget must be greater than zero.');
+                    return;
+                  }
+                  void (async () => {
+                    setBusy(true);
+                    try {
+                      await service.saveAuction(form);
+                      const toUpdate = state.teams.filter((t) => t.budget_total !== targetBudget);
+                      await Promise.all(toUpdate.map((t) => service.saveTeam({
+                        id: t.id,
+                        name: t.name,
+                        short_name: t.short_name,
+                        primary_color: t.primary_color,
+                        secondary_color: t.secondary_color,
+                        logo_url: t.logo_url,
+                        budget_total: targetBudget,
+                        min_squad_size: t.min_squad_size,
+                        max_squad_size: t.max_squad_size,
+                        sort_order: t.sort_order,
+                        is_active: t.is_active,
+                      })));
+                      await refresh();
+                      toast.success('Applied budget to all teams');
+                    } catch (err) {
+                      toast.error(err instanceof Error ? err.message : 'Failed to update team budgets.');
+                    } finally {
+                      setBusy(false);
+                    }
+                  })();
+                }}
+              >
+                Apply to all teams
+              </button>
+            </div>
             <input type="number" min={1} className="field" value={form.budget_total} onChange={(e) => setForm({ ...form, budget_total: Number(e.target.value) })} />
           </div>
           <div>

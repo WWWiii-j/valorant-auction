@@ -795,9 +795,24 @@ export class LocalService implements AppService {
         rank_base_prices: input.rank_base_prices ?? db.auction.rank_base_prices,
         updated_at: iso(),
       };
+      const prevBudgetTotal = db.auction.budget_total;
       const statusChanged = next.status !== db.auction.status;
       if (db.auction.status === 'live' && next.status !== 'live') throw new Error('Use End auction on the live console to finish a live event.');
       db.auction = next;
+      if (next.budget_total !== prevBudgetTotal) {
+        db.teams.forEach((team) => {
+          if (team.budget_total === prevBudgetTotal) {
+            const delta = money(next.budget_total - team.budget_total);
+            team.budget_total = next.budget_total;
+            team.updated_at = iso();
+            if (delta !== 0) {
+              this.addTx(db, team, delta, 'adjustment', 'Default team budget updated in settings', {
+                reason: 'Default team budget changed in auction settings',
+              });
+            }
+          }
+        });
+      }
       this.audit(db, 'settings_updated', 'auction', 'Updated auction settings');
       if (statusChanged) this.audit(db, 'auction_status', 'auction', `Auction status changed to ${next.status}`);
     }, { admin: true });

@@ -266,8 +266,37 @@ export class SupabaseService implements AppService {
   async adminResetAuction() { await this.rpc('admin_reset_auction', {}); }
 
   async saveAuction(input: Auction) {
+    const { data: prev } = await this.client
+      .from('auctions')
+      .select('budget_total')
+      .eq('id', input.id)
+      .maybeSingle();
     const { error } = await this.client.from('auctions').upsert(input);
     if (error) throw new Error(error.message);
+    if (prev && Number(prev.budget_total) !== Number(input.budget_total)) {
+      const { data: teams } = await this.client
+        .from('teams')
+        .select('*')
+        .eq('auction_id', input.id)
+        .eq('budget_total', prev.budget_total);
+      if (teams && teams.length > 0) {
+        await Promise.all(
+          teams.map((team) => this.saveTeam({
+            id: team.id,
+            name: team.name,
+            short_name: team.short_name,
+            primary_color: team.primary_color,
+            secondary_color: team.secondary_color,
+            logo_url: team.logo_url,
+            budget_total: input.budget_total,
+            min_squad_size: team.min_squad_size,
+            max_squad_size: team.max_squad_size,
+            sort_order: team.sort_order,
+            is_active: team.is_active,
+          })),
+        );
+      }
+    }
   }
   async saveTeam(input: TeamInput) {
     await this.rpc('admin_save_team', { p_input: input });
