@@ -1292,7 +1292,7 @@ export default function LandingPage() {
               })}
             </div>
           ) : (
-            <div className="mt-5 rounded-2xl border border-dashed border-[#D7D7D7]/15 px-5 py-10 text-center text-sm text-[#D7D7D7]/50">Nobody's signed yet. Give it a minute.</div>
+            <div className="mt-5 rounded-2xl border border-dashed border-[#D7D7D7]/15 px-5 py-10 text-center text-sm text-[#D7D7D7]/50">Nobody's signed yet.</div>
           )}
         </div>
       </section>
