@@ -776,7 +776,7 @@ function StoryHeading() {
     <div className="max-w-2xl">
       <div className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-[#F28316]">How it works</div>
       <h2 className="mt-3 font-pixel text-2xl uppercase leading-snug text-[#D7D7D7] sm:text-3xl">
-        {count > 0 ? `${count} teams, one table, every number in the open.` : 'One table, every number in the open.'}
+        {count > 1 ? `${count} teams, one table, every number in the open.` : 'One table, every number in the open.'}
       </h2>
     </div>
   );
