@@ -39,8 +39,14 @@ export function AuctionProvider({ service, children }: { service: AppService; ch
     void refresh();
     const off = service.subscribe(() => { void refresh(); });
     const tick = window.setInterval(() => {
-      if (service.mode === 'local') void service.tick();
-      else void refresh();
+      if (service.mode === 'local') {
+        void service.tick();
+      } else {
+        void (async () => {
+          try { await service.tick(); } catch { /* ignore transient errors */ }
+          await refresh();
+        })();
+      }
     }, 1000);
     const onVisible = () => { if (document.visibilityState === 'visible') void refresh(); };
     document.addEventListener('visibilitychange', onVisible);

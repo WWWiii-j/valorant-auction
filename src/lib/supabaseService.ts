@@ -11,6 +11,7 @@ export class SupabaseService implements AppService {
   private client: SupabaseClient;
   private listeners = new Set<() => void>();
   private authListeners = new Set<() => void>();
+  private channelSeq = 0;
 
   constructor(url: string, anonKey: string) {
     this.client = createClient(url, anonKey);
@@ -22,12 +23,15 @@ export class SupabaseService implements AppService {
 
   subscribe(listener: () => void): () => void {
     this.listeners.add(listener);
-    const channel = this.client
-      .channel('vca-realtime')
-      .on('postgres_changes', { event: '*', schema: 'public' }, () => {
+    this.channelSeq += 1;
+    const channel = this.client.channel(`vca-realtime-${this.channelSeq}`);
+    const tables = ['auctions', 'teams', 'players', 'auction_players', 'lots', 'bids', 'activity_events'] as const;
+    for (const table of tables) {
+      channel.on('postgres_changes', { event: '*', schema: 'public', table }, () => {
         this.listeners.forEach((fn) => fn());
-      })
-      .subscribe();
+      });
+    }
+    channel.subscribe();
     return () => {
       this.listeners.delete(listener);
       void this.client.removeChannel(channel);
@@ -40,7 +44,18 @@ export class SupabaseService implements AppService {
   }
 
   async tick(): Promise<void> {
-    // Server-side / edge function handles clock settlement in Supabase mode.
+    try {
+      const { data, error } = await this.client
+        .from('auctions')
+        .select('id, status')
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (error || !data || data.status !== 'live') return;
+      await this.client.rpc('process_clock', { p_auction_id: data.id });
+    } catch {
+      /* transient network errors are ignored; next tick retries */
+    }
   }
 
   async getViewer(): Promise<Viewer | null> {
@@ -62,13 +77,13 @@ export class SupabaseService implements AppService {
     }
     const { data: leader } = await this.client
       .from('leaders')
-      .select('*, teams(name)')
+      .select('id, display_name, team_id, status, teams(name)')
       .eq('user_id', user.id)
       .maybeSingle();
     if (!leader) return null;
     return {
       id: user.id,
-      email: user.email || leader.email,
+      email: user.email || '',
       display_name: leader.display_name,
       role: 'leader',
       leader_id: leader.id,
@@ -153,19 +168,11 @@ export class SupabaseService implements AppService {
       this.client.from('lots').select('*').eq('auction_id', id).order('lot_number', { ascending: false }),
       this.client.from('bids').select('*').eq('auction_id', id).order('created_at', { ascending: false }),
       this.client.from('transactions').select('*').eq('auction_id', id).order('created_at', { ascending: false }),
-      this.client.from('leaders').select('*').order('created_at', { ascending: false }),
+      this.client.rpc('admin_list_leaders'),
       this.client.from('audit_logs').select('*').eq('auction_id', id).order('created_at', { ascending: false }).limit(150),
     ]);
-    const leaders: LeaderView[] = (leadersRes.data || []).map((l) => {
-      const team = pub.teams.find((t) => t.id === l.team_id);
-      return {
-        ...l,
-        team_name: team?.name || null,
-        team_short_name: team?.short_name || null,
-        team_color: team?.primary_color || null,
-        has_login: Boolean(l.user_id),
-      };
-    });
+    if (leadersRes.error) throw new Error(leadersRes.error.message);
+    const leaders: LeaderView[] = Array.isArray(leadersRes.data) ? (leadersRes.data as LeaderView[]) : [];
     return {
       auctions: auctionsRes.data || [pub.auction],
       auction: pub.auction,
@@ -183,9 +190,10 @@ export class SupabaseService implements AppService {
     };
   }
 
-  private async rpc(fn: string, args: Record<string, unknown>) {
-    const { error } = await this.client.rpc(fn, args);
+  private async rpc<T = void>(fn: string, args: Record<string, unknown>): Promise<T> {
+    const { data, error } = await this.client.rpc(fn, args);
     if (error) throw new Error(error.message);
+    return data as T;
   }
 
   async placeBid(lotId: string, amount: number) { await this.rpc('place_bid', { p_lot_id: lotId, p_amount: amount }); }
@@ -207,12 +215,10 @@ export class SupabaseService implements AppService {
     if (error) throw new Error(error.message);
   }
   async saveTeam(input: TeamInput) {
-    const { error } = await this.client.from('teams').upsert(input);
-    if (error) throw new Error(error.message);
+    await this.rpc('admin_save_team', { p_input: input });
   }
   async deleteTeam(teamId: string) {
-    const { error } = await this.client.from('teams').delete().eq('id', teamId);
-    if (error) throw new Error(error.message);
+    await this.rpc('admin_delete_team', { p_team_id: teamId });
   }
   async savePlayer(input: PlayerInput) {
     const { base_price, lot_order, auction_player_id, ...playerFields } = input;
@@ -230,30 +236,23 @@ export class SupabaseService implements AppService {
     }
   }
   async deletePlayer(playerId: string) {
-    const { error } = await this.client.from('players').delete().eq('id', playerId);
-    if (error) throw new Error(error.message);
+    await this.rpc('admin_delete_player', { p_player_id: playerId });
   }
   async clearAllPlayers() {
-    const pub = await this.getPublicState();
-    if (pub.auction) {
-      const { error: poolErr } = await this.client.from('auction_players').delete().eq('auction_id', pub.auction.id);
-      if (poolErr) throw new Error(poolErr.message);
-    }
-    const { error } = await this.client.from('players').delete().neq('id', '');
-    if (error) throw new Error(error.message);
+    await this.rpc('admin_clear_all_players', {});
   }
   async addPlayerToAuction(playerId: string, basePrice = 50) {
     const pub = await this.getPublicState();
     if (!pub.auction) throw new Error('No active auction.');
+    const nextOrder = pub.pool.reduce((max, entry) => Math.max(max, entry.lot_order), 0) + 1;
     const { error } = await this.client.from('auction_players').insert({
       auction_id: pub.auction.id, player_id: playerId, base_price: basePrice,
-      lot_order: pub.pool.length + 1, pool_status: 'pending',
+      lot_order: nextOrder, pool_status: 'pending',
     });
     if (error) throw new Error(error.message);
   }
   async removePlayerFromAuction(auctionPlayerId: string) {
-    const { error } = await this.client.from('auction_players').delete().eq('id', auctionPlayerId);
-    if (error) throw new Error(error.message);
+    await this.rpc('admin_remove_player_from_auction', { p_auction_player_id: auctionPlayerId });
   }
   async updatePoolEntry(auctionPlayerId: string, patch: { base_price?: number; lot_order?: number; pool_status?: PoolStatus }) {
     const { error } = await this.client.from('auction_players').update(patch).eq('id', auctionPlayerId);
@@ -303,12 +302,57 @@ export class SupabaseService implements AppService {
     return updated;
   }
   async saveLeader(input: LeaderInput) {
-    const { password: _pw, ...fields } = input;
-    const { error } = await this.client.from('leaders').upsert(fields);
-    if (error) throw new Error(error.message);
+    const email = input.email.trim().toLowerCase();
+    if (!email || !email.includes('@')) throw new Error('A valid email is required.');
+    if (!input.display_name.trim()) throw new Error('Leader name is required.');
+    const password = input.password && input.password.trim() ? input.password : undefined;
+    if (!input.id && !password) throw new Error('Set a temporary password of at least 6 characters.');
+    if (password && password.length < 6) throw new Error('Password must be at least 6 characters.');
+
+    const { data, error } = await this.client.functions.invoke('admin-manage-leader', {
+      body: { leader_id: input.id ?? null, email, password },
+    });
+    if (error) {
+      let message = error.message || 'Could not sync the leader login.';
+      try {
+        const payload = await (error as { context?: Response }).context?.json?.();
+        if (payload?.error) message = payload.error;
+      } catch { /* keep default message */ }
+      throw new Error(message);
+    }
+    if (data && typeof data === 'object' && 'error' in data && data.error) {
+      throw new Error(String((data as { error: unknown }).error));
+    }
+
+    if (input.id) {
+      const patch: Record<string, unknown> = {
+        email,
+        display_name: input.display_name.trim(),
+        phone: input.phone.trim(),
+        college: input.college.trim(),
+        status: input.status,
+        team_id: input.team_id,
+      };
+      if (input.photo_url !== undefined) patch.photo_url = input.photo_url || null;
+      const { error: updateError } = await this.client.from('leaders').update(patch).eq('id', input.id);
+      if (updateError) throw new Error(updateError.message);
+    } else {
+      const { error: insertError } = await this.client.from('leaders').insert({
+        email,
+        display_name: input.display_name.trim(),
+        phone: input.phone.trim(),
+        college: input.college.trim(),
+        photo_url: input.photo_url || null,
+        status: input.status,
+        team_id: input.team_id,
+      });
+      if (insertError) throw new Error(insertError.message);
+    }
   }
   async importLeaders(rows: ImportLeaderRow[]): Promise<number> {
     const pub = await this.getPublicState();
+    const admin = await this.getAdminState();
+    const existingEmails = new Set(admin.leaders.map((l) => l.email.toLowerCase()));
     let count = 0;
     for (const row of rows) {
       const email = row.email?.trim().toLowerCase();
@@ -320,6 +364,8 @@ export class SupabaseService implements AppService {
             || t.short_name.toLowerCase() === teamKey
             || t.name.toLowerCase() === teamKey)
         : undefined;
+      const explicitPassword = row.password && row.password.trim() ? row.password : undefined;
+      const password = explicitPassword || (existingEmails.has(email) ? undefined : 'leader123');
       await this.saveLeader({
         email,
         display_name: row.display_name?.trim() || email.split('@')[0],
@@ -328,22 +374,29 @@ export class SupabaseService implements AppService {
         photo_url: row.photo_url?.trim() || null,
         status: row.status || 'active',
         team_id: matchedTeam?.id || null,
-        password: row.password,
+        password,
       });
+      existingEmails.add(email);
       count += 1;
     }
     return count;
   }
   async deleteLeader(leaderId: string) {
+    const { count, error: bidError } = await this.client
+      .from('bids')
+      .select('id', { count: 'exact', head: true })
+      .eq('leader_id', leaderId);
+    if (bidError) throw new Error(bidError.message);
+    if ((count || 0) > 0) throw new Error('This leader has bid history. Suspend the account instead.');
     const { error } = await this.client.from('leaders').delete().eq('id', leaderId);
     if (error) throw new Error(error.message);
   }
   async clearAllLeaders() {
-    const { error } = await this.client.from('leaders').delete().neq('id', '');
+    const { error } = await this.client.from('leaders').delete().not('id', 'is', null);
     if (error) throw new Error(error.message);
   }
   async adminAdjustBudget(teamId: string, delta: number, reason: string) { await this.rpc('admin_adjust_budget', { p_team_id: teamId, p_delta: delta, p_reason: reason }); }
   async adminReverseTransaction(transactionId: string, reason: string) { await this.rpc('admin_reverse_transaction', { p_transaction_id: transactionId, p_reason: reason }); }
   async adminAssignPlayer(auctionPlayerId: string, teamId: string, price: number, reason: string) { await this.rpc('admin_assign_player', { p_auction_player_id: auctionPlayerId, p_team_id: teamId, p_price: price, p_reason: reason }); }
-  async adminReauctionUnsold(auctionPlayerId: string) { await this.updatePoolEntry(auctionPlayerId, { pool_status: 'pending' }); }
+  async adminReauctionUnsold(auctionPlayerId: string) { await this.rpc('admin_reauction_unsold', { p_auction_player_id: auctionPlayerId }); }
 }
