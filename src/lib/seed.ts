@@ -355,43 +355,32 @@ export function createSeedDatabase(): LocalDatabase {
     auction_player_id: livePool.id,
     player_id: livePlayer.id,
     lot_number: 8,
-    status: 'bidding',
+    status: 'scouting',
     opening_price: livePool.base_price,
-    current_bid: 90,
-    leading_team_id: teams[1].id,
-    leading_bid_id: 'bid-live-2',
-    leading_leader_name: 'Coach Neha',
+    current_bid: null,
+    leading_team_id: null,
+    leading_bid_id: null,
+    leading_leader_name: null,
     starts_at: liveStarts,
-    ends_at: iso(new Date(now.getTime() + 18000)),
+    ends_at: iso(new Date(now.getTime() + 45000)),
     paused_remaining_ms: null,
     paused_at: null,
+    paused_from_status: null,
     sold_price: null,
     sold_to_team_id: null,
     closed_at: null,
     closed_reason: null,
     next_advance_at: null,
-    bid_count: 2,
-    version: 2,
+    bid_count: 0,
+    version: 1,
     created_at: liveStarts,
     updated_at: iso(now),
   };
   lots.push(liveLot);
   livePool.pool_status = 'active';
-  bids.push(
-    {
-      id: 'bid-live-1', auction_id: auctionId, lot_id: liveLot.id, team_id: teams[0].id, amount: 80,
-      leader_id: 'leader-1', placed_by_name: 'Coach Vikram', placed_by_role: 'leader', status: 'outbid',
-      created_at: iso(new Date(now.getTime() - 3000)), voided_at: null, void_reason: null,
-    },
-    {
-      id: 'bid-live-2', auction_id: auctionId, lot_id: liveLot.id, team_id: teams[1].id, amount: 90,
-      leader_id: 'leader-2', placed_by_name: 'Coach Neha', placed_by_role: 'leader', status: 'leading',
-      created_at: iso(new Date(now.getTime() - 1000)), voided_at: null, void_reason: null,
-    },
-  );
   activity.unshift({
     id: 'act-live', auction_id: auctionId, lot_id: liveLot.id, team_id: null, player_id: livePlayer.id,
-    type: 'lot_opened', message: `${livePlayer.ign} is on the block · base price ${livePool.base_price} credits`,
+    type: 'lot_opened', message: `${livePlayer.ign} is on the block · scouting phase started · base price ${livePool.base_price} credits`,
     metadata: { player_id: livePlayer.id }, created_at: liveStarts,
   });
 

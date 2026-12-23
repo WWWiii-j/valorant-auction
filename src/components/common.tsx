@@ -1,7 +1,8 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { X, AlertTriangle } from 'lucide-react';
+import { X, AlertTriangle, ExternalLink } from 'lucide-react';
 import { cn } from '../lib/format';
+import { normalizeTrackerUrl } from '../lib/tracker';
 import { lockSmoothScroll } from '../lib/smoothScroll';
 
 export function Modal({ open, onClose, title, subtitle, children, footer, size = 'md' }: {
@@ -61,6 +62,26 @@ export function ConfirmDialog({ open, onClose, onConfirm, title, children, confi
   );
 }
 
+export function TrackerButton({ url, onClick, className }: { url?: string | null; onClick?: (e: React.MouseEvent) => void; className?: string }) {
+  const href = normalizeTrackerUrl(url);
+  if (!href) return null;
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      onClick={onClick}
+      data-cursor="blade"
+      className={cn(
+        'inline-flex items-center gap-1.5 rounded-xl border border-[#F28316]/45 bg-[#E15F03]/15 px-3 py-2 text-[11px] font-extrabold uppercase tracking-[0.08em] text-[#F28316] transition-colors hover:bg-[#E15F03]/25',
+        className,
+      )}
+    >
+      View Tracker <ExternalLink size={12} />
+    </a>
+  );
+}
+
 export function EmptyState({ icon, title, children, action }: { icon: ReactNode; title: string; children?: ReactNode; action?: ReactNode }) {
   return (
     <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[#D7D7D7]/15 bg-[#26211F]/35 px-5 py-12 text-center">
@@ -97,6 +118,7 @@ export function StatusPill({ status }: { status: string }) {
     suspended: 'border-[#E15F03]/45 bg-[#14110F] text-[#E15F03]',
     sold: 'border-[#F28316]/45 bg-[#E15F03]/20 text-[#F28316]',
     unsold: 'border-[#D7D7D7]/20 bg-[#14110F] text-[#D7D7D7]/60',
+    scouting: 'border-[#D7D7D7]/35 bg-[#26211F] text-[#D7D7D7]',
     bidding: 'border-[#F28316]/45 bg-[#E15F03]/20 text-[#F28316]',
     paused: 'border-[#F28316]/35 bg-[#26211F] text-[#F28316]',
     pending: 'border-[#D7D7D7]/15 bg-[#14110F]/70 text-[#D7D7D7]/75',

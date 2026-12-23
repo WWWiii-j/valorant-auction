@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   Ban, Gavel, Pause, Play, Plus, Radio, RotateCcw, SkipForward, Square, Timer, XCircle,
 } from 'lucide-react';
-import type { AdminState } from '../../types';
+import { SCOUTING_SECONDS, type AdminState } from '../../types';
 import type { AppService } from '../../lib/service';
 import { useCountdown } from '../Countdown';
 import { PlayerAvatar, TeamLogo } from '../Brand';
@@ -47,16 +47,19 @@ export default function LiveControlTab({ state, service, refresh }: {
   const auction = state.auction!;
   const teams = state.teams;
   const pool = state.pool;
-  const activeLot = state.lots.find((l) => l.status === 'bidding' || l.status === 'paused') || null;
+  const activeLot = state.lots.find((l) => l.status === 'scouting' || l.status === 'bidding' || l.status === 'paused') || null;
   const latestLot = state.lots[0] || null;
   const displayLot = activeLot || (auction.status === 'live' ? latestLot : null);
   const displayPool = displayLot ? pool.find((p) => p.id === displayLot.auction_player_id) : null;
   const activeBids = displayLot ? state.bids.filter((b) => b.lot_id === displayLot.id) : [];
   const leadingTeam = displayLot?.leading_team_id ? teams.find((t) => t.id === displayLot.leading_team_id) : null;
 
+  const isScouting = activeLot?.status === 'scouting';
   const isBidding = activeLot?.status === 'bidding';
   const isPaused = activeLot?.status === 'paused';
+  const isPausedScouting = isPaused && activeLot?.paused_from_status === 'scouting';
   const timer = useCountdown(isBidding ? activeLot?.ends_at : null, auction.bid_timer_seconds, !isBidding);
+  const scoutingTimer = useCountdown(isScouting ? activeLot?.ends_at : null, SCOUTING_SECONDS, !isScouting);
   const dayCountdown = useAuctionDayCountdown(auction.scheduled_start_at);
   const pad2 = (n: number) => String(n).padStart(2, '0');
 
@@ -281,13 +284,20 @@ export default function LiveControlTab({ state, service, refresh }: {
                     <div className="mt-1 text-xs text-[#D7D7D7]/50">
                       Base price: <span className="text-[#D7D7D7]/80">{formatMoney(displayLot.opening_price, auction)}</span>
                     </div>
+                    {activeLot && (isScouting || isPausedScouting) && (
+                      <div className="mt-1 text-[11px] font-semibold text-[#F28316]">
+                        {isPausedScouting ? 'Scouting phase paused. Bidding is still closed.' : `Scouting phase running. Bidding opens in ${scoutingTimer.seconds}s.`}
+                      </div>
+                    )}
                   </div>
                   <div className="text-right">
                     <div className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#D7D7D7]/50">Clock</div>
-                    <div className={`mt-1 flex items-center justify-end gap-1 font-pixel text-2xl tabular-nums ${isBidding && timer.seconds <= 3 ? 'text-[#F28316]' : 'text-[#D7D7D7]'}`}>
+                    <div className={`mt-1 flex items-center justify-end gap-1 font-pixel text-2xl tabular-nums ${(isBidding && timer.seconds <= 3) || isScouting ? 'text-[#F28316]' : 'text-[#D7D7D7]'}`}>
                       <Timer size={16} />
                       <span>
-                        {isBidding ? (
+                        {isScouting ? (
+                          <><TabularNumber value={scoutingTimer.seconds} />s</>
+                        ) : isBidding ? (
                           <><TabularNumber value={timer.seconds} />s</>
                         ) : isPaused ? (
                           <><TabularNumber value={Math.ceil((displayLot.paused_remaining_ms || 0) / 1000)} />s</>
@@ -323,6 +333,16 @@ export default function LiveControlTab({ state, service, refresh }: {
                 {/* Primary Controls */}
                 {activeLot && (
                   <div className="flex flex-wrap gap-2">
+                    {isScouting && (
+                      <button type="button" disabled={busy} className="btn-ghost !min-h-10" onClick={() => { void run('Scouting paused', () => service.adminPauseLot(activeLot.id)); }}>
+                        <Pause size={14} /> Pause Scouting
+                      </button>
+                    )}
+                    {(isScouting || isPausedScouting) && (
+                      <button type="button" disabled={busy} className="btn-primary !min-h-10" onClick={() => { void run('Scouting skipped', () => service.adminSkipScouting(activeLot.id)); }}>
+                        <SkipForward size={14} /> Skip Scouting
+                      </button>
+                    )}
                     {isBidding && (
                       <>
                         <button type="button" disabled={busy} className="btn-ghost !min-h-10" onClick={() => { void run('Lot paused', () => service.adminPauseLot(activeLot.id)); }}>
@@ -389,8 +409,8 @@ export default function LiveControlTab({ state, service, refresh }: {
                         onChange={(e) => setProxyReason(e.target.value)}
                       />
                     </div>
-                    <button type="submit" disabled={busy || isPaused} className="btn-primary !min-h-10 !text-[11px]">
-                      <Gavel size={14} /> Place Desk Bid
+                    <button type="submit" disabled={busy || activeLot.status !== 'bidding'} className="btn-primary !min-h-10 !text-[11px]">
+                      <Gavel size={14} /> {activeLot.status === 'scouting' || isPausedScouting ? 'Bidding opens after scouting' : 'Place Desk Bid'}
                     </button>
                   </form>
                 )}

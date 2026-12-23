@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ExternalLink, Search, Users } from 'lucide-react';
+import { Search, Users } from 'lucide-react';
 import { useAuction } from '../contexts/AuctionContext';
 import { PlayerAvatar, TeamLogo } from '../components/Brand';
-import { EmptyState, LoadingBlock, Modal, SectionTitle, StatusPill } from '../components/common';
+import { EmptyState, LoadingBlock, Modal, SectionTitle, StatusPill, TrackerButton } from '../components/common';
 import { ROLE_LABELS, ROLE_ORDER, type AuctionPlayerView, type PlayerRole, type PoolStatus } from '../types';
 import { formatMoney } from '../lib/format';
+import { isValidTrackerUrl } from '../lib/tracker';
 
 type SortKey = 'lot_order' | 'base_desc' | 'price_desc' | 'ign_asc';
 
@@ -140,12 +141,14 @@ export default function PlayersPage() {
           {filtered.map((entry) => {
             const team = entry.team_id ? teams.find((t) => t.id === entry.team_id) : null;
             return (
-              <button
+              <div
                 key={entry.id}
-                type="button"
+                role="button"
+                tabIndex={0}
                 data-cursor="blade"
                 onClick={() => setSelected(entry)}
-                className="glass-soft flex flex-col gap-3 rounded-2xl p-4 text-left transition-all hover:border-[#F28316]/35 hover:bg-[#26211F]/55"
+                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelected(entry); } }}
+                className="glass-soft flex cursor-pointer flex-col gap-3 rounded-2xl p-4 text-left transition-all hover:border-[#F28316]/35 hover:bg-[#26211F]/55"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-3">
@@ -163,13 +166,12 @@ export default function PlayersPage() {
                   <span className="chip !text-[9px]">{ROLE_LABELS[entry.player.role]}</span>
                   {entry.player.secondary_role && <span className="chip !text-[9px]">+ {ROLE_LABELS[entry.player.secondary_role]}</span>}
                   <span className="chip !text-[9px]">{entry.player.rank}</span>
-                  {entry.player.stats?.acs != null && (
-                    <span className="chip !text-[9px] !text-[#F28316]">{entry.player.stats.acs} ACS</span>
-                  )}
-                  {entry.player.stats?.kd != null && (
-                    <span className="chip !text-[9px]">{entry.player.stats.kd} KD</span>
-                  )}
                   <span className="chip !text-[9px] text-[#D7D7D7]/65">#{String(entry.lot_order).padStart(2, '0')}</span>
+                  <TrackerButton
+                    url={entry.player.tracker_url}
+                    onClick={(e) => e.stopPropagation()}
+                    className="!px-2.5 !py-1 !text-[9px]"
+                  />
                 </div>
 
                 <div className="mt-auto flex items-center justify-between border-t border-[#D7D7D7]/10 pt-3">
@@ -192,7 +194,7 @@ export default function PlayersPage() {
                     </span>
                   )}
                 </div>
-              </button>
+              </div>
             );
           })}
         </div>
@@ -233,46 +235,23 @@ export default function PlayersPage() {
               </div>
             </div>
 
-            {(selected.player.main_agents?.length || selected.player.peak_rank || selected.player.stats) && (
-              <div className="rounded-2xl border border-[#D7D7D7]/10 bg-[#26211F]/55 p-4 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#F28316]">Valorant Profile</span>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {selected.player.peak_rank && <span className="chip !text-[9px]">Peak: {selected.player.peak_rank}</span>}
-                    {selected.player.main_agents?.map((a) => (
-                      <span key={a} className="chip !text-[9px] !border-[#F28316]/30 !bg-[#26211F] !text-[#F28316]">{a}</span>
-                    ))}
-                  </div>
+            <div className="rounded-2xl border border-[#D7D7D7]/10 bg-[#26211F]/55 p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#F28316]">Valorant Profile</span>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {selected.player.peak_rank && <span className="chip !text-[9px]">Peak: {selected.player.peak_rank}</span>}
+                  {selected.player.main_agents?.map((a) => (
+                    <span key={a} className="chip !text-[9px] !border-[#F28316]/30 !bg-[#26211F] !text-[#F28316]">{a}</span>
+                  ))}
                 </div>
-                {selected.player.stats && (
-                  <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
-                    {[
-                      ['ACS', selected.player.stats.acs],
-                      ['K/D', selected.player.stats.kd],
-                      ['HS%', selected.player.stats.hs_pct != null ? `${selected.player.stats.hs_pct}%` : null],
-                      ['Win%', selected.player.stats.win_pct != null ? `${selected.player.stats.win_pct}%` : null],
-                      ['ADR', selected.player.stats.adr],
-                      ['KAST%', selected.player.stats.kast_pct != null ? `${selected.player.stats.kast_pct}%` : null],
-                    ].map(([label, val]) => (
-                      <div key={String(label)} className="rounded-xl border border-[#D7D7D7]/10 bg-[#14110F]/65 p-2.5 text-center">
-                        <div className="text-[9px] font-bold uppercase text-[#D7D7D7]/50">{label}</div>
-                        <div className="mt-0.5 font-pixel text-xs text-[#D7D7D7]">{val ?? '—'}</div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-                {selected.player.tracker_url && (
-                  <a
-                    href={selected.player.tracker_url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#F28316] hover:underline"
-                  >
-                    View Tracker.gg Profile <ExternalLink size={12} />
-                  </a>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <TrackerButton url={selected.player.tracker_url} />
+                {!isValidTrackerUrl(selected.player.tracker_url) && (
+                  <span className="text-xs text-[#D7D7D7]/50">No Tracker.gg profile linked.</span>
                 )}
               </div>
-            )}
+            </div>
 
             {selected.pool_status === 'sold' && selectedTeam && (
               <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#F28316]/45 bg-[#E15F03]/15 p-4">

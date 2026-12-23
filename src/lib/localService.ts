@@ -3,7 +3,8 @@ import type {
   ImportLeaderRow, ImportPlayerRow, Leader, LeaderInput, LeaderView, Lot, Player, PlayerInput, PoolStatus, PublicState,
   Team, TeamInput, Transaction, TransactionType, Viewer,
 } from '../types';
-import { ROLE_LABELS, ROLE_ORDER, basePriceForRank } from '../types';
+import { ROLE_LABELS, ROLE_ORDER, SCOUTING_SECONDS, basePriceForRank } from '../types';
+import { normalizeTrackerUrl } from './tracker';
 import {
   bidConstraintError, computeExtendedEndsAt, effectiveMaxSquad, nextMinBid, squadPlayers, teamRequirementIssues,
 } from './format';
@@ -304,7 +305,7 @@ export class LocalService implements AppService {
     if (!db.lots.length) return null;
     return [...db.lots].sort((a, b) => b.lot_number - a.lot_number)[0];
   }
-  private openActiveLot(db: LocalDatabase): Lot | null { return db.lots.find((l) => l.status === 'bidding' || l.status === 'paused') || null; }
+  private openActiveLot(db: LocalDatabase): Lot | null { return db.lots.find((l) => l.status === 'scouting' || l.status === 'bidding' || l.status === 'paused') || null; }
 
   private addTx(db: LocalDatabase, team: Team, amount: number, type: TransactionType, description: string, opts: { playerId?: string | null; lotId?: string | null; bidId?: string | null; reason?: string; reverses?: string | null } = {}): Transaction {
     const budget_before = team.budget_remaining;
@@ -325,9 +326,9 @@ export class LocalService implements AppService {
     const lotNo = db.lots.reduce((m, l) => Math.max(m, l.lot_number), 0) + 1;
     const lot: Lot = {
       id: uid('lot'), auction_id: db.auction.id, auction_player_id: entry.id, player_id: entry.player_id, lot_number: lotNo,
-      status: 'bidding', opening_price: entry.base_price, current_bid: null, leading_team_id: null, leading_bid_id: null,
-      leading_leader_name: null, starts_at: iso(now), ends_at: iso(now + db.auction.bid_timer_seconds * 1000),
-      paused_remaining_ms: null, paused_at: null, sold_price: null, sold_to_team_id: null, closed_at: null,
+      status: 'scouting', opening_price: entry.base_price, current_bid: null, leading_team_id: null, leading_bid_id: null,
+      leading_leader_name: null, starts_at: iso(now), ends_at: iso(now + SCOUTING_SECONDS * 1000),
+      paused_remaining_ms: null, paused_at: null, paused_from_status: null, sold_price: null, sold_to_team_id: null, closed_at: null,
       closed_reason: null, next_advance_at: null, bid_count: 0, version: 1, created_at: iso(now), updated_at: iso(now),
     };
     db.lots.push(lot);
@@ -336,8 +337,24 @@ export class LocalService implements AppService {
     entry.sale_price = null;
     entry.updated_at = iso(now);
     const player = this.player(db, entry.player_id);
-    this.log(db, 'lot_opened', `${player.ign} is on the block · base price ${entry.base_price} credits`, { lot_id: lot.id, player_id: player.id });
+    this.log(db, 'lot_opened', `${player.ign} is on the block · scouting phase started · base price ${entry.base_price} credits`, { lot_id: lot.id, player_id: player.id });
     return lot;
+  }
+
+  /** Switch a lot from the scouting phase to live bidding. */
+  private startBiddingLot(db: LocalDatabase, lot: Lot) {
+    const now = nowMs();
+    lot.status = 'bidding';
+    lot.starts_at = iso(now);
+    lot.ends_at = iso(now + db.auction.bid_timer_seconds * 1000);
+    lot.paused_remaining_ms = null;
+    lot.paused_at = null;
+    lot.paused_from_status = null;
+    lot.version += 1;
+    lot.updated_at = iso(now);
+    const entry = db.pool.find((p) => p.id === lot.auction_player_id);
+    const player = entry ? this.player(db, entry.player_id) : null;
+    this.log(db, 'scouting_ended', `Scouting done. Bidding is open${player ? ` for ${player.ign}` : ''}.`, { lot_id: lot.id, player_id: player?.id });
   }
 
   private nextPending(db: LocalDatabase): AuctionPlayer | null {
@@ -362,6 +379,8 @@ export class LocalService implements AppService {
   }
 
   private settle(db: LocalDatabase, lot: Lot, reason: string, unsoldOverride = false) {
+    if (lot.status === 'scouting') throw new Error('The scouting phase is still running.');
+    if (lot.status === 'paused' && lot.paused_from_status === 'scouting') throw new Error('The scouting phase is still running.');
     if (!['bidding', 'paused'].includes(lot.status)) throw new Error('This lot is already closed.');
     const now = nowMs();
     const entry = db.pool.find((p) => p.id === lot.auction_player_id);
@@ -372,6 +391,7 @@ export class LocalService implements AppService {
     lot.ends_at = iso(now);
     lot.paused_remaining_ms = null;
     lot.paused_at = null;
+    lot.paused_from_status = null;
     lot.closed_at = iso(now);
     lot.closed_reason = reason;
     lot.updated_at = iso(now);
@@ -414,6 +434,11 @@ export class LocalService implements AppService {
     for (let i = 0; i < 10; i += 1) {
       const active = this.openActiveLot(db);
       if (active) {
+        if (active.status === 'scouting' && active.ends_at && new Date(active.ends_at).getTime() <= now) {
+          this.startBiddingLot(db, active);
+          changed = true;
+          continue;
+        }
         if (active.status === 'bidding' && active.ends_at && new Date(active.ends_at).getTime() <= now) {
           this.settle(db, active, 'timer');
           changed = true;
@@ -448,14 +473,17 @@ export class LocalService implements AppService {
   private mutate<T>(fn: (db: LocalDatabase) => T, opts: { admin?: boolean; broadcast?: boolean } = {}): T {
     const db = this.loadDb();
     let result: T;
+    let clockChanged = false;
     try {
-      this.processClock(db);
+      clockChanged = this.processClock(db);
+      if (clockChanged) this.saveDb(db);
       if (opts.admin) this.requireAdmin();
       result = fn(db);
       db.auction.updated_at = iso();
       this.saveDb(db);
     } catch (err) {
       this.invalidateDb();
+      if (clockChanged) this.emit(opts.broadcast !== false);
       throw err;
     }
     this.emit(opts.broadcast !== false);
@@ -528,12 +556,14 @@ export class LocalService implements AppService {
     if (db.auction.status !== 'live') throw new Error('The auction is not live.');
     const lot = db.lots.find((l) => l.id === lotId);
     if (!lot) throw new Error('Lot not found.');
+    if (lot.status === 'scouting' || (lot.status === 'paused' && lot.paused_from_status === 'scouting')) throw new Error('Bidding is closed during the scouting phase.');
     if (lot.status === 'paused') throw new Error('Bidding is paused.');
     if (lot.status !== 'bidding') throw new Error('Bidding is closed for this lot.');
     const now = nowMs();
     if (lot.ends_at && now >= new Date(lot.ends_at).getTime()) { this.settle(db, lot, 'timer'); throw new Error('Time is up. Bidding is closed.'); }
     const team = this.team(db, teamId);
     if (!team) throw new Error('Team not found.');
+    if (!team.is_active) throw new Error('This team is inactive.');
     if (lot.leading_team_id === teamId) throw new Error('Your team is already the leading bidder.');
     const min = nextMinBid(db.auction, lot);
     const bidAmount = money(amount);
@@ -597,10 +627,15 @@ export class LocalService implements AppService {
   async adminPauseLot(lotId: string, reason = '') {
     this.mutate((db) => {
       const lot = db.lots.find((l) => l.id === lotId);
-      if (!lot || lot.status !== 'bidding') throw new Error('Only a bidding lot can be paused.');
+      if (!lot || (lot.status !== 'bidding' && lot.status !== 'scouting')) throw new Error('Only a scouting or bidding lot can be paused.');
       const now = nowMs();
       const remaining = lot.ends_at ? new Date(lot.ends_at).getTime() - now : 0;
-      if (remaining <= 0) { this.settle(db, lot, 'timer'); throw new Error('Time is up. The lot has closed.'); }
+      if (remaining <= 0) {
+        if (lot.status === 'scouting') { this.startBiddingLot(db, lot); throw new Error('Scouting is over. Bidding is open.'); }
+        this.settle(db, lot, 'timer');
+        throw new Error('Time is up. The lot has closed.');
+      }
+      lot.paused_from_status = lot.status;
       lot.status = 'paused'; lot.paused_remaining_ms = remaining; lot.paused_at = iso(now); lot.ends_at = null; lot.next_advance_at = null; lot.version += 1; lot.updated_at = iso(now);
       this.log(db, 'lot_paused', `Lot paused by the auction desk${reason ? ` · ${reason}` : ''}`, { lot_id: lot.id });
       this.audit(db, 'lot_paused', 'lot', `Paused lot #${lot.lot_number}${reason ? `. Reason: ${reason}` : ''}`, lot.id);
@@ -612,9 +647,21 @@ export class LocalService implements AppService {
       const lot = db.lots.find((l) => l.id === lotId);
       if (!lot || lot.status !== 'paused') throw new Error('This lot is not paused.');
       const remaining = Math.max(1000, lot.paused_remaining_ms || 0);
-      lot.status = 'bidding'; lot.ends_at = iso(nowMs() + remaining); lot.paused_remaining_ms = null; lot.paused_at = null; lot.version += 1; lot.updated_at = iso();
+      const resumeStatus = lot.paused_from_status === 'scouting' ? 'scouting' : 'bidding';
+      lot.status = resumeStatus; lot.ends_at = iso(nowMs() + remaining); lot.paused_remaining_ms = null; lot.paused_at = null; lot.paused_from_status = null; lot.version += 1; lot.updated_at = iso();
       this.log(db, 'lot_resumed', 'Lot resumed by the auction desk', { lot_id: lot.id });
       this.audit(db, 'lot_resumed', 'lot', `Resumed lot #${lot.lot_number}`, lot.id);
+    }, { admin: true });
+  }
+
+  async adminSkipScouting(lotId: string) {
+    this.mutate((db) => {
+      const lot = db.lots.find((l) => l.id === lotId);
+      if (!lot) throw new Error('Lot not found.');
+      const inScouting = lot.status === 'scouting' || (lot.status === 'paused' && lot.paused_from_status === 'scouting');
+      if (!inScouting) throw new Error('This lot is not in the scouting phase.');
+      this.startBiddingLot(db, lot);
+      this.audit(db, 'scouting_skipped', 'lot', `Skipped scouting for lot #${lot.lot_number}`, lot.id);
     }, { admin: true });
   }
 
@@ -843,7 +890,13 @@ export class LocalService implements AppService {
       rank: input.rank.trim(),
       peak_rank: input.peak_rank?.trim() || undefined,
       main_agents: input.main_agents?.filter((a) => a.trim()).map((a) => a.trim()),
-      tracker_url: input.tracker_url?.trim() || null,
+      tracker_url: (() => {
+        const raw = input.tracker_url?.trim();
+        if (!raw) return null;
+        const clean = normalizeTrackerUrl(raw);
+        if (!clean) throw new Error('Tracker link must be a valid HTTPS tracker.gg URL.');
+        return clean;
+      })(),
       stats: cleanStats,
       photo_url: input.photo_url || null,
       bio: input.bio.trim(),
@@ -1007,7 +1060,7 @@ export class LocalService implements AppService {
           rank: row.rank?.trim() || 'Unranked',
           peak_rank: row.peak_rank?.trim() || undefined,
           main_agents: agents,
-          tracker_url: row.tracker_url?.trim() || null,
+          tracker_url: normalizeTrackerUrl(row.tracker_url),
           stats: {
             acs: numOrNull(row.acs),
             kd: numOrNull(row.kd),

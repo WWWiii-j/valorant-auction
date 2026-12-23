@@ -1,7 +1,9 @@
 export type PlayerRole = 'duelist' | 'controller' | 'initiator' | 'sentinel' | 'flex';
 export type AuctionStatus = 'draft' | 'scheduled' | 'live' | 'completed' | 'cancelled';
 export type PoolStatus = 'pending' | 'active' | 'sold' | 'unsold' | 'withdrawn';
-export type LotStatus = 'bidding' | 'paused' | 'sold' | 'unsold' | 'cancelled';
+export type LotStatus = 'scouting' | 'bidding' | 'paused' | 'sold' | 'unsold' | 'cancelled';
+export type PausedFromStatus = 'scouting' | 'bidding';
+export const SCOUTING_SECONDS = 45;
 export type BidStatus = 'leading' | 'outbid' | 'winning' | 'voided';
 export type TransactionType = 'sale' | 'manual_sale' | 'adjustment' | 'sale_reversal' | 'correction';
 export type LeaderStatus = 'invited' | 'active' | 'suspended';
@@ -181,6 +183,7 @@ export interface Lot {
   ends_at: string | null;
   paused_remaining_ms: number | null;
   paused_at: string | null;
+  paused_from_status?: PausedFromStatus | null;
   sold_price: number | null;
   sold_to_team_id: string | null;
   closed_at: string | null;

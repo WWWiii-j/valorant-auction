@@ -11,7 +11,7 @@ import { TabularNumber } from '../components/TabularNumber';
 import { useCountdown } from '../components/Countdown';
 import { HeroWireframeOrb } from '../components/HeroWireframeOrb';
 import { scrollToElement } from '../lib/smoothScroll';
-import { ROLE_LABELS, type Lot, type Team } from '../types';
+import { ROLE_LABELS, SCOUTING_SECONDS, type Lot, type Team } from '../types';
 import { cn, formatMoney, formatNumber } from '../lib/format';
 
 function ClubLogoShowcase() {
@@ -114,10 +114,13 @@ function HeroAuctionCountdown({
 }) {
   const isLive = status === 'live';
   const isEnded = status === 'completed' || status === 'cancelled';
+  const isScouting = isLive && activeLot?.status === 'scouting';
   const isBidding = isLive && activeLot?.status === 'bidding';
   const isPaused = isLive && activeLot?.status === 'paused';
+  const isPausedScouting = isPaused && activeLot?.paused_from_status === 'scouting';
   const isSettled = isLive && (activeLot?.status === 'sold' || activeLot?.status === 'unsold');
   const lotTimer = useCountdown(isBidding ? activeLot?.ends_at : null, bidTimerSeconds || 15, !isBidding);
+  const scoutingTimer = useCountdown(isScouting ? activeLot?.ends_at : null, SCOUTING_SECONDS, !isScouting);
   const nextTimer = useCountdown(
     isSettled ? activeLot?.next_advance_at : null,
     6,
@@ -202,7 +205,17 @@ function HeroAuctionCountdown({
               <span className="text-[11px] font-semibold text-[#D7D7D7]/55">Lot {activeLot.lot_number}</span>
             )}
           </div>
-          {isBidding && activeLot ? (
+          {isScouting && activeLot ? (
+            <>
+              <div className="mt-2 font-pixel text-4xl leading-none tabular-nums text-[#F28316] sm:text-5xl">
+                <TabularNumber value={scoutingTimer.seconds} />
+                <span className="ml-1 text-lg text-[#D7D7D7]/50">.<TabularNumber value={scoutingTimer.tenths} />s</span>
+              </div>
+              <div className="mt-2 text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#D7D7D7]/50">
+                Scouting Phase · bidding opens at zero
+              </div>
+            </>
+          ) : isBidding && activeLot ? (
             <>
               <div className={`mt-2 font-pixel text-4xl leading-none tabular-nums sm:text-5xl ${lotTimer.seconds <= 3 ? 'text-[#F28316] pulse-soft' : 'text-[#D7D7D7]'}`}>
                 <TabularNumber value={lotTimer.seconds} />
@@ -219,7 +232,7 @@ function HeroAuctionCountdown({
                 <span className="ml-1 text-lg text-[#F28316]">s</span>
               </div>
               <div className="mt-2 text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#D7D7D7]/50">
-                Clock paused
+                {isPausedScouting ? 'Scouting paused' : 'Clock paused'}
               </div>
             </>
           ) : isSettled && activeLot?.next_advance_at ? (

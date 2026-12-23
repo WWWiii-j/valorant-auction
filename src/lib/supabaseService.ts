@@ -5,6 +5,7 @@ import type {
   LeaderView, PlayerInput, PoolStatus, PublicLeader, PublicState, TeamInput, Viewer,
 } from '../types';
 import type { AppService } from './service';
+import { normalizeTrackerUrl } from './tracker';
 
 export class SupabaseService implements AppService {
   mode = 'supabase' as const;
@@ -122,7 +123,8 @@ export class SupabaseService implements AppService {
       };
     }
 
-    const [teamsRes, poolRes, leadersRes, lotsRes, actRes, viewer] = await Promise.all([
+    const [serverTimeRes, teamsRes, poolRes, leadersRes, lotsRes, actRes, viewer] = await Promise.all([
+      this.client.rpc('get_server_time'),
       this.client.from('teams').select('*').eq('auction_id', auction.id).order('sort_order'),
       this.client.from('auction_players').select('*, player:players(*)').eq('auction_id', auction.id).order('lot_order'),
       this.client.from('leaders').select('id, display_name, college, photo_url, team_id, status').eq('status', 'active').not('team_id', 'is', null),
@@ -130,6 +132,9 @@ export class SupabaseService implements AppService {
       this.client.from('activity_events').select('*').eq('auction_id', auction.id).order('created_at', { ascending: false }).limit(80),
       this.getViewer(),
     ]);
+    const serverNowIso = typeof serverTimeRes.data === 'string' && Number.isFinite(new Date(serverTimeRes.data).getTime())
+      ? new Date(serverTimeRes.data).toISOString()
+      : new Date().toISOString();
 
     const recentLots = lotsRes.data || [];
     const latest = recentLots[0] || null;
@@ -148,7 +153,7 @@ export class SupabaseService implements AppService {
       recentLots,
       activity: actRes.data || [],
       viewer,
-      server_now: new Date().toISOString(),
+      server_now: serverNowIso,
       mode: 'supabase',
     };
   }
@@ -185,7 +190,7 @@ export class SupabaseService implements AppService {
       leaders,
       audit: auditRes.data || [],
       viewer: pub.viewer,
-      server_now: new Date().toISOString(),
+      server_now: pub.server_now,
       mode: 'supabase',
     };
   }
@@ -200,6 +205,7 @@ export class SupabaseService implements AppService {
   async adminPlaceBid(lotId: string, teamId: string, amount: number, reason: string) { await this.rpc('admin_place_bid', { p_lot_id: lotId, p_team_id: teamId, p_amount: amount, p_reason: reason }); }
   async adminVoidBid(bidId: string, reason: string) { await this.rpc('admin_void_bid', { p_bid_id: bidId, p_reason: reason }); }
   async adminPauseLot(lotId: string, reason = '') { await this.rpc('admin_pause_lot', { p_lot_id: lotId, p_reason: reason }); }
+  async adminSkipScouting(lotId: string) { await this.rpc('admin_skip_scouting', { p_lot_id: lotId }); }
   async adminResumeLot(lotId: string) { await this.rpc('admin_resume_lot', { p_lot_id: lotId }); }
   async adminExtendLot(lotId: string, seconds: number) { await this.rpc('admin_extend_lot', { p_lot_id: lotId, p_seconds: seconds }); }
   async adminGavel(lotId: string) { await this.rpc('admin_gavel', { p_lot_id: lotId }); }
@@ -229,13 +235,22 @@ export class SupabaseService implements AppService {
       if (price > 0) {
         await this.rpc('admin_adjust_budget', { p_team_id: teamId, p_delta: price, p_reason: 'Team squad cleared by admin' });
       }
-      await this.updatePoolEntry(entry.id, { pool_status: 'pending' });
-      const { error } = await this.client.from('auction_players').update({ team_id: null, sale_price: null }).eq('id', entry.id);
+      const { error } = await this.client
+        .from('auction_players')
+        .update({ pool_status: 'pending', team_id: null, sale_price: null })
+        .eq('id', entry.id);
       if (error) throw new Error(error.message);
     }
   }
   async savePlayer(input: PlayerInput) {
     const { base_price, lot_order, auction_player_id, ...playerFields } = input;
+    if (playerFields.tracker_url && playerFields.tracker_url.trim()) {
+      const clean = normalizeTrackerUrl(playerFields.tracker_url);
+      if (!clean) throw new Error('Tracker link must be a valid HTTPS tracker.gg URL.');
+      playerFields.tracker_url = clean;
+    } else {
+      playerFields.tracker_url = null;
+    }
     const { data, error } = await this.client.from('players').upsert(playerFields).select().single();
     if (error) throw new Error(error.message);
     if (auction_player_id) {
@@ -288,7 +303,7 @@ export class SupabaseService implements AppService {
         rank,
         peak_rank: row.peak_rank,
         main_agents: row.main_agents ? row.main_agents.split(/[;,/|]/).map((s) => s.trim()).filter(Boolean) : undefined,
-        tracker_url: row.tracker_url || null,
+        tracker_url: normalizeTrackerUrl(row.tracker_url),
         stats: { acs: row.acs ?? null, kd: row.kd ?? null, hs_pct: row.hs_pct ?? null, win_pct: row.win_pct ?? null, adr: row.adr ?? null, kast_pct: row.kast_pct ?? null, matches: row.matches ?? null },
         photo_url: row.photo_url || null,
         bio: row.bio || '',

@@ -7,10 +7,11 @@ import type { AdminState, AuctionPlayerView, PlayerInput, PlayerRole } from '../
 import { basePriceForRank, ROLE_LABELS, ROLE_ORDER } from '../../types';
 import type { AppService } from '../../lib/service';
 import { PlayerAvatar } from '../Brand';
-import { ConfirmDialog, Modal, StatusPill } from '../common';
+import { ConfirmDialog, Modal, StatusPill, TrackerButton } from '../common';
 import { useToast } from '../../contexts/ToastContext';
 import { formatMoney } from '../../lib/format';
 import { parseValorantPlayersCsv, SAMPLE_VALO_CSV } from '../../lib/csv';
+import { isInvalidTrackerInput } from '../../lib/tracker';
 
 const EMPTY_FORM: PlayerInput = {
   full_name: '',
@@ -179,6 +180,10 @@ export default function PlayersTab({ state, service, refresh }: {
 
   const handleSave = (e: FormEvent) => {
     e.preventDefault();
+    if (isInvalidTrackerInput(form.tracker_url)) {
+      toast.error('Tracker link must be a valid HTTPS tracker.gg URL.');
+      return;
+    }
     const main_agents = agentsInput.split(',').map((s) => s.trim()).filter(Boolean);
     void run(form.id ? 'Player updated' : 'Player added', async () => {
       await service.savePlayer({ ...form, main_agents });
@@ -246,7 +251,7 @@ export default function PlayersTab({ state, service, refresh }: {
                 <th className="px-4 py-3">#</th>
                 <th className="px-4 py-3">Player</th>
                 <th className="px-4 py-3">Role / Rank</th>
-                <th className="px-4 py-3">Valo Stats</th>
+                <th className="px-4 py-3">Tracker</th>
                 <th className="px-4 py-3">Base</th>
                 <th className="px-4 py-3">Status</th>
                 <th className="px-4 py-3">Team / Fee</th>
@@ -263,7 +268,6 @@ export default function PlayersTab({ state, service, refresh }: {
               )}
               {filtered.map((entry) => {
                 const team = entry.team_id ? state.teams.find((t) => t.id === entry.team_id) : null;
-                const s = entry.player.stats;
                 return (
                   <tr key={entry.id} className="hover:bg-[#26211F]/55">
                     <td className="px-4 py-3 font-pixel text-[10px] text-[#D7D7D7]/50">{entry.lot_order}</td>
@@ -286,11 +290,8 @@ export default function PlayersTab({ state, service, refresh }: {
                       ) : null}
                     </td>
                     <td className="px-4 py-3 text-[11px] text-[#D7D7D7]/80">
-                      {s && (s.acs != null || s.kd != null || s.hs_pct != null) ? (
-                        <div className="space-y-0.5 tabular-nums">
-                          <div>{s.acs ?? '—'} ACS · {s.kd ?? '—'} KD</div>
-                          <div className="text-[10px] text-[#D7D7D7]/50">{s.hs_pct ?? '—'}% HS · {s.win_pct ?? '—'}% WR</div>
-                        </div>
+                      {entry.player.tracker_url ? (
+                        <TrackerButton url={entry.player.tracker_url} className="!px-2.5 !py-1 !text-[9px]" />
                       ) : (
                         <span className="text-[#D7D7D7]/35">—</span>
                       )}
@@ -527,14 +528,24 @@ export default function PlayersTab({ state, service, refresh }: {
               />
             </div>
             <div>
-              <label className="mb-1 block text-[10px] font-extrabold uppercase tracking-wider text-[#D7D7D7]/65">Tracker.gg URL</label>
-              <input className="field" placeholder="https://tracker.gg/valorant/profile/…" value={form.tracker_url || ''} onChange={(e) => setForm({ ...form, tracker_url: e.target.value || null })} />
+              <label className="mb-1 block text-[10px] font-extrabold uppercase tracking-wider text-[#D7D7D7]/65">Tracker.gg URL (optional)</label>
+              <input
+                className="field"
+                placeholder="https://tracker.gg/valorant/profile/…"
+                value={form.tracker_url || ''}
+                onChange={(e) => setForm({ ...form, tracker_url: e.target.value || null })}
+              />
+              <div className={`mt-1 text-[10px] ${isInvalidTrackerInput(form.tracker_url) ? 'text-[#E15F03]' : 'text-[#D7D7D7]/50'}`}>
+                {isInvalidTrackerInput(form.tracker_url)
+                  ? 'Enter a valid HTTPS tracker.gg link.'
+                  : 'Only HTTPS tracker.gg links show the View Tracker button.'}
+              </div>
             </div>
           </div>
 
           {/* Valorant Stats */}
           <div className="rounded-2xl border border-[#D7D7D7]/10 bg-[#26211F]/55 p-4">
-            <div className="mb-3 text-[10px] font-extrabold uppercase tracking-wider text-[#F28316]">Valorant Stats</div>
+            <div className="mb-3 text-[10px] font-extrabold uppercase tracking-wider text-[#F28316]">Valorant Stats (optional, kept in database)</div>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               <div>
                 <label className="mb-1 block text-[10px] uppercase text-[#D7D7D7]/65">ACS</label>
@@ -597,7 +608,7 @@ export default function PlayersTab({ state, service, refresh }: {
         open={importOpen}
         onClose={() => setImportOpen(false)}
         title="Import Valorant Players from CSV"
-        subtitle="Upload a .csv file or paste rows. Supports full_name, ign, college, role, secondary_role, rank, peak_rank, main_agents, acs, kd, hs_pct, win_pct, adr, kast_pct, matches, base_price, photo_url, tracker_url, bio, contact_email, contact_phone."
+        subtitle="Upload a .csv file or paste rows. Supports full_name, ign, college, role, secondary_role, rank, peak_rank, main_agents, base_price, photo_url, tracker_url, bio, contact_email, contact_phone. Stats columns (acs, kd, hs_pct, win_pct, adr, kast_pct, matches) are optional. Only valid HTTPS tracker.gg links are used."
         size="xl"
         footer={<>
           <button type="button" className="btn-ghost" onClick={() => setImportOpen(false)}>Cancel</button>
@@ -635,7 +646,7 @@ export default function PlayersTab({ state, service, refresh }: {
                     <th className="px-3 py-2">Role</th>
                     <th className="px-3 py-2">Rank</th>
                     <th className="px-3 py-2">Agents</th>
-                    <th className="px-3 py-2">ACS / KD / HS%</th>
+                    <th className="px-3 py-2">Tracker</th>
                     <th className="px-3 py-2">Base</th>
                     <th className="px-3 py-2">Photo</th>
                   </tr>
@@ -648,7 +659,7 @@ export default function PlayersTab({ state, service, refresh }: {
                       <td className="px-3 py-2 text-[#D7D7D7]/80">{r.rank}</td>
                       <td className="px-3 py-2 text-[#D7D7D7]/65">{r.main_agents || '—'}</td>
                       <td className="px-3 py-2 text-[#D7D7D7]/80">
-                        {r.acs ?? '—'} / {r.kd ?? '—'} / {r.hs_pct ?? '—'}%
+                        {r.tracker_url ? 'Yes' : '—'}
                       </td>
                       <td className="px-3 py-2 text-[#D7D7D7]/90">
                         {r.base_price ?? basePriceForRank(r.rank || 'Unranked', auction.rank_base_prices)}

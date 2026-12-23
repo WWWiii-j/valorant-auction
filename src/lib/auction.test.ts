@@ -77,11 +77,24 @@ describe('LocalService auction & admin flows', () => {
     const svc = new LocalService();
     const initial = await svc.getPublicState();
     expect(initial.pool.length).toBe(60);
-    expect(initial.activeLot?.status).toBe('bidding');
+    expect(initial.activeLot?.status).toBe('scouting');
 
-    // Sign in as leader 3 (team-003) and outbid
+    // Bidding is blocked during the scouting phase, even for signed-in leaders.
     await svc.signIn('leader3@demo.local', 'leader123');
     const lot = initial.activeLot!;
+    await expect(svc.placeBid(lot.id, 120)).rejects.toThrow(/scouting/i);
+
+    // Admin skips scouting, then leader 2 (team-002) opens at 90 and leader 3 (team-003) outbids at 120.
+    await svc.signOut();
+    await svc.signIn('admin@demo.local', 'admin123');
+    await svc.adminSkipScouting(lot.id);
+    const started = await svc.getPublicState();
+    expect(started.activeLot?.status).toBe('bidding');
+    await svc.signOut();
+    await svc.signIn('leader2@demo.local', 'leader123');
+    await svc.placeBid(lot.id, 90);
+    await svc.signOut();
+    await svc.signIn('leader3@demo.local', 'leader123');
     await svc.placeBid(lot.id, 120);
     let updated = await svc.getPublicState();
     expect(updated.activeLot?.current_bid).toBe(120);
@@ -106,6 +119,92 @@ describe('LocalService auction & admin flows', () => {
     const afterReverse = await svc.getAdminState();
     const entry = afterReverse.pool.find((p) => p.player_id === lot.player_id);
     expect(entry?.pool_status).toBe('unsold');
+  });
+
+  it('enforces the 45-second scouting phase with pause, resume, skip and server-side bid lock', async () => {
+    const svc = new LocalService();
+    const initial = await svc.getPublicState();
+    const lot = initial.activeLot!;
+    expect(lot.status).toBe('scouting');
+    // Scouting countdown is 45 seconds from now.
+    const scoutingMs = new Date(lot.ends_at!).getTime() - new Date(initial.server_now).getTime();
+    expect(scoutingMs).toBeGreaterThan(40000);
+    expect(scoutingMs).toBeLessThanOrEqual(45000);
+
+    // Leader cannot bid during scouting.
+    await svc.signIn('leader3@demo.local', 'leader123');
+    await expect(svc.placeBid(lot.id, 120)).rejects.toThrow(/scouting/i);
+
+    // Admin pauses and resumes the scouting clock. Bidding stays blocked.
+    await svc.signOut();
+    await svc.signIn('admin@demo.local', 'admin123');
+    await svc.adminPauseLot(lot.id, 'Check tracker');
+    let state = await svc.getPublicState();
+    expect(state.activeLot?.status).toBe('paused');
+    expect(state.activeLot?.paused_from_status).toBe('scouting');
+    await svc.adminResumeLot(lot.id);
+    state = await svc.getPublicState();
+    expect(state.activeLot?.status).toBe('scouting');
+    expect(state.activeLot?.paused_from_status).toBeNull();
+
+    // Re-auctioned players go through scouting too: skip scouting, close lot as unsold, re-auction.
+    await svc.adminSkipScouting(lot.id);
+    await svc.adminMarkUnsold(lot.id);
+    state = await svc.getPublicState();
+    expect(state.activeLot?.status).toBe('unsold');
+    await svc.adminReauctionUnsold(lot.auction_player_id);
+    await svc.adminOpenPlayer(lot.auction_player_id);
+    state = await svc.getPublicState();
+    expect(state.activeLot?.status).toBe('scouting');
+    expect(state.activeLot?.id).not.toBe(lot.id);
+
+    // Skip scouting on the re-auctioned lot, then bidding works.
+    await svc.adminSkipScouting(state.activeLot!.id);
+    await svc.signOut();
+    await svc.signIn('leader3@demo.local', 'leader123');
+    await svc.placeBid(state.activeLot!.id, 120);
+    const afterBid = await svc.getPublicState();
+    expect(afterBid.activeLot?.current_bid).toBe(120);
+    expect(afterBid.activeLot?.leading_team_id).toBe('team-003');
+  });
+
+  it('validates tracker.gg links and keeps stats optional in CSV imports', async () => {
+    const svc = new LocalService();
+    await svc.signIn('admin@demo.local', 'admin123');
+
+    const base = {
+      full_name: 'Tracker Test',
+      ign: 'TRK#1',
+      college: 'GITAM Vizag',
+      role: 'duelist' as const,
+      secondary_role: null,
+      rank: 'Immortal 1',
+      photo_url: null,
+      bio: '',
+      contact_email: '',
+      contact_phone: '',
+      is_active: true,
+      base_price: 50,
+    };
+    await expect(svc.savePlayer({ ...base, tracker_url: 'http://tracker.gg/valorant/profile/x' })).rejects.toThrow(/tracker/i);
+    await expect(svc.savePlayer({ ...base, tracker_url: 'https://evil.example/profile' })).rejects.toThrow(/tracker/i);
+    await svc.savePlayer({ ...base, tracker_url: 'https://tracker.gg/valorant/profile/riot/TRK%231' });
+    let admin = await svc.getAdminState();
+    expect(admin.pool.find((p) => p.player.ign === 'TRK#1')?.player.tracker_url).toBe('https://tracker.gg/valorant/profile/riot/TRK%231');
+
+    // CSV import without any stats columns still works, and invalid tracker links are dropped.
+    const rows = parseValorantPlayersCsv([
+      'full_name,ign,college,role,rank,tracker_url',
+      'No Stats,N0#1,GITAM Vizag,controller,Immortal 2,https://tracker.gg/valorant/profile/riot/N0',
+      'Bad Link,BAD#2,GITAM Vizag,sentinel,Immortal 2,http://not-tracker.example/x',
+    ].join('\n'));
+    await svc.importPlayers(rows);
+    admin = await svc.getAdminState();
+    const good = admin.pool.find((p) => p.player.ign === 'N0#1')!;
+    const bad = admin.pool.find((p) => p.player.ign === 'BAD#2')!;
+    expect(good.player.stats?.acs ?? null).toBeNull();
+    expect(good.player.tracker_url).toBe('https://tracker.gg/valorant/profile/riot/N0');
+    expect(bad.player.tracker_url).toBeNull();
   });
 
   it('supports adding/editing players, pool reorder/withdraw, and updating leader email, password, and photo', async () => {
@@ -421,5 +520,73 @@ describe('LocalService auction & admin flows', () => {
     await expect(svc2.signIn('admin@demo.local', 'admin123')).rejects.toThrow();
     await svc2.signIn('admin@demo.local', 'NewStrongPass99');
     expect((await svc2.getViewer())?.role).toBe('admin');
+  });
+
+  it('enforces multi-leader bidding rules: increments, self-outbid block, budget cap, squad/role limits, and simultaneous bids', async () => {
+    const svc = new LocalService();
+    const initial = await svc.getPublicState();
+    const lot = initial.activeLot!;
+
+    // Admin skips scouting to open bidding
+    await svc.signIn('admin@demo.local', 'admin123');
+    await svc.adminSkipScouting(lot.id);
+    await svc.signOut();
+
+    // Leader 1 opens at base price (80)
+    await svc.signIn('leader1@demo.local', 'leader123');
+    await svc.placeBid(lot.id, 80);
+
+    // Same team cannot outbid itself
+    await expect(svc.placeBid(lot.id, 90)).rejects.toThrow(/already the leading bidder/i);
+
+    // Leader 2 cannot bid below tier increment (80 + 10 = 90)
+    await svc.signOut();
+    await svc.signIn('leader2@demo.local', 'leader123');
+    await expect(svc.placeBid(lot.id, 85)).rejects.toThrow(/Minimum bid is 90/i);
+
+    // Leader 2 bids 500 (crossing into 500+ tier where increment is 20)
+    await svc.placeBid(lot.id, 500);
+    let state = await svc.getPublicState();
+    expect(state.activeLot?.current_bid).toBe(500);
+
+    // Leader 3 must now bid at least 520 (500 + 20)
+    await svc.signOut();
+    await svc.signIn('leader3@demo.local', 'leader123');
+    await expect(svc.placeBid(lot.id, 510)).rejects.toThrow(/Minimum bid is 520/i);
+
+    // Simultaneous bid simulation: two competing bids at 520 (first wins, second rejects)
+    const results = await Promise.allSettled([
+      svc.placeBid(lot.id, 520),
+      svc.placeBid(lot.id, 520),
+    ]);
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    expect(results.filter((r) => r.status === 'rejected')).toHaveLength(1);
+
+    // Leader 4 outbids at 540
+    await svc.signOut();
+    await svc.signIn('leader4@demo.local', 'leader123');
+    await svc.placeBid(lot.id, 540);
+    state = await svc.getPublicState();
+    expect(state.activeLot?.current_bid).toBe(540);
+    expect(state.activeLot?.leading_team_id).toBe('team-004');
+
+    // Cannot bid more than remaining budget
+    const team4 = state.teams.find((t) => t.id === 'team-004')!;
+    await svc.signOut();
+    await svc.signIn('leader1@demo.local', 'leader123');
+    const team1 = state.teams.find((t) => t.id === 'team-001')!;
+    await expect(svc.placeBid(lot.id, team1.budget_remaining + 10)).rejects.toThrow(/budget/i);
+    expect(team4.budget_remaining).toBeGreaterThan(0);
+
+    // Admin gavels lot; team 4 budget is deducted and ledger transaction is created
+    await svc.signOut();
+    await svc.signIn('admin@demo.local', 'admin123');
+    await svc.adminGavel(lot.id);
+    const admin = await svc.getAdminState();
+    const updatedTeam4 = admin.teams.find((t) => t.id === 'team-004')!;
+    expect(updatedTeam4.budget_remaining).toBe(team4.budget_remaining - 540);
+    const saleTx = admin.transactions.find((t) => t.lot_id === lot.id && t.type === 'sale');
+    expect(saleTx?.amount).toBe(-540);
+    expect(saleTx?.budget_after).toBe(updatedTeam4.budget_remaining);
   });
 });

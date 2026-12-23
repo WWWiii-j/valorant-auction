@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { AppService } from '../lib/service';
 import type { PublicState } from '../types';
+import { setServerNow } from '../lib/serverClock';
 
 interface AuctionValue {
   state: PublicState | null;
@@ -24,6 +25,7 @@ export function AuctionProvider({ service, children }: { service: AppService; ch
     inFlight.current = true;
     try {
       const next = await service.getPublicState();
+      setServerNow(next.server_now);
       setState(next);
       setError(null);
     } catch (err) {

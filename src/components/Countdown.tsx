@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { serverNow } from '../lib/serverClock';
 
 export interface CountdownValue {
   msLeft: number;
@@ -12,7 +13,7 @@ export function useCountdown(endsAt: string | null | undefined, totalSeconds: nu
   const compute = (): CountdownValue => {
     const totalMs = Math.max(1, totalSeconds * 1000);
     if (paused || !endsAt) return { msLeft: 0, seconds: 0, progress: 0, expired: false, tenths: 0 };
-    const msLeft = Math.max(0, new Date(endsAt).getTime() - Date.now());
+    const msLeft = Math.max(0, new Date(endsAt).getTime() - serverNow());
     return {
       msLeft,
       seconds: Math.ceil(msLeft / 1000),

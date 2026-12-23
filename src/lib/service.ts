@@ -19,6 +19,7 @@ export interface AppService {
   adminPlaceBid(lotId: string, teamId: string, amount: number, reason: string): Promise<void>;
   adminVoidBid(bidId: string, reason: string): Promise<void>;
   adminPauseLot(lotId: string, reason?: string): Promise<void>;
+  adminSkipScouting(lotId: string): Promise<void>;
   adminResumeLot(lotId: string): Promise<void>;
   adminExtendLot(lotId: string, seconds: number): Promise<void>;
   adminGavel(lotId: string): Promise<void>;

@@ -9,9 +9,10 @@ import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
 import { useCountdown } from '../components/Countdown';
 import { PlayerAvatar, TeamLogo } from '../components/Brand';
-import { EmptyState, LoadingBlock, StatusPill } from '../components/common';
+import { EmptyState, LoadingBlock, StatusPill, TrackerButton } from '../components/common';
 import { TabularNumber } from '../components/TabularNumber';
-import { ROLE_LABELS, type Auction, type Lot } from '../types';
+import { ROLE_LABELS, SCOUTING_SECONDS, type Auction, type Lot } from '../types';
+import { isValidTrackerUrl } from '../lib/tracker';
 import {
   bidConstraintError, effectiveMaxSquad, formatMoney, formatTime, nextMinBid,
   squadPlayers, tierIncrement, timeAgo,
@@ -37,6 +38,8 @@ function playTone(freq: number, duration = 0.08, volume = 0.06) {
 function LiveCountdownPanel({
   auction,
   lot,
+  isScouting,
+  isPausedScouting,
   isBidding,
   isPaused,
   isSettled,
@@ -46,6 +49,8 @@ function LiveCountdownPanel({
 }: {
   auction: Auction;
   lot: Lot;
+  isScouting: boolean;
+  isPausedScouting: boolean;
   isBidding: boolean;
   isPaused: boolean;
   isSettled: boolean;
@@ -57,6 +62,11 @@ function LiveCountdownPanel({
     isBidding ? lot.ends_at : null,
     auction.bid_timer_seconds || 15,
     !isBidding,
+  );
+  const scoutingTimer = useCountdown(
+    isScouting ? lot.ends_at : null,
+    SCOUTING_SECONDS,
+    !isScouting,
   );
   const advanceDisplaySeconds = lot.status === 'sold'
     ? (auction.sold_display_seconds || 6)
@@ -84,7 +94,7 @@ function LiveCountdownPanel({
     }
   }, [soundOn, isBidding, timer.seconds]);
 
-  const showProgress = isBidding || (isSettled && Boolean(lot.next_advance_at));
+  const showProgress = isScouting || isBidding || (isSettled && Boolean(lot.next_advance_at));
 
   return (
     <>
@@ -94,14 +104,21 @@ function LiveCountdownPanel({
             ? 'border-[#E15F03]/50 bg-[#E15F03]/15'
             : isPaused
               ? 'border-[#F28316]/40 bg-[#E15F03]/15'
-              : 'border-[#D7D7D7]/10 bg-[#14110F]/65'
+              : isScouting
+                ? 'border-[#D7D7D7]/30 bg-[#14110F]/65'
+                : 'border-[#D7D7D7]/10 bg-[#14110F]/65'
         }`}
       >
         <div className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#D7D7D7]/65">
-          <Timer size={12} className={urgent ? 'text-[#F28316]' : ''} />
-          {isBidding ? 'Time remaining' : isPaused ? 'Frozen at' : isSettled ? 'Next lot in' : 'Clock'}
+          <Timer size={12} className={urgent || isScouting ? 'text-[#F28316]' : ''} />
+          {isScouting ? 'Scouting Phase' : isPausedScouting ? 'Scouting Paused' : isBidding ? 'Time remaining' : isPaused ? 'Frozen at' : isSettled ? 'Next lot in' : 'Clock'}
         </div>
-        {isBidding ? (
+        {isScouting ? (
+          <div className="my-1 font-pixel text-4xl tabular-nums text-[#F28316] sm:text-5xl">
+            <TabularNumber value={scoutingTimer.seconds} />
+            <span className="ml-1 text-lg text-[#D7D7D7]/50">.<TabularNumber value={scoutingTimer.tenths} />s</span>
+          </div>
+        ) : isBidding ? (
           <div className={`my-1 font-pixel text-4xl tabular-nums sm:text-5xl ${urgent ? 'text-[#F28316] pulse-soft' : 'text-[#D7D7D7]'}`}>
             <TabularNumber value={timer.seconds} />
             <span className="ml-1 text-lg text-[#D7D7D7]/50">.<TabularNumber value={timer.tenths} />s</span>
@@ -122,13 +139,17 @@ function LiveCountdownPanel({
           </div>
         )}
         <div className="text-[11px] text-[#D7D7D7]/65">
-          {isBidding
-            ? `Each bid adds +${auction.bid_extension_seconds}s`
-            : isPaused
-              ? 'Waiting on the admin'
-              : isSettled && !auction.auto_advance
-                ? 'Auto-advance is off'
-                : `Next min ${formatMoney(minBid, auction)}`}
+          {isScouting
+            ? `Bidding opens in ${SCOUTING_SECONDS}s. Check the player first.`
+            : isPausedScouting
+              ? 'Scouting is paused. Waiting on the admin.'
+              : isBidding
+                ? `Each bid adds +${auction.bid_extension_seconds}s`
+                : isPaused
+                  ? 'Waiting on the admin'
+                  : isSettled && !auction.auto_advance
+                    ? 'Auto-advance is off'
+                    : `Next min ${formatMoney(minBid, auction)}`}
         </div>
       </div>
 
@@ -138,12 +159,14 @@ function LiveCountdownPanel({
             className={`h-full rounded-full transition-[width] duration-100 ${
               isSettled
                 ? 'bg-[#E15F03]/15'
-                : urgent
-                  ? 'bg-[#E15F03]'
-                  : 'bg-gradient-to-r from-[#E15F03] to-[#F28316]'
+                : isScouting
+                  ? 'bg-[#D7D7D7]/60'
+                  : urgent
+                    ? 'bg-[#E15F03]'
+                    : 'bg-gradient-to-r from-[#E15F03] to-[#F28316]'
             }`}
             style={{
-              width: `${Math.max(1, (isSettled ? nextTimer.progress : timer.progress) * 100)}%`,
+              width: `${Math.max(1, (isScouting ? scoutingTimer.progress : isSettled ? nextTimer.progress : timer.progress) * 100)}%`,
             }}
           />
         </div>
@@ -174,8 +197,10 @@ export default function LiveAuctionPage() {
   const leadingTeam = lot?.leading_team_id ? teams.find((t) => t.id === lot.leading_team_id) : null;
   const soldTeam = lot?.sold_to_team_id ? teams.find((t) => t.id === lot.sold_to_team_id) : null;
 
+  const isScouting = auction?.status === 'live' && lot?.status === 'scouting';
   const isBidding = auction?.status === 'live' && lot?.status === 'bidding';
   const isPaused = auction?.status === 'live' && lot?.status === 'paused';
+  const isPausedScouting = isPaused && lot?.paused_from_status === 'scouting';
   const isSettled = lot?.status === 'sold' || lot?.status === 'unsold';
 
   useEffect(() => {
@@ -210,6 +235,8 @@ export default function LiveAuctionPage() {
     if (!auction || !lot) return 'No active lot.';
     if (viewer?.role !== 'leader') return null;
     if (!auction.allow_leader_bids) return 'The admin has turned off leader bidding.';
+    if (lot.status === 'scouting') return 'Scouting phase. Bidding opens when the countdown ends.';
+    if (lot.status === 'paused' && lot.paused_from_status === 'scouting') return 'Scouting phase is paused. Bidding opens when the admin resumes.';
     if (lot.status === 'paused') return 'Bidding is paused.';
     if (lot.status !== 'bidding') return 'Bidding is closed for this lot.';
     if (!myTeam) return 'No team assigned to your account.';
@@ -344,13 +371,23 @@ export default function LiveAuctionPage() {
                     className={`chip ${
                       isBidding
                         ? '!border-[#F28316]/45 !bg-[#E15F03]/15 !text-[#F28316]'
-                        : isPaused
-                          ? '!border-[#F28316]/40 !bg-[#E15F03]/15 !text-[#F28316]'
-                          : ''
+                        : isScouting
+                          ? '!border-[#D7D7D7]/35 !bg-[#26211F] !text-[#D7D7D7]'
+                          : isPaused
+                            ? '!border-[#F28316]/40 !bg-[#E15F03]/15 !text-[#F28316]'
+                            : ''
                     }`}
                   >
                     {isBidding && <span className="live-dot" />}
-                    {isPaused ? 'Bidding Paused' : isBidding ? 'On the Block' : `Lot ${lot.status}`}
+                    {isScouting
+                      ? 'Scouting Phase'
+                      : isPausedScouting
+                        ? 'Scouting Paused'
+                        : isPaused
+                          ? 'Bidding Paused'
+                          : isBidding
+                            ? 'On the Block'
+                            : `Lot ${lot.status}`}
                   </span>
                   <span className="font-pixel text-[11px] uppercase tracking-widest text-[#D7D7D7]/50">
                     Lot #{String(lot.lot_number).padStart(2, '0')}
@@ -389,26 +426,32 @@ export default function LiveAuctionPage() {
                     ))}
                     <span className="chip">{bids.filter((b) => b.status !== 'voided').length} bids</span>
                   </div>
-                  {livePool.player.stats && (livePool.player.stats.acs != null || livePool.player.stats.kd != null || livePool.player.stats.hs_pct != null) && (
-                    <div className="mt-3.5 grid grid-cols-4 gap-2 max-w-md">
-                      {[
-                        ['ACS', livePool.player.stats.acs],
-                        ['K/D', livePool.player.stats.kd],
-                        ['HS%', livePool.player.stats.hs_pct != null ? `${livePool.player.stats.hs_pct}%` : null],
-                        ['WIN%', livePool.player.stats.win_pct != null ? `${livePool.player.stats.win_pct}%` : null],
-                      ].map(([label, val]) => (
-                        <div key={String(label)} className="rounded-xl border border-[#D7D7D7]/10 bg-[#14110F]/65 px-2.5 py-2 text-center">
-                          <div className="text-[9px] font-extrabold uppercase tracking-[0.12em] text-[#D7D7D7]/50">{label}</div>
-                          <div className="mt-0.5 font-pixel text-xs text-[#D7D7D7]">{val ?? '—'}</div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
+                  <div className="mt-3.5 flex flex-wrap items-center gap-2">
+                    <TrackerButton url={livePool.player.tracker_url} />
+                    {!isValidTrackerUrl(livePool.player.tracker_url) && (
+                      <span className="text-[11px] text-[#D7D7D7]/50">No Tracker.gg profile linked.</span>
+                    )}
+                  </div>
                   {livePool.player.bio && (
                     <p className="mt-3 max-w-xl text-xs leading-relaxed text-[#D7D7D7]/65">{livePool.player.bio}</p>
                   )}
                 </div>
               </div>
+
+              {/* Scouting banner */}
+              {(isScouting || isPausedScouting) && (
+                <div className="relative mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#D7D7D7]/20 bg-[#26211F]/55 px-4 py-3">
+                  <div>
+                    <div className="font-pixel text-[11px] uppercase tracking-[0.14em] text-[#F28316]">Scouting Phase</div>
+                    <div className="mt-1 text-xs text-[#D7D7D7]/70">
+                      {isPausedScouting
+                        ? 'The scouting clock is paused. Bidding stays closed until it resumes.'
+                        : 'Check the player profile now. Bidding opens when the countdown reaches zero.'}
+                    </div>
+                  </div>
+                  <TrackerButton url={livePool.player.tracker_url} />
+                </div>
+              )}
 
               {/* Bid & Timer Readouts */}
               <div className="relative mt-7 grid gap-3 sm:grid-cols-[1.2fr_0.8fr]">
@@ -452,6 +495,8 @@ export default function LiveAuctionPage() {
                 <LiveCountdownPanel
                   auction={auction}
                   lot={lot}
+                  isScouting={isScouting}
+                  isPausedScouting={isPausedScouting}
                   isBidding={isBidding}
                   isPaused={isPaused}
                   isSettled={isSettled}
@@ -499,8 +544,8 @@ export default function LiveAuctionPage() {
                         >
                           <Gavel size={15} /> Bid <TabularNumber value={formatMoney(minBid, auction)} />
                         </button>
-                        {[stepInc, stepInc * 2, stepInc * 5].map((bump) => {
-                          const target = (lot.current_bid ?? lot.opening_price) + bump;
+                        {(lot.current_bid == null ? [stepInc, stepInc * 2, stepInc * 5] : [stepInc, stepInc * 2, stepInc * 4]).map((bump) => {
+                          const target = (lot.current_bid == null ? lot.opening_price : minBid) + bump;
                           const adjusted = Math.max(minBid, target);
                           const cannot = myTeam.budget_remaining < adjusted;
                           return (
@@ -542,6 +587,26 @@ export default function LiveAuctionPage() {
                   <span className="mr-1 text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#F28316]">
                     Admin controls
                   </span>
+                  {isScouting && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      className="btn-ghost !min-h-9 !px-3 !text-[11px]"
+                      onClick={() => { void runAdminAction('Scouting paused', () => service.adminPauseLot(lot.id)); }}
+                    >
+                      <Pause size={13} /> Pause
+                    </button>
+                  )}
+                  {(isScouting || isPausedScouting) && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      className="btn-primary !min-h-9 !px-3.5 !text-[11px]"
+                      onClick={() => { void runAdminAction('Scouting skipped', () => service.adminSkipScouting(lot.id)); }}
+                    >
+                      <SkipForward size={13} /> Skip Scouting
+                    </button>
+                  )}
                   {isBidding && (
                     <>
                       <button
@@ -683,7 +748,7 @@ export default function LiveAuctionPage() {
                         <div className="truncate text-xs font-bold text-[#D7D7D7]">{team.short_name}</div>
                         <div className="text-[10px] text-[#D7D7D7]/65">{count}/{max} players</div>
                       </div>
-                      {isLeading && <span className="h-2 w-2 rounded-full bg-[#E15F03]/15" title="Leading" />}
+                      {isLeading && <span className="h-2 w-2 rounded-full bg-[#F28316]" title="Leading" />}
                     </div>
                     <div className="mt-2.5 font-pixel text-xs text-[#D7D7D7]"><TabularNumber value={formatMoney(team.budget_remaining, auction)} /></div>
                     <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-[#26211F]/80">
