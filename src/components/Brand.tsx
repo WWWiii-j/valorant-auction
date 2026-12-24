@@ -5,13 +5,14 @@ import type { Team } from '../types';
 export function BrandMark({ compact = false }: { compact?: boolean }) {
   return (
     <Link to="/" className="group flex items-center gap-2.5" aria-label="GITAM Vizag Valorant Auction home">
-      <span className="relative flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#D7D7D7]/15 bg-[#26211F] shadow-[0_8px_24px_rgba(20,17,15,0.65)]">
-        <svg viewBox="0 0 32 32" className="h-5 w-5 transition-transform duration-300 group-hover:scale-110" aria-hidden="true">
-          <path d="M3 5h7l3 10 3-10h7L16 27h-6L3 5Z" fill="#D7D7D7" />
-          <path d="M18 20h7l-1.5 7H12l6-7Z" fill="#E15F03" />
-        </svg>
-        <span className="absolute inset-x-0 bottom-0 h-[2px] bg-[#E15F03]" />
-      </span>
+      <img
+        src="/esports-club-logo.png"
+        alt=""
+        width={1000}
+        height={619}
+        draggable={false}
+        className="h-11 w-auto shrink-0 select-none object-contain transition-transform duration-300 group-hover:scale-105 sm:h-12"
+      />
       {!compact && (
         <span className="leading-none">
           <span className="block font-pixel text-[11px] uppercase tracking-[0.12em] text-[#D7D7D7]">VALORANT</span>

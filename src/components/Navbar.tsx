@@ -5,6 +5,7 @@ import { CursorSelector } from './TacticalCursor';
 import { useAuth } from '../contexts/AuthContext';
 import { useAuction } from '../contexts/AuctionContext';
 import { cn } from '../lib/format';
+import { canViewPublicAuction } from '../lib/access';
 import { scrollToTop } from '../lib/smoothScroll';
 
 const links = [
@@ -50,10 +51,8 @@ export function Navbar() {
   const { viewer, signOut } = useAuth();
   const { state } = useAuction();
   const isLive = state?.auction?.status === 'live';
-  const canAccessProtected = Boolean(
-    viewer && (viewer.role === 'admin' || (viewer.role === 'leader' && viewer.status === 'active')),
-  );
-  const visibleLinks = canAccessProtected ? links : links.filter((l) => l.to === '/');
+  const canAccessPublic = canViewPublicAuction(viewer, state?.auction);
+  const visibleLinks = canAccessPublic ? links : links.filter((l) => l.to === '/');
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -134,7 +133,7 @@ export function Navbar() {
           </div>
 
           <div className="flex items-center justify-end gap-2 lg:hidden">
-            {isLive && canAccessProtected && (
+            {isLive && canAccessPublic && (
               <Link
                 to="/live"
                 className={cn('inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-sm px-1 font-pixel text-[15px] uppercase leading-none tracking-[0.12em] text-[#F28316] transition-colors hover:text-[#D7D7D7]', linkFocus)}

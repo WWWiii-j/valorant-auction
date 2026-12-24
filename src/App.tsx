@@ -8,6 +8,8 @@ import { SmoothScroll } from './components/SmoothScroll';
 import { CursorProvider } from './components/TacticalCursor';
 import { LoadingBlock } from './components/common';
 import { useAuth } from './contexts/AuthContext';
+import { useAuction } from './contexts/AuctionContext';
+import { canViewPublicAuction } from './lib/access';
 import { scrollToTop } from './lib/smoothScroll';
 import LandingPage from './pages/LandingPage';
 
@@ -75,12 +77,12 @@ function PublicLayout({ children }: { children: React.ReactNode }) {
   );
 }
 
-function RequireAuth({ children }: { children: React.ReactNode }) {
-  const { viewer, loading } = useAuth();
+function RequirePublicOrAuth({ children }: { children: React.ReactNode }) {
+  const { viewer, loading: authLoading } = useAuth();
+  const { state, loading: auctionLoading } = useAuction();
   const location = useLocation();
-  if (loading) return <LoadingBlock label="Checking access…" />;
-  const allowed = viewer && (viewer.role === 'admin' || (viewer.role === 'leader' && viewer.status === 'active'));
-  if (!allowed) {
+  if (authLoading || auctionLoading) return <LoadingBlock label="Checking access…" />;
+  if (!canViewPublicAuction(viewer, state?.auction)) {
     return (
       <div className="page-enter mx-auto flex min-h-[65vh] max-w-lg items-center px-4 py-14">
         <div className="glass w-full rounded-[2rem] p-8 text-center">
@@ -89,9 +91,7 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
           </div>
           <h1 className="mt-5 font-pixel text-xl uppercase text-[#D7D7D7]">Sign In Required</h1>
           <p className="mt-2 text-sm text-[#D7D7D7]/65">
-            {viewer?.role === 'leader' && viewer.status !== 'active'
-              ? 'Your leader account is not active. Contact the auction admin.'
-              : 'Only team leaders and admins can access the live auction, teams, players, and results.'}
+            Public spectator access is currently turned off. Sign in as a team leader or admin to view the auction, teams, and players.
           </p>
           <div className="mt-6 flex flex-col gap-2.5 sm:flex-row sm:justify-center">
             <Link to="/login" state={{ from: `${location.pathname}${location.search}` }} className="btn-primary">
@@ -113,10 +113,10 @@ export default function App() {
       <ScrollToTop />
       <Routes>
         <Route path="/" element={<PublicLayout><LandingPage /></PublicLayout>} />
-        <Route path="/live" element={<PublicLayout><RequireAuth><LiveAuctionPage /></RequireAuth></PublicLayout>} />
-        <Route path="/teams" element={<PublicLayout><RequireAuth><TeamsPage /></RequireAuth></PublicLayout>} />
-        <Route path="/players" element={<PublicLayout><RequireAuth><PlayersPage /></RequireAuth></PublicLayout>} />
-        <Route path="/results" element={<PublicLayout><RequireAuth><ResultsPage /></RequireAuth></PublicLayout>} />
+        <Route path="/live" element={<PublicLayout><RequirePublicOrAuth><LiveAuctionPage /></RequirePublicOrAuth></PublicLayout>} />
+        <Route path="/teams" element={<PublicLayout><RequirePublicOrAuth><TeamsPage /></RequirePublicOrAuth></PublicLayout>} />
+        <Route path="/players" element={<PublicLayout><RequirePublicOrAuth><PlayersPage /></RequirePublicOrAuth></PublicLayout>} />
+        <Route path="/results" element={<PublicLayout><RequirePublicOrAuth><ResultsPage /></RequirePublicOrAuth></PublicLayout>} />
         <Route path="/login" element={<PublicLayout><LoginPage /></PublicLayout>} />
         <Route path="/admin" element={<PublicLayout><AdminPage /></PublicLayout>} />
         <Route path="*" element={<PublicLayout><NotFoundPage /></PublicLayout>} />

@@ -12,6 +12,7 @@ import { useCountdown } from '../components/Countdown';
 import { scrollToElement } from '../lib/smoothScroll';
 import { ROLE_LABELS, SCOUTING_SECONDS, type Lot, type Team } from '../types';
 import { cn, formatMoney, formatNumber } from '../lib/format';
+import { canViewPublicAuction } from '../lib/access';
 
 function ClubLogoShowcase() {
   const frameRef = useRef<HTMLDivElement | null>(null);
@@ -787,15 +788,7 @@ function useStoryBids(): StoryBid[] {
   const teams = state?.teams;
   const viewer = state?.viewer;
   const auction = state?.auction;
-  const status = auction?.status;
-  const countdownPending = Boolean(
-    auction?.scheduled_start_at && new Date(auction.scheduled_start_at).getTime() > Date.now(),
-  );
-  const canSeeTeams = Boolean(
-    viewer?.role === 'admin'
-    || (viewer?.role === 'leader' && viewer.status === 'active')
-    || (!countdownPending && (status === 'live' || status === 'completed')),
-  );
+  const canSeeTeams = canViewPublicAuction(viewer, auction);
   return useMemo(() => buildStoryBids(canSeeTeams ? (teams ?? []) : []), [canSeeTeams, teams]);
 }
 
@@ -1185,14 +1178,7 @@ export default function LandingPage() {
   const sold = pool.filter((p) => p.pool_status === 'sold');
   const activeTeams = teams.filter((t) => t.is_active);
   const viewer = state?.viewer;
-  const countdownPending = Boolean(
-    auction?.scheduled_start_at && new Date(auction.scheduled_start_at).getTime() > Date.now(),
-  );
-  const canSeeTeams = Boolean(
-    viewer?.role === 'admin'
-    || (viewer?.role === 'leader' && viewer.status === 'active')
-    || (!countdownPending && (auction?.status === 'live' || auction?.status === 'completed')),
-  );
+  const canSeeTeams = canViewPublicAuction(viewer, auction);
   const totalSpend = teams.reduce((sum, t) => sum + (t.budget_total - t.budget_remaining), 0);
   const totalBudget = teams.reduce((sum, t) => sum + t.budget_total, 0);
   const topSignings = [...sold].sort((a, b) => (b.sale_price || 0) - (a.sale_price || 0)).slice(0, 5);

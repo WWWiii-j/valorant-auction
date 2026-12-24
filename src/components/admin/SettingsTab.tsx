@@ -315,6 +315,10 @@ export default function SettingsTab({ state, service, refresh }: {
 
         <div className="mt-5 flex flex-wrap gap-6">
           <label className="flex items-center gap-2 text-xs text-[#D7D7D7]/80">
+            <input type="checkbox" checked={form.is_public} onChange={(e) => setForm({ ...form, is_public: e.target.checked })} />
+            Let everyone see the live auction, teams, and players
+          </label>
+          <label className="flex items-center gap-2 text-xs text-[#D7D7D7]/80">
             <input type="checkbox" checked={form.allow_leader_bids} onChange={(e) => setForm({ ...form, allow_leader_bids: e.target.checked })} />
             Allow team leaders to place live bids
           </label>
