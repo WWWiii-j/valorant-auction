@@ -614,25 +614,25 @@ export default function LiveAuctionPage() {
           {viewer?.role === 'admin' && (
             <div className="flex items-center gap-2">
               {isAdminDemo && demoRunning && (
-                <button
-                  type="button"
-                  onClick={() => { void handlePauseResumeDemo(); }}
-                  className={styles.topActionBtn}
-                >
-                  {demoPaused ? <Play size={13} /> : <Pause size={13} />}
-                  <span>{demoPaused ? 'Resume Demo' : 'Pause Demo'}</span>
-                </button>
-              )}
-              {isAdminDemo && (
-                <button
-                  type="button"
-                  onClick={() => { void handleToggleDemo(); }}
-                  className={demoRunning ? styles.ctaBtn : styles.topActionBtn}
-                  style={demoRunning ? { minHeight: 36, padding: '0 14px', fontSize: 11 } : undefined}
-                >
-                  {demoRunning ? <XCircle size={13} /> : <Play size={13} />}
-                  <span>{demoRunning ? 'Exit Demo' : 'Run Demo Auction'}</span>
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={() => { void handlePauseResumeDemo(); }}
+                    className={styles.topActionBtn}
+                  >
+                    {demoPaused ? <Play size={13} /> : <Pause size={13} />}
+                    <span>{demoPaused ? 'Resume Demo' : 'Pause Demo'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { void handleToggleDemo(); }}
+                    className={styles.ctaBtn}
+                    style={{ minHeight: 36, padding: '0 14px', fontSize: 11 }}
+                  >
+                    <XCircle size={13} />
+                    <span>Exit Demo</span>
+                  </button>
+                </>
               )}
               <Link to="/admin" className={styles.topActionBtn}>
                 <ShieldCheck size={14} /> Admin Desk
