@@ -1,9 +1,9 @@
 import { useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
-  ArrowDown, ArrowUp, Download, Edit2, EyeOff, ImagePlus, Plus, RotateCcw,
+  ArrowDown, ArrowUp, Crown, Download, Edit2, EyeOff, ImagePlus, Plus, RotateCcw,
   Search, Shuffle, Trash2, Upload, UserCheck,
 } from 'lucide-react';
-import type { AdminState, AuctionPlayerView, PlayerInput, PlayerRole } from '../../types';
+import type { AdminState, AuctionPlayerView, LeaderStatus, LeaderView, PlayerInput, PlayerRole } from '../../types';
 import { basePriceForRank, ROLE_LABELS, ROLE_ORDER } from '../../types';
 import type { AppService } from '../../lib/service';
 import { PlayerAvatar } from '../Brand';
@@ -56,6 +56,25 @@ function readImageAsDataUrl(file: File): Promise<string> {
   });
 }
 
+function normalizeKey(value: string | null | undefined): string {
+  return (value || '').trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+function findMatchingLeader(entry: AuctionPlayerView, leaders: LeaderView[]): LeaderView | null {
+  const email = normalizeKey(entry.player.contact_email);
+  if (email) {
+    const byEmail = leaders.find((l) => normalizeKey(l.email) === email);
+    if (byEmail) return byEmail;
+  }
+  const names = [entry.player.ign, entry.player.ign.split('#')[0], entry.player.full_name]
+    .map(normalizeKey)
+    .filter(Boolean);
+  return leaders.find((l) => {
+    const leaderKeys = [l.ign, l.ign?.split('#')[0], l.display_name].map(normalizeKey).filter(Boolean);
+    return names.some((n) => leaderKeys.includes(n));
+  }) ?? null;
+}
+
 export default function PlayersTab({ state, service, refresh }: {
   state: AdminState;
   service: AppService;
@@ -78,6 +97,13 @@ export default function PlayersTab({ state, service, refresh }: {
   const [assignTeamId, setAssignTeamId] = useState(state.teams[0]?.id || '');
   const [assignPrice, setAssignPrice] = useState('50');
   const [assignReason, setAssignReason] = useState('');
+
+  const [leaderEntry, setLeaderEntry] = useState<AuctionPlayerView | null>(null);
+  const [leaderTeamId, setLeaderTeamId] = useState('');
+  const [leaderEmail, setLeaderEmail] = useState('');
+  const [leaderPassword, setLeaderPassword] = useState('');
+  const [leaderStatus, setLeaderStatus] = useState<LeaderStatus>('active');
+  const [leaderWithdraw, setLeaderWithdraw] = useState(true);
 
   const [deleteTarget, setDeleteTarget] = useState<AuctionPlayerView | null>(null);
   const [clearAllOpen, setClearAllOpen] = useState(false);
@@ -158,6 +184,63 @@ export default function PlayersTab({ state, service, refresh }: {
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Image upload failed.');
     }
+  };
+
+  const openMakeLeader = (entry: AuctionPlayerView) => {
+    const existing = findMatchingLeader(entry, state.leaders);
+    const defaultTeamId = existing?.team_id
+      || entry.team_id
+      || state.teams.find((t) => t.is_active)?.id
+      || state.teams[0]?.id
+      || '';
+    setLeaderEntry(entry);
+    setLeaderTeamId(defaultTeamId);
+    setLeaderEmail(existing?.email || entry.player.contact_email || '');
+    setLeaderPassword('');
+    setLeaderStatus(existing?.status || 'active');
+    setLeaderWithdraw(!existing && entry.pool_status === 'pending');
+  };
+
+  const matchedLeaderForModal = leaderEntry ? findMatchingLeader(leaderEntry, state.leaders) : null;
+  const minPasswordLen = state.mode === 'supabase' ? 10 : 6;
+
+  const handleMakeLeader = (e: FormEvent) => {
+    e.preventDefault();
+    if (!leaderEntry) return;
+    const p = leaderEntry.player;
+    const existing = findMatchingLeader(leaderEntry, state.leaders);
+    const team = leaderTeamId ? state.teams.find((t) => t.id === leaderTeamId) : null;
+    const toastMsg = existing
+      ? `Updated leader profile for ${p.ign}${team ? ` (${team.short_name})` : ''}`
+      : `${p.ign} is now a leader${team ? ` of ${team.name}` : ''}`;
+
+    void run(toastMsg, async () => {
+      await service.saveLeader({
+        id: existing?.id,
+        email: leaderEmail.trim().toLowerCase(),
+        display_name: p.full_name || p.ign,
+        phone: p.contact_phone || existing?.phone || '',
+        college: p.college || existing?.college || '',
+        photo_url: p.photo_url ?? existing?.photo_url ?? null,
+        ign: p.ign,
+        role: p.role,
+        secondary_role: p.secondary_role,
+        rank: p.rank,
+        peak_rank: p.peak_rank || '',
+        main_agents: p.main_agents || [],
+        kd: p.kd ?? null,
+        tracker_url: p.tracker_url ?? null,
+        bio: p.bio || '',
+        status: leaderStatus,
+        team_id: leaderTeamId || null,
+        password: leaderPassword || undefined,
+      });
+      if (leaderWithdraw && leaderEntry.pool_status === 'pending') {
+        await service.updatePoolEntry(leaderEntry.id, { pool_status: 'withdrawn' });
+      }
+      setLeaderEntry(null);
+      setLeaderPassword('');
+    });
   };
 
   const handleCsvFileUpload = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -263,6 +346,8 @@ export default function PlayersTab({ state, service, refresh }: {
               )}
               {filtered.map((entry) => {
                 const team = entry.team_id ? state.teams.find((t) => t.id === entry.team_id) : null;
+                const matchedLeader = findMatchingLeader(entry, state.leaders);
+                const leaderTeam = matchedLeader?.team_id ? state.teams.find((t) => t.id === matchedLeader.team_id) : null;
                 return (
                   <tr key={entry.id} className="hover:bg-[#26211F]/55">
                     <td className="px-4 py-3 font-pixel text-[10px] text-[#D7D7D7]/50">{entry.lot_order}</td>
@@ -270,7 +355,17 @@ export default function PlayersTab({ state, service, refresh }: {
                       <div className="flex items-center gap-2.5">
                         <PlayerAvatar name={entry.player.ign} photoUrl={entry.player.photo_url} size="xs" role={entry.player.role} />
                         <div>
-                          <div className="font-bold text-[#D7D7D7]">{entry.player.ign}</div>
+                          <div className="flex flex-wrap items-center gap-1.5 font-bold text-[#D7D7D7]">
+                            <span>{entry.player.ign}</span>
+                            {matchedLeader && (
+                              <span
+                                className="inline-flex items-center gap-1 rounded border border-[#F28316]/45 bg-[#E15F03]/15 px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wider text-[#F28316]"
+                                title={leaderTeam ? `Leader of ${leaderTeam.name}` : 'Team leader'}
+                              >
+                                <Crown size={9} /> {leaderTeam ? leaderTeam.short_name : 'Leader'}
+                              </span>
+                            )}
+                          </div>
                           <div className="text-[11px] text-[#D7D7D7]/50">
                             {[entry.player.full_name, entry.player.college].filter(Boolean).join(' · ')}
                           </div>
@@ -382,6 +477,19 @@ export default function PlayersTab({ state, service, refresh }: {
                             <UserCheck size={13} />
                           </button>
                         )}
+                        <button
+                          type="button"
+                          disabled={busy}
+                          title={matchedLeader ? 'Update team leader assignment & sync stats' : 'Make team leader'}
+                          className={`rounded-lg border p-1.5 transition-colors ${
+                            matchedLeader
+                              ? 'border-[#F28316]/60 bg-[#E15F03]/25 text-[#F28316] hover:bg-[#E15F03]/35'
+                              : 'border-[#D7D7D7]/15 bg-[#26211F]/60 text-[#F28316]/85 hover:border-[#F28316]/50 hover:bg-[#E15F03]/15'
+                          }`}
+                          onClick={() => openMakeLeader(entry)}
+                        >
+                          <Crown size={13} />
+                        </button>
                         <button
                           type="button"
                           disabled={busy}
@@ -697,6 +805,122 @@ export default function PlayersTab({ state, service, refresh }: {
             <input className="field" placeholder="e.g. Direct replacement signing" value={assignReason} onChange={(e) => setAssignReason(e.target.value)} />
           </div>
         </div>
+      </Modal>
+
+      {/* Make Team Leader Modal */}
+      <Modal
+        open={Boolean(leaderEntry)}
+        onClose={() => setLeaderEntry(null)}
+        title={leaderEntry
+          ? (matchedLeaderForModal ? `Update Leader · ${leaderEntry.player.ign}` : `Make ${leaderEntry.player.ign} a Team Leader`)
+          : 'Make Team Leader'}
+        subtitle="Creates or updates the leader account and copies this player's stats, agents, K/D, bio, photo, and Tracker.gg link."
+        size="md"
+      >
+        {leaderEntry && (
+          <form onSubmit={handleMakeLeader} className="space-y-4">
+            <div className="flex items-center gap-3 rounded-2xl border border-[#D7D7D7]/10 bg-[#26211F]/55 p-3.5">
+              <PlayerAvatar
+                name={leaderEntry.player.ign}
+                photoUrl={leaderEntry.player.photo_url}
+                size="md"
+                role={leaderEntry.player.role}
+              />
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="font-bold text-[#D7D7D7]">{leaderEntry.player.ign}</span>
+                  <span className="chip !text-[9px]">{ROLE_LABELS[leaderEntry.player.role]}</span>
+                  <span className="chip !text-[9px]">{leaderEntry.player.rank}</span>
+                </div>
+                <div className="mt-1 truncate text-xs text-[#D7D7D7]/60">
+                  {leaderEntry.player.full_name}
+                  {leaderEntry.player.kd != null ? ` · ${leaderEntry.player.kd.toFixed(2)} K/D` : ''}
+                  {leaderEntry.player.tracker_url ? ' · Tracker linked' : ''}
+                </div>
+              </div>
+            </div>
+
+            {matchedLeaderForModal && (
+              <div className="rounded-xl border border-[#F28316]/35 bg-[#E15F03]/10 px-3.5 py-2.5 text-xs text-[#F28316]">
+                Already linked to leader account <span className="font-mono">{matchedLeaderForModal.email}</span>. Saving will update their team, status, and sync all player stats.
+              </div>
+            )}
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-[10px] font-extrabold uppercase tracking-wider text-[#D7D7D7]/65">Team</label>
+                <select className="field" value={leaderTeamId} onChange={(e) => setLeaderTeamId(e.target.value)}>
+                  <option value="">Unassigned</option>
+                  {state.teams.map((t) => (
+                    <option key={t.id} value={t.id}>{t.name} ({t.short_name})</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-[10px] font-extrabold uppercase tracking-wider text-[#D7D7D7]/65">Status</label>
+                <select className="field" value={leaderStatus} onChange={(e) => setLeaderStatus(e.target.value as LeaderStatus)}>
+                  <option value="active">Active</option>
+                  <option value="invited">Invited</option>
+                  <option value="suspended">Suspended</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-[10px] font-extrabold uppercase tracking-wider text-[#D7D7D7]/65">Leader Login Email *</label>
+              <input
+                type="email"
+                className="field"
+                required
+                placeholder="captain@example.com"
+                value={leaderEmail}
+                onChange={(e) => setLeaderEmail(e.target.value)}
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-[10px] font-extrabold uppercase tracking-wider text-[#D7D7D7]/65">
+                {matchedLeaderForModal
+                  ? `New Password (optional, min ${minPasswordLen} chars)`
+                  : `Temporary Password * (min ${minPasswordLen} chars)`}
+              </label>
+              <input
+                type="password"
+                className="field"
+                required={!matchedLeaderForModal}
+                minLength={minPasswordLen}
+                placeholder={matchedLeaderForModal ? 'Leave blank to keep existing password' : `Enter password (${minPasswordLen}+ characters)`}
+                value={leaderPassword}
+                onChange={(e) => setLeaderPassword(e.target.value)}
+              />
+            </div>
+
+            {leaderEntry.pool_status === 'pending' && (
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[#D7D7D7]/10 bg-[#14110F]/55 px-3.5 py-2.5 text-xs text-[#D7D7D7]/80">
+                <input
+                  type="checkbox"
+                  className="mt-0.5 accent-[#E15F03]"
+                  checked={leaderWithdraw}
+                  onChange={(e) => setLeaderWithdraw(e.target.checked)}
+                />
+                <span>
+                  <strong className="text-[#D7D7D7]">Withdraw from auction queue</strong>
+                  <span className="mt-0.5 block text-[11px] text-[#D7D7D7]/55">
+                    Recommended so this player isn&apos;t put up for bidding after becoming a team captain.
+                  </span>
+                </span>
+              </label>
+            )}
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" className="btn-ghost" onClick={() => setLeaderEntry(null)}>Cancel</button>
+              <button type="submit" disabled={busy} className="btn-primary">
+                <Crown size={14} />
+                {busy ? 'Saving…' : matchedLeaderForModal ? 'Update Leader' : 'Make Team Leader'}
+              </button>
+            </div>
+          </form>
+        )}
       </Modal>
 
       {/* Delete Confirm */}

@@ -175,7 +175,7 @@ export class SupabaseService implements AppService {
       this.client.rpc('get_server_time'),
       this.client.from('teams').select('*').eq('auction_id', auction.id).order('sort_order'),
       this.client.from('auction_players').select(`*, player:players(${PUBLIC_PLAYER_COLS})`).eq('auction_id', auction.id).order('lot_order'),
-      this.client.from('leaders').select('id, display_name, college, photo_url, team_id, status').eq('status', 'active').not('team_id', 'is', null),
+      this.client.from('leaders').select('id, display_name, college, photo_url, ign, role, secondary_role, rank, peak_rank, main_agents, kd, tracker_url, bio, team_id, status').eq('status', 'active').not('team_id', 'is', null),
       this.client.from('lots').select('*').eq('auction_id', auction.id).order('lot_number', { ascending: false }).limit(12),
       this.client.from('activity_events').select('*').eq('auction_id', auction.id).order('created_at', { ascending: false }).limit(80),
       this.getViewer(),
@@ -520,6 +520,15 @@ export class SupabaseService implements AppService {
         display_name: input.display_name.trim(),
         phone: input.phone.trim(),
         college: input.college.trim(),
+        ign: input.ign?.trim() || null,
+        role: input.role || null,
+        secondary_role: input.secondary_role || null,
+        rank: (input.rank || '').trim(),
+        peak_rank: (input.peak_rank || '').trim(),
+        main_agents: input.main_agents ? input.main_agents.map((a) => a.trim()).filter(Boolean) : [],
+        kd: input.kd != null && Number.isFinite(Number(input.kd)) ? Number(input.kd) : null,
+        tracker_url: normalizeTrackerUrl(input.tracker_url),
+        bio: (input.bio || '').trim(),
         status: input.status,
         team_id: input.team_id,
       };
@@ -534,6 +543,15 @@ export class SupabaseService implements AppService {
         phone: input.phone.trim(),
         college: input.college.trim(),
         photo_url: cleanPhoto ?? null,
+        ign: input.ign?.trim() || null,
+        role: input.role || null,
+        secondary_role: input.secondary_role || null,
+        rank: (input.rank || '').trim(),
+        peak_rank: (input.peak_rank || '').trim(),
+        main_agents: input.main_agents ? input.main_agents.map((a) => a.trim()).filter(Boolean) : [],
+        kd: input.kd != null && Number.isFinite(Number(input.kd)) ? Number(input.kd) : null,
+        tracker_url: normalizeTrackerUrl(input.tracker_url),
+        bio: (input.bio || '').trim(),
         status: input.status,
         team_id: input.team_id,
         ...(linkedUserId ? { user_id: linkedUserId } : {}),
@@ -566,12 +584,25 @@ export class SupabaseService implements AppService {
         password = generateSecurePassword(16);
         onGeneratedPassword?.({ email, display_name: displayName, password });
       }
+      const roleKey = (row.role || '').trim().toLowerCase();
+      const role = ROLE_ORDER.includes(roleKey as PlayerInput['role']) ? (roleKey as PlayerInput['role']) : null;
+      const secKey = (row.secondary_role || '').trim().toLowerCase();
+      const secondary_role = ROLE_ORDER.includes(secKey as PlayerInput['role']) ? (secKey as PlayerInput['role']) : null;
       await this.saveLeader({
         email,
         display_name: displayName,
         phone: row.phone?.trim() || '',
         college: row.college?.trim() || '',
         photo_url: validateImageUrl(row.photo_url, `Photo URL for ${displayName}`),
+        ign: row.ign?.trim() || null,
+        role,
+        secondary_role,
+        rank: (row.rank || '').trim(),
+        peak_rank: (row.peak_rank || '').trim(),
+        main_agents: row.main_agents ? row.main_agents.split(/[;,/|]/).map((s) => s.trim()).filter(Boolean) : [],
+        kd: row.kd != null && Number.isFinite(Number(row.kd)) ? Number(row.kd) : null,
+        tracker_url: row.tracker_url?.trim() || null,
+        bio: (row.bio || '').trim(),
         status: row.status || 'active',
         team_id: matchedTeam?.id || null,
         password,

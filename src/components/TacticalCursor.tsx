@@ -27,9 +27,7 @@ const CursorContext = createContext<{
 
 function hasFinePointer(): boolean {
   if (typeof window === 'undefined') return false;
-  const fine = window.matchMedia?.('(pointer: fine)').matches;
-  const anyFine = window.matchMedia?.('(any-pointer: fine)').matches;
-  return Boolean(fine || anyFine);
+  return Boolean(window.matchMedia?.('(pointer: fine)').matches);
 }
 
 function isTextInputTarget(el: Element | null): boolean {
@@ -66,21 +64,14 @@ export function CursorProvider({ children }: { children: ReactNode }) {
   });
 
   useEffect(() => {
-    const mqs = ['(pointer: coarse)', '(pointer: fine)', '(any-pointer: fine)']
+    const mqs = ['(pointer: coarse)', '(pointer: fine)']
       .map((query) => window.matchMedia?.(query))
       .filter((mq): mq is MediaQueryList => Boolean(mq));
     const update = () => setSupported(hasFinePointer());
     update();
     for (const mq of mqs) mq.addEventListener?.('change', update);
-    const onPointer = (e: PointerEvent) => {
-      if (e.pointerType === 'mouse' || e.pointerType === 'pen') setSupported(true);
-    };
-    window.addEventListener('pointermove', onPointer, { passive: true });
-    window.addEventListener('pointerdown', onPointer, { passive: true });
     return () => {
       for (const mq of mqs) mq.removeEventListener?.('change', update);
-      window.removeEventListener('pointermove', onPointer);
-      window.removeEventListener('pointerdown', onPointer);
     };
   }, []);
 
@@ -185,8 +176,16 @@ function TacticalCursorOverlay({ style }: { style: Exclude<CursorStyle, 'system'
       magnetCache = next;
     };
 
+    let isScrolling = false;
+    let scrollIdleTimer = 0;
+
     const markMagnetDirty = () => {
       magnetCacheDirty = true;
+      isScrolling = true;
+      window.clearTimeout(scrollIdleTimer);
+      scrollIdleTimer = window.setTimeout(() => {
+        isScrolling = false;
+      }, 120);
     };
 
     const onResize = () => {
@@ -245,7 +244,13 @@ function TacticalCursorOverlay({ style }: { style: Exclude<CursorStyle, 'system'
     };
 
     const onPointerMove = (e: PointerEvent) => {
-      if (e.pointerType && e.pointerType !== 'mouse' && e.pointerType !== 'pen') return;
+      if (e.pointerType && e.pointerType !== 'mouse' && e.pointerType !== 'pen') {
+        if (visible) {
+          visible = false;
+          syncPointerAttrs();
+        }
+        return;
+      }
       x = e.clientX;
       y = e.clientY;
       visible = true;
@@ -269,7 +274,13 @@ function TacticalCursorOverlay({ style }: { style: Exclude<CursorStyle, 'system'
     };
 
     const onPointerDown = (e: PointerEvent) => {
-      if (e.pointerType && e.pointerType !== 'mouse' && e.pointerType !== 'pen') return;
+      if (e.pointerType && e.pointerType !== 'mouse' && e.pointerType !== 'pen') {
+        if (visible) {
+          visible = false;
+          syncPointerAttrs();
+        }
+        return;
+      }
       lastTarget = null;
       if (isText || isDisabled || reducedMotion) return;
       burstTimer = 0.18;
@@ -311,8 +322,8 @@ function TacticalCursorOverlay({ style }: { style: Exclude<CursorStyle, 'system'
           let targetBtnY = 0;
           let matchedEl: HTMLElement | null = null;
 
-          if (visible && !isText && !isDisabled) {
-            if (magnetCacheDirty || now - lastCacheTime > 350) {
+          if (visible && !isText && !isDisabled && !isScrolling) {
+            if (magnetCacheDirty || now - lastCacheTime > 600) {
               refreshMagnetCache(now);
             }
 
@@ -455,6 +466,7 @@ function TacticalCursorOverlay({ style }: { style: Exclude<CursorStyle, 'system'
         });
 
     return () => {
+      window.clearTimeout(scrollIdleTimer);
       document.documentElement.classList.remove('tactical-cursor-active');
       unsubscribe();
       window.removeEventListener('pointermove', onPointerMove);

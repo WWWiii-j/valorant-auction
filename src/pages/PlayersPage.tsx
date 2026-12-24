@@ -1,25 +1,32 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import {
-  ChevronRight, Crosshair, Radio, Search, Shield, Sparkles, User, Users, Zap,
-} from 'lucide-react';
+import { ArrowUpRight, ChevronRight, Search, Users } from 'lucide-react';
 import { useAuction } from '../contexts/AuctionContext';
-import { PlayerAvatar, TeamLogo } from '../components/Brand';
-import { EmptyState, LoadingBlock, Modal, StatusPill, TrackerButton } from '../components/common';
+import { LoadingBlock } from '../components/common';
+import { TabularNumber } from '../components/TabularNumber';
+import { BroadcastAvatar, HudPageShell } from '../components/hud/TacticalHud';
+import { BroadcastTrackerLink, PlayerDetailModal } from '../components/hud/PlayerDetailModal';
+import pageStyles from '../components/hud/HudPages.module.css';
 import { ROLE_LABELS, ROLE_ORDER, type AuctionPlayerView, type PlayerRole, type PoolStatus } from '../types';
-import { formatMoney } from '../lib/format';
+import { cn, formatMoney } from '../lib/format';
 import { parseRank } from '../lib/ranks';
 import { isValidTrackerUrl } from '../lib/tracker';
 
 type SortKey = 'lot_order' | 'base_desc' | 'price_desc' | 'ign_asc';
 
-const ROLE_STYLES: Record<PlayerRole, { badge: string; icon: typeof Crosshair }> = {
-  duelist: { badge: 'border-[#FF4655]/45 bg-[#FF4655]/15 text-[#FF7A85]', icon: Crosshair },
-  controller: { badge: 'border-[#38BDF8]/40 bg-[#38BDF8]/12 text-[#7DD3FC]', icon: Radio },
-  initiator: { badge: 'border-[#FF7A00]/45 bg-[#FF7A00]/15 text-[#FFA94D]', icon: Zap },
-  sentinel: { badge: 'border-[#34D399]/40 bg-[#34D399]/12 text-[#6EE7B7]', icon: Shield },
-  flex: { badge: 'border-[#C084FC]/40 bg-[#C084FC]/12 text-[#D8B4FE]', icon: Sparkles },
-};
+function statusChipClass(status: PoolStatus): string {
+  if (status === 'active') return cn(pageStyles.chip, pageStyles.chipRed);
+  if (status === 'sold') return cn(pageStyles.chip, pageStyles.chipSold);
+  if (status === 'unsold') return cn(pageStyles.chip, pageStyles.chipUnsold);
+  return pageStyles.chip;
+}
+
+function statusHeading(status: PoolStatus): string {
+  if (status === 'active') return 'LIVE ON BLOCK';
+  if (status === 'sold') return 'SIGNED';
+  if (status === 'unsold') return 'UNSOLD';
+  return 'IN QUEUE';
+}
 
 export default function PlayersPage() {
   const { state, loading } = useAuction();
@@ -34,6 +41,7 @@ export default function PlayersPage() {
   const auction = state?.auction;
   const teams = state?.teams || [];
   const pool = state?.pool || [];
+  const teamById = useMemo(() => new Map(teams.map((t) => [t.id, t])), [teams]);
 
   useEffect(() => {
     if (!requestedPlayerId) return;
@@ -80,338 +88,250 @@ export default function PlayersPage() {
 
   if (loading && !state) return <LoadingBlock label="Loading player pool…" />;
 
-  const selectedTeam = selected?.team_id ? teams.find((t) => t.id === selected.team_id) : null;
-  const selectedRank = selected ? parseRank(selected.player.rank) : null;
+  const selectedTeam = selected?.team_id ? teamById.get(selected.team_id) ?? null : null;
 
   return (
-    <div className="page-enter relative min-h-screen overflow-hidden bg-[#14110F]">
-      {/* Tactical micro-grid & warm glow backdrop */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 opacity-30"
-        style={{
-          backgroundImage:
-            'linear-gradient(to right, rgba(215,215,215,0.04) 1px, transparent 1px), linear-gradient(to bottom, rgba(215,215,215,0.04) 1px, transparent 1px)',
-          backgroundSize: '28px 28px',
-        }}
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -top-32 left-1/2 h-[28rem] w-[52rem] -translate-x-1/2 rounded-full opacity-20 blur-3xl"
-        style={{ background: 'radial-gradient(circle, rgba(225,95,3,0.45), rgba(242,131,22,0.22) 45%, transparent 72%)' }}
-      />
-
-      <div className="relative mx-auto max-w-[1440px] px-4 py-10 sm:px-6 sm:py-12 lg:px-8">
-        {/* Header with angular chevron accents */}
-        <div className="relative border-l-2 border-[#E15F03] pl-4 sm:pl-5">
-          <div className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.24em] text-[#F28316]">
-            <ChevronRight size={13} className="text-[#E15F03]" />
-            <ChevronRight size={13} className="-ml-2.5 text-[#F28316]" />
+    <HudPageShell>
+      {/* Header */}
+      <div className={pageStyles.headerBlock}>
+        <div className={pageStyles.headerLead}>
+          <div className={pageStyles.headerEyebrow}>
+            <ChevronRight size={12} />
+            <ChevronRight size={12} className="-ml-2.5 opacity-70" />
             <span>Draft Pool</span>
           </div>
-          <h1 className="mt-1.5 flex items-center gap-2 font-pixel text-3xl uppercase tracking-tight text-[#D7D7D7] sm:text-4xl">
-            <span>The Players</span>
-            <span className="hidden text-[#E15F03] sm:inline">//</span>
+          <h1 className={pageStyles.headerTitle}>
+            The Players
+            <span className={pageStyles.headerSlash} aria-hidden="true">//</span>
           </h1>
-          <p className="mt-2 max-w-2xl text-sm text-[#D7D7D7]/70">
+          <p className={pageStyles.headerSub}>
             Everyone in the draft: who&apos;s up now, what they start at and where they ended up.
           </p>
         </div>
 
-        {/* Quick counts */}
-        <div className="mt-7 flex flex-wrap gap-2">
-          {([
-            ['all', `All (${counts.all})`],
-            ['pending', `In Queue (${counts.pending})`],
-            ['active', `On Block (${counts.active})`],
-            ['sold', `Sold (${counts.sold})`],
-            ['unsold', `Unsold (${counts.unsold})`],
-          ] as const).map(([key, label]) => {
-            const active = statusFilter === key;
+        <span className={pageStyles.countChip}>
+          {filtered.length}/{pool.length} Shown
+        </span>
+      </div>
+
+      {/* Quick counts / Status filter */}
+      <div className={pageStyles.filterRow}>
+        {([
+          ['all', `All (${counts.all})`],
+          ['pending', `In Queue (${counts.pending})`],
+          ['active', `On Block (${counts.active})`],
+          ['sold', `Sold (${counts.sold})`],
+          ['unsold', `Unsold (${counts.unsold})`],
+        ] as const).map(([key, label]) => {
+          const active = statusFilter === key;
+          return (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setStatusFilter(key)}
+              className={cn(pageStyles.filterBtn, active && pageStyles.filterBtnActive)}
+            >
+              {label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Filters */}
+      <div className={pageStyles.controlsGrid}>
+        <div className={pageStyles.searchWrap}>
+          <Search size={15} className={pageStyles.searchIcon} />
+          <input
+            type="text"
+            className={cn(pageStyles.field, pageStyles.fieldSearch)}
+            placeholder="Search IGN, name, college or rank…"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </div>
+        <select
+          className={pageStyles.field}
+          value={roleFilter}
+          onChange={(e) => setRoleFilter(e.target.value as 'all' | PlayerRole)}
+        >
+          <option value="all">All roles</option>
+          {ROLE_ORDER.map((r) => (
+            <option key={r} value={r}>{ROLE_LABELS[r]}</option>
+          ))}
+        </select>
+        <select
+          className={pageStyles.field}
+          value={sort}
+          onChange={(e) => setSort(e.target.value as SortKey)}
+        >
+          <option value="lot_order">Sort: Queue order</option>
+          <option value="base_desc">Sort: Highest base</option>
+          <option value="price_desc">Sort: Highest sold</option>
+          <option value="ign_asc">Sort: IGN A–Z</option>
+        </select>
+      </div>
+
+      {/* Grid */}
+      {filtered.length === 0 ? (
+        <div className={cn(pageStyles.emptyBox, 'mt-8')}>
+          <span className={pageStyles.emptyIcon}><Users size={22} /></span>
+          <div className={pageStyles.emptyTitle}>No matching players</div>
+          <p className={pageStyles.emptyText}>Try a different search, or loosen the filters.</p>
+        </div>
+      ) : (
+        <div className={pageStyles.cardGrid}>
+          {filtered.map((entry) => {
+            const team = entry.team_id ? teamById.get(entry.team_id) ?? null : null;
+            const rank = parseRank(entry.player.rank);
+            const isActive = entry.pool_status === 'active';
+            const isSold = entry.pool_status === 'sold';
+            const lotNum = String(entry.lot_order).padStart(2, '0');
+
             return (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setStatusFilter(key)}
-                className={`relative rounded-lg border px-4 py-2 text-[11px] font-extrabold uppercase tracking-[0.1em] transition-all ${
-                  active
-                    ? 'border-[#F28316] bg-gradient-to-r from-[#E15F03] to-[#F28316] text-[#14110F] shadow-[0_0_22px_rgba(225,95,3,0.42)]'
-                    : 'border-[#D7D7D7]/15 bg-[#26211F]/65 text-[#D7D7D7]/80 hover:border-[#F28316]/45 hover:text-[#D7D7D7]'
-                }`}
+              <div
+                key={entry.id}
+                role="button"
+                tabIndex={0}
+                data-cursor="blade"
+                onClick={() => setSelected(entry)}
+                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelected(entry); } }}
+                className={cn(pageStyles.cardInteractive, pageStyles.cardStretch, pageStyles.cardGridItem)}
               >
-                {label}
-              </button>
+                <article
+                  className={cn(
+                    pageStyles.card,
+                    isActive && pageStyles.cardAccentTop,
+                    isSold && pageStyles.cardAccentSold,
+                  )}
+                >
+                  {/* Broadcast header strip */}
+                  <div className={pageStyles.cardHeaderBand}>
+                    <span className={pageStyles.cardHeaderLeft}>
+                      <span
+                        className={cn(
+                          pageStyles.cardHeaderDot,
+                          isActive && pageStyles.cardHeaderDotLive,
+                          isSold && pageStyles.cardHeaderDotSold,
+                        )}
+                      />
+                      <span>{statusHeading(entry.pool_status)}</span>
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <span className={statusChipClass(entry.pool_status)}>
+                        {isActive ? 'LIVE' : entry.pool_status === 'pending' ? 'QUEUE' : entry.pool_status}
+                      </span>
+                      <span className={cn(pageStyles.cardLot, isActive && pageStyles.cardLotLive, isSold && pageStyles.cardLotSold)}>
+                        LOT {lotNum}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Card body with watermark & hero identity */}
+                  <div className={pageStyles.cardBody}>
+                    <span className={pageStyles.cardWatermark} aria-hidden="true">{lotNum}</span>
+
+                    <div className={pageStyles.heroRow}>
+                      <BroadcastAvatar
+                        name={entry.player.ign}
+                        photoUrl={entry.player.photo_url}
+                      />
+                      <div className={pageStyles.heroIdentity}>
+                        <div className={pageStyles.cardIgn}>{entry.player.ign}</div>
+                        <div className={pageStyles.cardRealName}>{entry.player.full_name}</div>
+                        <div className={pageStyles.heroRoleLine}>
+                          <span className={pageStyles.chip}>
+                            {ROLE_LABELS[entry.player.role]}
+                            {entry.player.secondary_role ? ` / ${ROLE_LABELS[entry.player.secondary_role]}` : ''}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Agents row */}
+                    {entry.player.main_agents && entry.player.main_agents.length > 0 && (
+                      <div className="relative z-[1] mb-3.5 flex flex-wrap gap-1.5">
+                        {entry.player.main_agents.slice(0, 3).map((agent) => (
+                          <span key={agent} className={pageStyles.chip}>{agent}</span>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* 3-column broadcast stat strip */}
+                    <div className={pageStyles.statStrip}>
+                      <div className={pageStyles.statCell}>
+                        <span className={pageStyles.statLabel}>Rank</span>
+                        <span className={cn(pageStyles.statValue, 'inline-flex items-center gap-1.5')}>
+                          {rank.iconPath && (
+                            <img src={rank.iconPath} alt="" className="h-4 w-4 shrink-0 object-contain" loading="lazy" />
+                          )}
+                          <span className="truncate">{rank.label}</span>
+                        </span>
+                      </div>
+                      <div className={pageStyles.statCell}>
+                        <span className={pageStyles.statLabel}>K/D</span>
+                        <span className={pageStyles.statValue}>
+                          {entry.player.kd != null ? entry.player.kd.toFixed(2) : '—'}
+                        </span>
+                      </div>
+                      <div className={cn(pageStyles.statCell, pageStyles.statCellRight)}>
+                        <span className={pageStyles.statLabel}>{isSold ? 'Sold' : 'Base'}</span>
+                        <span
+                          className={cn(
+                            pageStyles.statValue,
+                            pageStyles.statValueLg,
+                            isSold && pageStyles.statValueSold,
+                            isActive && pageStyles.statValueAccent,
+                          )}
+                        >
+                          <TabularNumber value={formatMoney(isSold ? entry.sale_price : entry.base_price, auction)} />
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Footer strip */}
+                  <div className={pageStyles.cardFooter}>
+                    <div className="flex min-w-0 items-center gap-2">
+                      {isValidTrackerUrl(entry.player.tracker_url) ? (
+                        <BroadcastTrackerLink
+                          url={entry.player.tracker_url}
+                          onClick={(e) => e.stopPropagation()}
+                        />
+                      ) : team ? (
+                        <span className={pageStyles.cardTeamPill}>
+                          <span className={pageStyles.cardTeamBar} style={{ backgroundColor: team.primary_color }} />
+                          <span className="truncate">{team.short_name}</span>
+                        </span>
+                      ) : (
+                        <span className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#8a949e]">
+                          No tracker
+                        </span>
+                      )}
+                      {isValidTrackerUrl(entry.player.tracker_url) && team && (
+                        <span className={pageStyles.cardTeamPill}>
+                          <span className={pageStyles.cardTeamBar} style={{ backgroundColor: team.primary_color }} />
+                          <span className="truncate">{team.short_name}</span>
+                        </span>
+                      )}
+                    </div>
+                    <span className={pageStyles.viewHint}>
+                      Inspect <ArrowUpRight size={12} />
+                    </span>
+                  </div>
+                </article>
+              </div>
             );
           })}
         </div>
+      )}
 
-        {/* Filters */}
-        <div className="mt-5 grid gap-3 sm:grid-cols-[1fr_190px_200px]">
-          <div className="relative">
-            <Search size={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#F28316]" />
-            <input
-              type="text"
-              className="field !pl-10"
-              placeholder="Search IGN, name, college or rank…"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-          </div>
-          <select
-            className="field"
-            value={roleFilter}
-            onChange={(e) => setRoleFilter(e.target.value as 'all' | PlayerRole)}
-          >
-            <option value="all">All roles</option>
-            {ROLE_ORDER.map((r) => (
-              <option key={r} value={r}>{ROLE_LABELS[r]}</option>
-            ))}
-          </select>
-          <select
-            className="field"
-            value={sort}
-            onChange={(e) => setSort(e.target.value as SortKey)}
-          >
-            <option value="lot_order">Sort: Queue order</option>
-            <option value="base_desc">Sort: Highest base</option>
-            <option value="price_desc">Sort: Highest sold</option>
-            <option value="ign_asc">Sort: IGN A–Z</option>
-          </select>
-        </div>
-
-        {/* Grid */}
-        {filtered.length === 0 ? (
-          <div className="mt-8">
-            <EmptyState icon={<Users size={22} />} title="No matching players">
-              Try a different search, or loosen the filters.
-            </EmptyState>
-          </div>
-        ) : (
-          <div className="mt-7 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {filtered.map((entry) => {
-              const team = entry.team_id ? teams.find((t) => t.id === entry.team_id) : null;
-              const rank = parseRank(entry.player.rank);
-              const roleMeta = ROLE_STYLES[entry.player.role];
-              const RoleIcon = roleMeta.icon;
-              const letterTag = (entry.player.ign || entry.player.full_name || 'P')
-                .replace(/[^a-zA-Z0-9]/g, '')
-                .slice(0, 2)
-                .toUpperCase() || 'VP';
-
-              return (
-                <div
-                  key={entry.id}
-                  role="button"
-                  tabIndex={0}
-                  data-cursor="blade"
-                  onClick={() => setSelected(entry)}
-                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelected(entry); } }}
-                  className="group relative flex min-h-[285px] cursor-pointer flex-col gap-4.5 overflow-hidden border border-[#D7D7D7]/12 bg-[#26211F]/60 p-6 text-left backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 hover:border-[#F28316]/55 hover:shadow-[0_12px_36px_-12px_rgba(225,95,3,0.35)]"
-                  style={{ clipPath: 'polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 16px 100%, 0 calc(100% - 16px))' }}
-                >
-                  {/* Subtle corner brackets */}
-                  <span aria-hidden="true" className="pointer-events-none absolute left-0 top-0 h-4 w-4 border-l-2 border-t-2 border-[#E15F03]/80 transition-colors group-hover:border-[#F28316]" />
-                  <span aria-hidden="true" className="pointer-events-none absolute bottom-0 right-0 h-4 w-4 border-b-2 border-r-2 border-[#F28316]/65 transition-colors group-hover:border-[#E15F03]" />
-
-                  {/* Top Row: Stylized Avatar Frame + Identity + Status */}
-                  <div className="flex items-start justify-between gap-3.5">
-                    <div className="flex min-w-0 items-center gap-3.5">
-                      <div
-                        className="relative flex h-[74px] w-[74px] shrink-0 items-center justify-center overflow-hidden border border-[#F28316]/45 bg-gradient-to-br from-[#26211F] to-[#14110F]"
-                        style={{ clipPath: 'polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px))' }}
-                      >
-                        {entry.player.photo_url ? (
-                          <img
-                            src={entry.player.photo_url}
-                            alt={entry.player.ign}
-                            className="h-full w-full object-cover"
-                            loading="lazy"
-                          />
-                        ) : (
-                          <>
-                            <User size={28} className="text-[#D7D7D7]/60" />
-                            <span className="absolute bottom-1 right-1.5 font-pixel text-xs font-bold tracking-wider text-[#F28316]">
-                              {letterTag}
-                            </span>
-                          </>
-                        )}
-                      </div>
-                      <div className="min-w-0">
-                        <div className="truncate font-pixel text-lg uppercase tracking-wide text-[#D7D7D7] group-hover:text-[#F28316]">
-                          {entry.player.ign}
-                        </div>
-                        <div className="mt-0.5 truncate text-base text-[#D7D7D7]/75">{entry.player.full_name}</div>
-                      </div>
-                    </div>
-                    <StatusPill status={entry.pool_status} />
-                  </div>
-
-                  {/* Rank Badge & Role Tags */}
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1 text-xs font-extrabold uppercase tracking-wider ${roleMeta.badge}`}>
-                      <RoleIcon size={12} />
-                      {ROLE_LABELS[entry.player.role]}
-                    </span>
-                    {entry.player.secondary_role && (
-                      <span className="inline-flex items-center rounded border border-[#D7D7D7]/15 bg-[#14110F]/55 px-2.5 py-1 text-xs font-bold uppercase tracking-wider text-[#D7D7D7]/80">
-                        + {ROLE_LABELS[entry.player.secondary_role]}
-                      </span>
-                    )}
-                    <span className="inline-flex items-center gap-1.5 rounded border border-[#D7D7D7]/15 bg-[#14110F]/85 px-2.5 py-1 text-xs font-bold uppercase tracking-wider text-[#D7D7D7]">
-                      {rank.iconPath && (
-                        <img
-                          src={rank.iconPath}
-                          alt={rank.label}
-                          className="h-4 w-4 object-contain"
-                          loading="lazy"
-                        />
-                      )}
-                      {rank.label}
-                    </span>
-                    <span className="rounded border border-[#D7D7D7]/12 bg-[#14110F]/70 px-2 py-1 font-pixel text-[11px] text-[#D7D7D7]/60">
-                      #{String(entry.lot_order).padStart(2, '0')}
-                    </span>
-                  </div>
-
-                  {/* Tracker.gg Badge Row */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#D7D7D7]/12 bg-[#14110F]/70 px-3 py-2">
-                    <TrackerButton
-                      url={entry.player.tracker_url}
-                      onClick={(e) => e.stopPropagation()}
-                      className="!rounded-md !px-3 !py-1.5 !text-[11px]"
-                    />
-                    {!isValidTrackerUrl(entry.player.tracker_url) && (
-                      <span className="text-xs font-semibold uppercase tracking-wider text-[#D7D7D7]/45">
-                        No Tracker Linked
-                      </span>
-                    )}
-                    <div className="ml-auto flex items-center text-sm font-semibold text-[#D7D7D7]/80">
-                      {entry.player.kd != null ? (
-                        <span className="font-sans text-sm font-bold tabular-nums tracking-wide text-[#D7D7D7]">{entry.player.kd.toFixed(2)} K/D</span>
-                      ) : (
-                        <span className="text-sm font-medium text-[#D7D7D7]/45">K/D —</span>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Bottom Card Bar */}
-                  <div className="mt-auto flex items-center justify-between gap-2 border-t border-[#D7D7D7]/10 pt-3.5">
-                    <div className="inline-flex items-center gap-2 rounded-full border border-[#F28316]/45 bg-gradient-to-r from-[#E15F03]/20 to-[#F28316]/20 px-4 py-1.5 shadow-[0_0_16px_rgba(225,95,3,0.18)]">
-                      <span className="text-xs font-normal uppercase tracking-[0.12em] text-[#F28316]">
-                        {entry.pool_status === 'sold' ? 'Sold:' : 'Base Price:'}
-                      </span>
-                      <span className="text-sm font-normal tabular-nums text-[#D7D7D7]">
-                        {formatMoney(entry.pool_status === 'sold' ? entry.sale_price : entry.base_price, auction)}
-                      </span>
-                    </div>
-
-                    {team ? (
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold uppercase tracking-wider text-[#D7D7D7]">{team.short_name}</span>
-                        <TeamLogo team={team} size="xs" />
-                      </div>
-                    ) : (
-                      <span className={`inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-[0.12em] ${
-                        entry.pool_status === 'active'
-                          ? 'text-[#F28316]'
-                          : entry.pool_status === 'unsold'
-                            ? 'text-[#D7D7D7]/55'
-                            : 'text-[#34D399]'
-                      }`}>
-                        <span className={`h-1.5 w-1.5 rounded-full ${
-                          entry.pool_status === 'active'
-                            ? 'bg-[#F28316]'
-                            : entry.pool_status === 'unsold'
-                              ? 'bg-[#D7D7D7]/55'
-                              : 'bg-[#34D399]'
-                        }`} />
-                        {entry.pool_status === 'active' ? 'Live Now' : entry.pool_status === 'unsold' ? 'Unsold' : 'Available'}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-
-        {/* Detail modal */}
-        <Modal
-          open={Boolean(selected)}
-          onClose={closeSelected}
-          title={selected ? selected.player.ign : 'Player'}
-          subtitle={selected ? `${selected.player.full_name} · ${selected.player.college}` : undefined}
-        >
-          {selected && (
-            <div className="space-y-5">
-              <div className="flex items-center gap-4">
-                <PlayerAvatar name={selected.player.ign} photoUrl={selected.player.photo_url} size="lg" role={selected.player.role} />
-                <div className="space-y-2">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <StatusPill status={selected.pool_status} />
-                    <span className="chip">{ROLE_LABELS[selected.player.role]}</span>
-                    {selected.player.secondary_role && <span className="chip">Secondary: {ROLE_LABELS[selected.player.secondary_role]}</span>}
-                    <span className="chip inline-flex items-center gap-1.5">
-                      {selectedRank?.iconPath && (
-                        <img src={selectedRank.iconPath} alt={selectedRank.label} className="h-3.5 w-3.5 object-contain" />
-                      )}
-                      {selected.player.rank}
-                    </span>
-                  </div>
-                  <p className="text-xs leading-relaxed text-[#D7D7D7]/65">
-                    {selected.player.bio || 'No scouting notes yet.'}
-                  </p>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div className="rounded-2xl border border-[#D7D7D7]/10 bg-[#14110F]/65 p-4">
-                  <div className="text-[9px] font-extrabold uppercase tracking-[0.14em] text-[#D7D7D7]/50">Base price</div>
-                  <div className="mt-1 font-pixel text-lg text-[#D7D7D7]">{formatMoney(selected.base_price, auction)}</div>
-                </div>
-                <div className="rounded-2xl border border-[#D7D7D7]/10 bg-[#14110F]/65 p-4">
-                  <div className="text-[9px] font-extrabold uppercase tracking-[0.14em] text-[#D7D7D7]/50">Queue position</div>
-                  <div className="mt-1 font-pixel text-lg text-[#D7D7D7]">#{String(selected.lot_order).padStart(2, '0')}</div>
-                </div>
-              </div>
-
-              <div className="rounded-2xl border border-[#D7D7D7]/10 bg-[#26211F]/55 p-4 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#F28316]">Valorant Profile</span>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {selected.player.peak_rank && <span className="chip !text-[9px]">Peak: {selected.player.peak_rank}</span>}
-                    {selected.player.main_agents?.map((a) => (
-                      <span key={a} className="chip !text-[9px] !border-[#F28316]/30 !bg-[#26211F] !text-[#F28316]">{a}</span>
-                    ))}
-                  </div>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <TrackerButton url={selected.player.tracker_url} />
-                  {!isValidTrackerUrl(selected.player.tracker_url) && (
-                    <span className="text-xs text-[#D7D7D7]/50">No Tracker.gg profile linked.</span>
-                  )}
-                </div>
-              </div>
-
-              {selected.pool_status === 'sold' && selectedTeam && (
-                <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#F28316]/45 bg-[#E15F03]/15 p-4">
-                  <div className="flex items-center gap-3">
-                    <TeamLogo team={selectedTeam} size="md" />
-                    <div>
-                      <div className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#F28316]">Signed by</div>
-                      <div className="font-bold text-[#D7D7D7]">{selectedTeam.name}</div>
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <div className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#F28316]">Fee</div>
-                    <div className="font-pixel text-base text-[#D7D7D7]">{formatMoney(selected.sale_price, auction)}</div>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-        </Modal>
-      </div>
-    </div>
+      {/* Detail modal */}
+      <PlayerDetailModal
+        entry={selected}
+        auction={auction}
+        team={selectedTeam}
+        onClose={closeSelected}
+      />
+    </HudPageShell>
   );
 }

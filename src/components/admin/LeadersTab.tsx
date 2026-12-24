@@ -1,11 +1,12 @@
 import { useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Download, Edit2, ImagePlus, Plus, Trash2, Upload } from 'lucide-react';
-import type { AdminState, LeaderInput, LeaderStatus, LeaderView, Team, TeamInput } from '../../types';
+import { ROLE_LABELS, ROLE_ORDER, type AdminState, type LeaderInput, type LeaderStatus, type LeaderView, type PlayerRole, type Team, type TeamInput } from '../../types';
 import type { AppService } from '../../lib/service';
 import { PlayerAvatar, TeamLogo } from '../Brand';
-import { ConfirmDialog, Modal, StatusPill } from '../common';
+import { ConfirmDialog, Modal, StatusPill, TrackerButton } from '../common';
 import { useToast } from '../../contexts/ToastContext';
 import { parseLeadersCsv, SAMPLE_LEADERS_CSV } from '../../lib/csv';
+import { isValidTrackerUrl } from '../../lib/tracker';
 
 const EMPTY_LEADER: LeaderInput = {
   email: '',
@@ -13,10 +14,24 @@ const EMPTY_LEADER: LeaderInput = {
   phone: '',
   college: '',
   photo_url: null,
+  ign: '',
+  role: null,
+  secondary_role: null,
+  rank: '',
+  peak_rank: '',
+  main_agents: [],
+  kd: null,
+  tracker_url: null,
+  bio: '',
   status: 'active',
   team_id: null,
   password: '',
 };
+
+function isInvalidTrackerInput(value: string | null | undefined): boolean {
+  const trimmed = (value || '').trim();
+  return Boolean(trimmed) && !isValidTrackerUrl(trimmed);
+}
 
 function teamToInput(team: Team): TeamInput {
   return {
@@ -81,6 +96,7 @@ export default function LeadersTab({ state, service, refresh }: {
   const [busy, setBusy] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [form, setForm] = useState<LeaderInput>(EMPTY_LEADER);
+  const [agentsInput, setAgentsInput] = useState('');
   const [teamName, setTeamName] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<LeaderView | null>(null);
   const [clearAllOpen, setClearAllOpen] = useState(false);
@@ -105,6 +121,7 @@ export default function LeadersTab({ state, service, refresh }: {
 
   const openCreate = () => {
     setForm({ ...EMPTY_LEADER, team_id: null });
+    setAgentsInput('');
     setTeamName('');
     setEditOpen(true);
   };
@@ -118,10 +135,20 @@ export default function LeadersTab({ state, service, refresh }: {
       phone: l.phone,
       college: l.college,
       photo_url: l.photo_url ?? null,
+      ign: l.ign ?? '',
+      role: l.role ?? null,
+      secondary_role: l.secondary_role ?? null,
+      rank: l.rank ?? '',
+      peak_rank: l.peak_rank ?? '',
+      main_agents: l.main_agents ?? [],
+      kd: l.kd ?? null,
+      tracker_url: l.tracker_url ?? null,
+      bio: l.bio ?? '',
       status: l.status,
       team_id: l.team_id,
       password: '',
     });
+    setAgentsInput((l.main_agents || []).join(', '));
     setTeamName(team?.name || '');
     setEditOpen(true);
   };
@@ -183,7 +210,13 @@ export default function LeadersTab({ state, service, refresh }: {
         const created = fresh.teams.find((t) => t.name.trim().toLowerCase() === lowerName);
         nextTeamId = created?.id ?? null;
       }
-      await service.saveLeader({ ...form, team_id: nextTeamId, password: form.password || undefined });
+      const mainAgents = agentsInput.split(/[;,/|]/).map((a) => a.trim()).filter(Boolean);
+      await service.saveLeader({
+        ...form,
+        main_agents: mainAgents,
+        team_id: nextTeamId,
+        password: form.password || undefined,
+      });
       setEditOpen(false);
     });
   };
@@ -245,10 +278,10 @@ export default function LeadersTab({ state, service, refresh }: {
           <table className="w-full min-w-[740px] text-left text-xs">
             <thead className="border-b border-[#D7D7D7]/10 bg-[#14110F]/65 text-[10px] font-extrabold uppercase tracking-[0.12em] text-[#D7D7D7]/50">
               <tr>
-                <th className="px-4 py-3">Leader</th>
-                <th className="px-4 py-3">Email</th>
+                <th className="px-4 py-3">Leader / IGN</th>
+                <th className="px-4 py-3">Role &amp; Rank</th>
                 <th className="px-4 py-3">Team</th>
-                <th className="px-4 py-3">College</th>
+                <th className="px-4 py-3">Tracker / K/D</th>
                 <th className="px-4 py-3">Status</th>
                 <th className="px-4 py-3 text-right">Actions</th>
               </tr>
@@ -267,14 +300,23 @@ export default function LeadersTab({ state, service, refresh }: {
                   <tr key={leader.id} className="hover:bg-[#26211F]/55">
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2.5">
-                        <PlayerAvatar name={leader.display_name} photoUrl={leader.photo_url} size="xs" />
+                        <PlayerAvatar name={leader.ign || leader.display_name} photoUrl={leader.photo_url} size="xs" role={leader.role || undefined} />
                         <div>
-                          <div className="font-bold text-[#D7D7D7]">{leader.display_name}</div>
-                          <div className="text-[11px] text-[#D7D7D7]/50">{leader.phone || '—'}</div>
+                          <div className="font-bold text-[#D7D7D7]">
+                            {leader.display_name}
+                            {leader.ign && <span className="ml-1.5 text-[11px] font-semibold text-[#F28316]">{leader.ign}</span>}
+                          </div>
+                          <div className="font-mono text-[11px] text-[#D7D7D7]/55">{leader.email}</div>
                         </div>
                       </div>
                     </td>
-                    <td className="px-4 py-3 font-mono text-[11px] text-[#D7D7D7]/80">{leader.email}</td>
+                    <td className="px-4 py-3">
+                      <div className="font-semibold text-[#D7D7D7]/85">
+                        {leader.role ? ROLE_LABELS[leader.role] : 'Role —'}
+                        {leader.secondary_role ? ` / ${ROLE_LABELS[leader.secondary_role]}` : ''}
+                      </div>
+                      <div className="text-[11px] text-[#D7D7D7]/55">{leader.rank || 'Rank —'}</div>
+                    </td>
                     <td className="px-4 py-3">
                       {team ? (
                         <div className="flex items-center gap-2">
@@ -285,7 +327,14 @@ export default function LeadersTab({ state, service, refresh }: {
                         <span className="text-[#D7D7D7]/50">Unassigned</span>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-[#D7D7D7]/65">{leader.college || '—'}</td>
+                    <td className="px-4 py-3">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-semibold tabular-nums text-[#D7D7D7]/80">
+                          {leader.kd != null ? `${leader.kd.toFixed(2)} K/D` : 'K/D —'}
+                        </span>
+                        <TrackerButton url={leader.tracker_url} className="!px-2 !py-1 !text-[10px]" />
+                      </div>
+                    </td>
                     <td className="px-4 py-3"><StatusPill status={leader.status} /></td>
                     <td className="px-4 py-3">
                       <div className="flex items-center justify-end gap-1.5">
@@ -317,7 +366,7 @@ export default function LeadersTab({ state, service, refresh }: {
         </div>
       </div>
 
-      <Modal open={editOpen} onClose={() => setEditOpen(false)} title={form.id ? 'Edit Leader' : 'Add Leader'} size="md">
+      <Modal open={editOpen} onClose={() => setEditOpen(false)} title={form.id ? 'Edit Leader' : 'Add Leader'} size="lg">
         <form onSubmit={handleSave} className="space-y-4">
           <div className="flex flex-col gap-3 rounded-2xl border border-[#D7D7D7]/10 bg-[#26211F]/55 p-4 sm:flex-row sm:items-center">
             <PlayerAvatar name={form.display_name || 'L'} photoUrl={form.photo_url} size="md" />
@@ -386,6 +435,80 @@ export default function LeadersTab({ state, service, refresh }: {
               </select>
             </div>
           </div>
+          {/* Player profile & stats */}
+          <div className="rounded-2xl border border-[#D7D7D7]/10 bg-[#26211F]/40 p-4 space-y-3">
+            <div className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#F28316]">
+              Player Profile &amp; Stats
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-[10px] font-extrabold uppercase tracking-wider text-[#D7D7D7]/65">IGN / Riot ID</label>
+                <input className="field" placeholder="e.g. ARJUN#INF" value={form.ign || ''} onChange={(e) => setForm({ ...form, ign: e.target.value })} />
+              </div>
+              <div>
+                <label className="mb-1 block text-[10px] font-extrabold uppercase tracking-wider text-[#D7D7D7]/65">K/D</label>
+                <input
+                  type="number"
+                  step="any"
+                  min={0}
+                  className="field"
+                  placeholder="e.g. 1.24"
+                  value={form.kd ?? ''}
+                  onChange={(e) => setForm({ ...form, kd: e.target.value === '' ? null : Number(e.target.value) })}
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[10px] font-extrabold uppercase tracking-wider text-[#D7D7D7]/65">Primary Role</label>
+                <select className="field" value={form.role || ''} onChange={(e) => setForm({ ...form, role: (e.target.value || null) as PlayerRole | null })}>
+                  <option value="">None</option>
+                  {ROLE_ORDER.map((r) => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-[10px] font-extrabold uppercase tracking-wider text-[#D7D7D7]/65">Secondary Role</label>
+                <select className="field" value={form.secondary_role || ''} onChange={(e) => setForm({ ...form, secondary_role: (e.target.value || null) as PlayerRole | null })}>
+                  <option value="">None</option>
+                  {ROLE_ORDER.map((r) => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-[10px] font-extrabold uppercase tracking-wider text-[#D7D7D7]/65">Current Rank</label>
+                <input className="field" placeholder="e.g. Immortal 2" value={form.rank || ''} onChange={(e) => setForm({ ...form, rank: e.target.value })} />
+              </div>
+              <div>
+                <label className="mb-1 block text-[10px] font-extrabold uppercase tracking-wider text-[#D7D7D7]/65">Peak Rank</label>
+                <input className="field" placeholder="e.g. Radiant" value={form.peak_rank || ''} onChange={(e) => setForm({ ...form, peak_rank: e.target.value })} />
+              </div>
+              <div>
+                <label className="mb-1 block text-[10px] font-extrabold uppercase tracking-wider text-[#D7D7D7]/65">Main Agents (comma-separated)</label>
+                <input className="field" placeholder="Omen, Viper, Astra" value={agentsInput} onChange={(e) => setAgentsInput(e.target.value)} />
+              </div>
+              <div>
+                <label className="mb-1 block text-[10px] font-extrabold uppercase tracking-wider text-[#D7D7D7]/65">Tracker.gg URL</label>
+                <input
+                  className="field"
+                  placeholder="https://tracker.gg/valorant/profile/…"
+                  value={form.tracker_url || ''}
+                  onChange={(e) => setForm({ ...form, tracker_url: e.target.value || null })}
+                />
+                <div className={`mt-1 text-[10px] ${isInvalidTrackerInput(form.tracker_url) ? 'text-[#E15F03]' : 'text-[#D7D7D7]/50'}`}>
+                  {isInvalidTrackerInput(form.tracker_url)
+                    ? 'Enter a valid HTTPS tracker.gg link.'
+                    : 'Only HTTPS tracker.gg links show the View Tracker button.'}
+                </div>
+              </div>
+            </div>
+            <div>
+              <label className="mb-1 block text-[10px] font-extrabold uppercase tracking-wider text-[#D7D7D7]/65">Bio / Scouting Notes</label>
+              <textarea
+                className="field !min-h-[72px]"
+                placeholder="Playstyle, IGL notes, highlights…"
+                value={form.bio || ''}
+                onChange={(e) => setForm({ ...form, bio: e.target.value })}
+              />
+            </div>
+          </div>
+
           <div>
             <label className="mb-1 block text-[10px] font-extrabold uppercase tracking-wider text-[#D7D7D7]/65">
               {form.id ? 'New Password (optional, min 10 chars)' : 'Temporary Password * (min 10 chars)'}
@@ -453,7 +576,7 @@ export default function LeadersTab({ state, service, refresh }: {
         open={importOpen}
         onClose={() => setImportOpen(false)}
         title="Import Leaders from CSV"
-        subtitle="Upload a .csv file or paste rows. Supports display_name, email, phone, college, team (name or short code), status, password, photo_url."
+        subtitle="Upload a .csv file or paste rows. Supports display_name, email, phone, college, team, status, password, photo_url, ign, role, secondary_role, rank, peak_rank, main_agents, kd, tracker_url, bio."
         size="xl"
         footer={<>
           <button type="button" className="btn-ghost" onClick={() => setImportOpen(false)}>Cancel</button>
@@ -488,22 +611,24 @@ export default function LeadersTab({ state, service, refresh }: {
                 <thead className="border-b border-[#D7D7D7]/10 text-[9px] uppercase tracking-wider text-[#D7D7D7]/50">
                   <tr>
                     <th className="px-3 py-2">Display Name</th>
-                    <th className="px-3 py-2">Email</th>
+                    <th className="px-3 py-2">IGN</th>
+                    <th className="px-3 py-2">Role / Rank</th>
                     <th className="px-3 py-2">Team</th>
-                    <th className="px-3 py-2">College</th>
+                    <th className="px-3 py-2">K/D</th>
+                    <th className="px-3 py-2">Tracker</th>
                     <th className="px-3 py-2">Status</th>
-                    <th className="px-3 py-2">Password</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/[0.04]">
                   {parsedCsv.slice(0, 25).map((r, i) => (
                     <tr key={i}>
                       <td className="px-3 py-2 font-bold text-[#D7D7D7]">{r.display_name}</td>
-                      <td className="px-3 py-2 font-mono text-[#D7D7D7]/80">{r.email}</td>
+                      <td className="px-3 py-2 text-[#F28316]">{r.ign || '—'}</td>
+                      <td className="px-3 py-2 text-[#D7D7D7]/80">{[r.role, r.rank].filter(Boolean).join(' · ') || '—'}</td>
                       <td className="px-3 py-2 text-[#D7D7D7]/80">{r.team || 'Unassigned'}</td>
-                      <td className="px-3 py-2 text-[#D7D7D7]/65">{r.college || '—'}</td>
+                      <td className="px-3 py-2 tabular-nums text-[#D7D7D7]/80">{r.kd != null ? r.kd.toFixed(2) : '—'}</td>
+                      <td className="px-3 py-2 text-[#D7D7D7]/65">{isValidTrackerUrl(r.tracker_url) ? 'Valid' : '—'}</td>
                       <td className="px-3 py-2 text-[#D7D7D7]/80">{r.status || 'active'}</td>
-                      <td className="px-3 py-2 text-[#D7D7D7]/65">{r.password ? 'Custom' : 'Default (leader123)'}</td>
                     </tr>
                   ))}
                 </tbody>

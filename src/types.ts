@@ -249,6 +249,15 @@ export interface Leader {
   phone: string;
   college: string;
   photo_url?: string | null;
+  ign?: string | null;
+  role?: PlayerRole | null;
+  secondary_role?: PlayerRole | null;
+  rank?: string;
+  peak_rank?: string;
+  main_agents?: string[];
+  kd?: number | null;
+  tracker_url?: string | null;
+  bio?: string;
   status: LeaderStatus;
   team_id: string | null;
   created_at: string;
@@ -280,6 +289,15 @@ export interface PublicLeader {
   display_name: string;
   college: string;
   photo_url?: string | null;
+  ign?: string | null;
+  role?: PlayerRole | null;
+  secondary_role?: PlayerRole | null;
+  rank?: string;
+  peak_rank?: string;
+  main_agents?: string[];
+  kd?: number | null;
+  tracker_url?: string | null;
+  bio?: string;
   team_id: string | null;
   status: LeaderStatus;
 }
@@ -321,6 +339,15 @@ export interface LeaderInput {
   phone: string;
   college: string;
   photo_url?: string | null;
+  ign?: string | null;
+  role?: PlayerRole | null;
+  secondary_role?: PlayerRole | null;
+  rank?: string;
+  peak_rank?: string;
+  main_agents?: string[];
+  kd?: number | null;
+  tracker_url?: string | null;
+  bio?: string;
   status: LeaderStatus;
   team_id: string | null;
   password?: string;
@@ -389,4 +416,13 @@ export interface ImportLeaderRow {
   status?: LeaderStatus;
   password?: string;
   photo_url?: string;
+  ign?: string;
+  role?: string;
+  secondary_role?: string;
+  rank?: string;
+  peak_rank?: string;
+  main_agents?: string;
+  kd?: number;
+  tracker_url?: string;
+  bio?: string;
 }

@@ -5,8 +5,8 @@ import { cn } from '../lib/format';
 import { normalizeTrackerUrl } from '../lib/tracker';
 import { lockSmoothScroll } from '../lib/smoothScroll';
 
-export function Modal({ open, onClose, title, subtitle, children, footer, size = 'md' }: {
-  open: boolean; onClose: () => void; title: string; subtitle?: string; children: ReactNode; footer?: ReactNode; size?: 'sm' | 'md' | 'lg' | 'xl';
+export function Modal({ open, onClose, title, subtitle, children, footer, size = 'md', variant = 'default' }: {
+  open: boolean; onClose: () => void; title: string; subtitle?: string; children: ReactNode; footer?: ReactNode; size?: 'sm' | 'md' | 'lg' | 'xl'; variant?: 'default' | 'hud';
 }) {
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -26,19 +26,44 @@ export function Modal({ open, onClose, title, subtitle, children, footer, size =
   }, [open]);
   if (!open) return null;
   const widths = { sm: 'max-w-md', md: 'max-w-xl', lg: 'max-w-3xl', xl: 'max-w-5xl' }[size];
+  const isHud = variant === 'hud';
   const content = (
     <div className="fixed inset-0 z-[150] flex items-end justify-center sm:items-center sm:p-5" role="dialog" aria-modal="true" aria-label={title} data-lenis-prevent>
-      <button type="button" aria-label="Close dialog" onClick={onClose} className="absolute inset-0 cursor-default bg-[#14110F]/85 backdrop-blur-sm" />
-      <div className={cn('relative z-10 flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[1.75rem] border border-[#D7D7D7]/15 bg-[#26211F] shadow-[0_30px_80px_rgba(20,17,15,0.9)] sm:rounded-[1.75rem]', widths)}>
-        <div className="flex items-start justify-between gap-4 border-b border-[#D7D7D7]/10 px-5 py-4 sm:px-6">
+      <button type="button" aria-label="Close dialog" onClick={onClose} className={cn('absolute inset-0 cursor-default backdrop-blur-sm', isHud ? 'bg-[#05080d]/85' : 'bg-[#14110F]/85')} />
+      <div
+        className={cn(
+          'relative z-10 flex max-h-[92dvh] w-full flex-col overflow-hidden',
+          isHud
+            ? 'rounded-t-md border border-[#22d3ee]/45 bg-[#0a121d] text-[#f4f7fb] shadow-[0_30px_80px_rgba(0,0,0,0.92),0_0_32px_rgba(34,211,238,0.12)] sm:rounded-md'
+            : 'rounded-t-[1.75rem] border border-[#D7D7D7]/15 bg-[#26211F] shadow-[0_30px_80px_rgba(20,17,15,0.9)] sm:rounded-[1.75rem]',
+          widths,
+        )}
+      >
+        <div className={cn('flex items-start justify-between gap-4 border-b px-5 py-4 sm:px-6', isHud ? 'border-[#94afcc]/20 bg-[#0d1624]/90' : 'border-[#D7D7D7]/10')}>
           <div className="min-w-0">
-            <h2 className="font-pixel text-[13px] uppercase leading-relaxed tracking-wide text-[#D7D7D7] sm:text-sm">{title}</h2>
-            {subtitle && <p className="mt-1 text-xs leading-relaxed text-[#D7D7D7]/65">{subtitle}</p>}
+            <h2 className={cn('uppercase tracking-wide', isHud ? 'text-base font-extrabold tracking-[0.08em] text-[#f4f7fb]' : 'font-pixel text-[13px] leading-relaxed text-[#D7D7D7] sm:text-sm')}>{title}</h2>
+            {subtitle && <p className={cn('mt-1 text-xs leading-relaxed', isHud ? 'text-[#93a3b8]' : 'text-[#D7D7D7]/65')}>{subtitle}</p>}
           </div>
-          <button type="button" onClick={onClose} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#D7D7D7]/15 bg-[#14110F]/60 text-[#D7D7D7]/70 transition-colors hover:bg-[#14110F] hover:text-[#F28316]" aria-label="Close"><X size={16} /></button>
+          <button
+            type="button"
+            onClick={onClose}
+            className={cn(
+              'flex h-9 w-9 shrink-0 items-center justify-center border transition-colors',
+              isHud
+                ? 'rounded-sm border-[#94afcc]/30 bg-[#080e16] text-[#93a3b8] hover:border-[#22d3ee] hover:text-[#22d3ee]'
+                : 'rounded-xl border-[#D7D7D7]/15 bg-[#14110F]/60 text-[#D7D7D7]/70 hover:bg-[#14110F] hover:text-[#F28316]',
+            )}
+            aria-label="Close"
+          >
+            <X size={16} />
+          </button>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-6" data-lenis-prevent>{children}</div>
-        {footer && <div className="flex flex-col-reverse gap-2 border-t border-[#D7D7D7]/10 bg-[#14110F]/55 px-5 py-4 sm:flex-row sm:justify-end sm:px-6">{footer}</div>}
+        {footer && (
+          <div className={cn('flex flex-col-reverse gap-2 border-t px-5 py-4 sm:flex-row sm:justify-end sm:px-6', isHud ? 'border-[#94afcc]/20 bg-[#070c13]' : 'border-[#D7D7D7]/10 bg-[#14110F]/55')}>
+            {footer}
+          </div>
+        )}
       </div>
     </div>
   );

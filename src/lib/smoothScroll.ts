@@ -14,7 +14,9 @@ export function prefersReducedMotion(): boolean {
 
 export function shouldUseSmoothScroll(pathname = typeof window !== 'undefined' ? window.location.pathname : ''): boolean {
   if (typeof window === 'undefined') return false;
-  if (pathname.startsWith('/admin')) return false;
+  // Lenis + ScrollTrigger.update() only powers the scroll-choreographed Landing page.
+  // Keep Live Auction, Teams, Players, Results, Login, and Admin on native GPU scrolling.
+  if (pathname !== '/') return false;
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
   if (window.matchMedia('(max-width: 767px), (pointer: coarse), (hover: none)').matches) return false;
   return true;
