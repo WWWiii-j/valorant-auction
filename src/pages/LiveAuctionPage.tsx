@@ -451,6 +451,7 @@ export default function LiveAuctionPage() {
   const [busy, setBusy] = useState(false);
   const [urgent, setUrgent] = useState(false);
   const isAdminDemo = viewer?.role === 'admin' && Boolean(service.startDemoAuction);
+  const isDemoMode = Boolean(state?.is_demo);
   const demoRunning = isAdminDemo && Boolean(service.isDemoRunning?.());
 
   const handleToggleDemo = async () => {
@@ -614,19 +615,26 @@ export default function LiveAuctionPage() {
           )}
         </div>
 
-        {demoRunning && (
+        {isDemoMode && (
           <div className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded border border-[#22d3ee]/45 bg-[#22d3ee]/[0.08] px-4 py-2.5 text-xs text-[#c7eef5]">
             <span>
-              <strong className="uppercase tracking-[0.1em] text-[#67e8f9]">Demo Sandbox Active</strong>
-              {' — '}Using separate demo teams &amp; players with your Admin Console prices &amp; increment tiers. Your real data is untouched.
+              <strong className="uppercase tracking-[0.1em] text-[#67e8f9]">
+                {isAdminDemo ? 'Demo Sandbox Active' : 'Demo Auction · Viewer Only'}
+              </strong>
+              {' — '}
+              {isAdminDemo
+                ? 'Using separate demo teams & players with your Admin Console prices & increment tiers. Leaders can watch live as viewers only; your real data is untouched.'
+                : 'You are watching the admin\'s demo auction live in read-only mode. Bidding is disabled.'}
             </span>
-            <button
-              type="button"
-              onClick={() => { void handleToggleDemo(); }}
-              className="text-[11px] font-bold uppercase tracking-[0.1em] text-[#67e8f9] underline hover:text-white"
-            >
-              Exit Demo
-            </button>
+            {isAdminDemo && demoRunning && (
+              <button
+                type="button"
+                onClick={() => { void handleToggleDemo(); }}
+                className="text-[11px] font-bold uppercase tracking-[0.1em] text-[#67e8f9] underline hover:text-white"
+              >
+                Exit Demo
+              </button>
+            )}
           </div>
         )}
 
@@ -827,8 +835,21 @@ export default function LiveAuctionPage() {
               </div>
             )}
 
+            {/* LEADER READ-ONLY NOTICE DURING DEMO */}
+            {isDemoMode && viewer?.role === 'leader' && (
+              <div className={styles.deskPanel}>
+                <div className="flex items-center gap-2 text-xs text-[#c7eef5]">
+                  <AlertCircle size={15} className="shrink-0 text-[#22d3ee]" />
+                  <span>
+                    <strong className="uppercase tracking-[0.08em] text-[#67e8f9]">Viewer Only</strong>
+                    {' — '}Bidding is disabled while the admin runs the demo auction.
+                  </span>
+                </div>
+              </div>
+            )}
+
             {/* LEADER BIDDING DESK */}
-            {livePool && lot && viewer?.role === 'leader' && myTeam && (
+            {!isDemoMode && livePool && lot && viewer?.role === 'leader' && myTeam && (
               <div className={styles.deskPanel}>
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-3">

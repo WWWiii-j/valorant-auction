@@ -1,4 +1,4 @@
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { createClient, type RealtimeChannel, type SupabaseClient } from '@supabase/supabase-js';
 import { basePriceForRank, ROLE_ORDER } from '../types';
 import type {
   AdminState, Auction, AuctionPlayerView, AuctionStatus, ImportLeaderRow, ImportPlayerRow, LeaderInput,
@@ -29,17 +29,81 @@ export class SupabaseService implements AppService {
   private viewerPromise: Promise<Viewer | null> | null = null;
   private knownLiveAuctionId: string | null = null;
   private demoSandbox: DemoAuctionSandbox;
+  private demoChannel: RealtimeChannel | null = null;
+  private demoChannelReady = false;
+  private remoteDemoState: PublicState | null = null;
+  private remoteDemoLastSeen = 0;
 
   constructor(url: string, anonKey: string) {
     this.client = createClient(url, anonKey);
     this.demoSandbox = new DemoAuctionSandbox(() => {
+      this.broadcastDemoState();
       this.listeners.forEach((fn) => fn());
     });
+    this.initDemoChannel();
     this.client.auth.onAuthStateChange(() => {
       this.cachedViewer = { loaded: false, value: null };
       this.viewerPromise = null;
       this.authListeners.forEach((fn) => fn());
       this.listeners.forEach((fn) => fn());
+      if (this.demoChannelReady) {
+        void this.demoChannel?.send({ type: 'broadcast', event: 'demo_request', payload: {} });
+      }
+    });
+  }
+
+  private initDemoChannel() {
+    const channel = this.client.channel('vca-demo-sandbox', {
+      config: { broadcast: { self: false } },
+    });
+
+    channel
+      .on('broadcast', { event: 'demo_state' }, ({ payload }) => {
+        if (this.demoSandbox.isRunning()) return;
+        const incoming = payload as PublicState | null;
+        if (!incoming || !incoming.is_demo) return;
+        this.remoteDemoState = incoming;
+        this.remoteDemoLastSeen = Date.now();
+        this.listeners.forEach((fn) => fn());
+      })
+      .on('broadcast', { event: 'demo_stop' }, () => {
+        if (!this.remoteDemoState) return;
+        this.remoteDemoState = null;
+        this.remoteDemoLastSeen = 0;
+        this.listeners.forEach((fn) => fn());
+      })
+      .on('broadcast', { event: 'demo_request' }, () => {
+        if (this.demoSandbox.isRunning()) {
+          this.broadcastDemoState();
+        }
+      })
+      .subscribe((status) => {
+        this.demoChannelReady = status === 'SUBSCRIBED';
+        if (this.demoChannelReady && !this.demoSandbox.isRunning()) {
+          void channel.send({ type: 'broadcast', event: 'demo_request', payload: {} });
+        }
+      });
+
+    this.demoChannel = channel;
+  }
+
+  private broadcastDemoState() {
+    if (!this.demoChannelReady || !this.demoChannel) return;
+    const state = this.demoSandbox.getPublicState(null, 'supabase');
+    if (!state) return;
+    void this.demoChannel.send({
+      type: 'broadcast',
+      event: 'demo_state',
+      payload: state,
+    });
+  }
+
+  private broadcastDemoStop() {
+    if (!this.demoChannelReady || !this.demoChannel) return;
+    void this.demoChannel.send({
+      type: 'broadcast',
+      event: 'demo_stop',
+      payload: {},
     });
   }
 
@@ -57,11 +121,13 @@ export class SupabaseService implements AppService {
       .limit(1)
       .maybeSingle();
     if (error || !auction) throw new Error(error?.message || 'Auction settings not found.');
+    this.remoteDemoState = null;
     this.demoSandbox.start(auction);
   }
 
   async stopDemoAuction(): Promise<void> {
     this.demoSandbox.stop();
+    this.broadcastDemoStop();
   }
 
   subscribe(listener: () => void): () => void {
@@ -176,7 +242,12 @@ export class SupabaseService implements AppService {
   }
 
   async signOut(): Promise<void> {
-    this.demoSandbox.stop();
+    if (this.demoSandbox.isRunning()) {
+      this.demoSandbox.stop();
+      this.broadcastDemoStop();
+    }
+    this.remoteDemoState = null;
+    this.remoteDemoLastSeen = 0;
     this.cachedViewer = { loaded: false, value: null };
     this.viewerPromise = null;
     await this.client.auth.signOut();
@@ -203,6 +274,22 @@ export class SupabaseService implements AppService {
       if (viewer?.role === 'admin') {
         const sandboxState = this.demoSandbox.getPublicState(viewer, 'supabase');
         if (sandboxState) return sandboxState;
+      }
+    }
+    if (this.remoteDemoState) {
+      // Expire stale broadcast state if admin stopped/disconnected without sending demo_stop.
+      if (Date.now() - this.remoteDemoLastSeen > 25_000) {
+        this.remoteDemoState = null;
+        this.remoteDemoLastSeen = 0;
+      } else {
+        const viewer = await this.getViewer();
+        if (viewer?.role === 'leader' && viewer.status === 'active') {
+          return {
+            ...this.remoteDemoState,
+            viewer,
+            is_demo: true,
+          };
+        }
       }
     }
     const auctionQuery = auctionId
@@ -338,7 +425,10 @@ export class SupabaseService implements AppService {
     return data as T;
   }
 
-  async placeBid(lotId: string, amount: number) { await this.rpc('place_bid', { p_lot_id: lotId, p_amount: amount }); }
+  async placeBid(lotId: string, amount: number) {
+    if (this.remoteDemoState) throw new Error('Bidding is disabled during the demo auction.');
+    await this.rpc('place_bid', { p_lot_id: lotId, p_amount: amount });
+  }
   async adminPlaceBid(lotId: string, teamId: string, amount: number, reason: string) { await this.rpc('admin_place_bid', { p_lot_id: lotId, p_team_id: teamId, p_amount: amount, p_reason: reason }); }
   async adminVoidBid(bidId: string, reason: string) { await this.rpc('admin_void_bid', { p_bid_id: bidId, p_reason: reason }); }
   async adminPauseLot(lotId: string, reason = '') { await this.rpc('admin_pause_lot', { p_lot_id: lotId, p_reason: reason }); }

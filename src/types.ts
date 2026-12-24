@@ -314,6 +314,7 @@ export interface PublicState {
   viewer: Viewer | null;
   server_now: string;
   mode: 'local' | 'supabase';
+  is_demo?: boolean;
 }
 
 export interface AdminState {

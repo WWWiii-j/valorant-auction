@@ -31,6 +31,7 @@ const money = (n: number) => Math.round(n * 100) / 100;
 export class DemoAuctionSandbox {
   private db: LocalDatabase | null = null;
   private timer: number | null = null;
+  private heartbeatTick = 0;
   private onChange: () => void;
 
   constructor(onChange: () => void) {
@@ -317,7 +318,15 @@ export class DemoAuctionSandbox {
 
     if (changed) {
       db.auction.updated_at = iso(now);
+      this.heartbeatTick = 0;
       this.onChange();
+    } else {
+      // Periodic heartbeat (~3.6s) keeps remote read-only viewers synced cleanly.
+      this.heartbeatTick += 1;
+      if (this.heartbeatTick >= 3) {
+        this.heartbeatTick = 0;
+        this.onChange();
+      }
     }
     return db.auction.status === 'live';
   }
@@ -359,6 +368,7 @@ export class DemoAuctionSandbox {
       viewer,
       server_now: iso(),
       mode,
+      is_demo: true,
     };
   }
 }
