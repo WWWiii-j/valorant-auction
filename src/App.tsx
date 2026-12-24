@@ -89,14 +89,16 @@ function RequirePublicOrAuth({ children }: { children: React.ReactNode }) {
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-[#E15F03]/30 bg-[#E15F03]/10 text-[#F28316]">
             <ShieldAlert size={24} />
           </div>
-          <h1 className="mt-5 font-pixel text-xl uppercase text-[#D7D7D7]">Sign In Required</h1>
+          <h1 className="mt-5 font-pixel text-xl uppercase text-[#D7D7D7]">Access Restricted</h1>
           <p className="mt-2 text-sm text-[#D7D7D7]/65">
-            Public spectator access is currently turned off. Sign in as a team leader or admin to view the auction, teams, and players.
+            Viewing the live auction, teams, and players is currently turned off by the admin.
           </p>
           <div className="mt-6 flex flex-col gap-2.5 sm:flex-row sm:justify-center">
-            <Link to="/login" state={{ from: `${location.pathname}${location.search}` }} className="btn-primary">
-              <KeyRound size={15} /> Sign In
-            </Link>
+            {!viewer && (
+              <Link to="/login" state={{ from: `${location.pathname}${location.search}` }} className="btn-primary">
+                <KeyRound size={15} /> Sign In
+              </Link>
+            )}
             <Link to="/" className="btn-ghost">Back to Home</Link>
           </div>
         </div>

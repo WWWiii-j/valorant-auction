@@ -99,15 +99,17 @@ export function Navbar() {
             <CursorSelector />
             {viewer ? (
               <>
-                <span className="nav-cut-frame nav-cut-frame-brand">
-                  <Link
-                    to={viewer.role === 'admin' ? '/admin' : '/live'}
-                    className="nav-cut-button flex h-10 items-center justify-center gap-1.5 whitespace-nowrap bg-[#E15F03] px-3.5 text-[11px] font-extrabold uppercase tracking-[0.07em] text-[#14110F] transition-colors hover:bg-[#F28316] focus-visible:outline-none"
-                  >
-                    {viewer.role === 'admin' ? <LayoutDashboard size={14} /> : <Radio size={14} />}
-                    {viewer.role === 'admin' ? 'Admin Console' : 'Leader Desk'}
-                  </Link>
-                </span>
+                {(viewer.role === 'admin' || canAccessPublic) && (
+                  <span className="nav-cut-frame nav-cut-frame-brand">
+                    <Link
+                      to={viewer.role === 'admin' ? '/admin' : '/live'}
+                      className="nav-cut-button flex h-10 items-center justify-center gap-1.5 whitespace-nowrap bg-[#E15F03] px-3.5 text-[11px] font-extrabold uppercase tracking-[0.07em] text-[#14110F] transition-colors hover:bg-[#F28316] focus-visible:outline-none"
+                    >
+                      {viewer.role === 'admin' ? <LayoutDashboard size={14} /> : <Radio size={14} />}
+                      {viewer.role === 'admin' ? 'Admin Console' : 'Leader Desk'}
+                    </Link>
+                  </span>
+                )}
                 <span className="nav-cut-frame">
                   <button
                     type="button"
@@ -193,15 +195,17 @@ export function Navbar() {
             <CursorSelector variant="menu" />
             {viewer ? (
               <>
-                <span className="nav-cut-frame nav-cut-frame-brand w-full">
-                  <Link
-                    to={viewer.role === 'admin' ? '/admin' : '/live'}
-                    className="nav-cut-button flex h-11 w-full items-center justify-center gap-2 bg-[#E15F03] px-4 text-[11px] font-extrabold uppercase tracking-[0.07em] text-[#14110F] transition-colors hover:bg-[#F28316] focus-visible:outline-none"
-                  >
-                    {viewer.role === 'admin' ? <LayoutDashboard size={15} /> : <Radio size={15} />}
-                    {viewer.role === 'admin' ? 'Admin Console' : 'Leader Desk'}
-                  </Link>
-                </span>
+                {(viewer.role === 'admin' || canAccessPublic) && (
+                  <span className="nav-cut-frame nav-cut-frame-brand w-full">
+                    <Link
+                      to={viewer.role === 'admin' ? '/admin' : '/live'}
+                      className="nav-cut-button flex h-11 w-full items-center justify-center gap-2 bg-[#E15F03] px-4 text-[11px] font-extrabold uppercase tracking-[0.07em] text-[#14110F] transition-colors hover:bg-[#F28316] focus-visible:outline-none"
+                    >
+                      {viewer.role === 'admin' ? <LayoutDashboard size={15} /> : <Radio size={15} />}
+                      {viewer.role === 'admin' ? 'Admin Console' : 'Leader Desk'}
+                    </Link>
+                  </span>
+                )}
                 <span className="nav-cut-frame w-full">
                   <button
                     type="button"
