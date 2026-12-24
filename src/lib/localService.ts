@@ -121,6 +121,7 @@ export class LocalService implements AppService {
   private cachedDb: LocalDatabase | null = null;
   private cachedRaw: string | null = null;
   private demoDb: LocalDatabase | null = null;
+  private demoPaused = false;
   private demoTimer: number | null = null;
 
   constructor() {
@@ -506,6 +507,55 @@ export class LocalService implements AppService {
     return this.demoDb !== null;
   }
 
+  isDemoPaused(): boolean {
+    return this.demoDb !== null && this.demoPaused;
+  }
+
+  async pauseDemoAuction(): Promise<void> {
+    this.requireAdmin();
+    const db = this.demoDb;
+    if (!db || this.demoPaused) return;
+    this.demoPaused = true;
+    const now = nowMs();
+    const activeLot = this.openActiveLot(db);
+    if (activeLot && (activeLot.status === 'scouting' || activeLot.status === 'bidding')) {
+      const remaining = activeLot.ends_at ? Math.max(0, new Date(activeLot.ends_at).getTime() - now) : 0;
+      activeLot.paused_from_status = activeLot.status;
+      activeLot.paused_remaining_ms = remaining;
+      activeLot.paused_at = iso(now);
+      activeLot.status = 'paused';
+      activeLot.ends_at = null;
+      activeLot.version += 1;
+      activeLot.updated_at = iso(now);
+    }
+    this.log(db, 'lot_paused', 'Demo auction paused by admin.');
+    db.auction.updated_at = iso(now);
+    this.emit(false);
+  }
+
+  async resumeDemoAuction(): Promise<void> {
+    this.requireAdmin();
+    const db = this.demoDb;
+    if (!db || !this.demoPaused) return;
+    this.demoPaused = false;
+    const now = nowMs();
+    const activeLot = this.openActiveLot(db);
+    if (activeLot && activeLot.status === 'paused') {
+      const resumeStatus = activeLot.paused_from_status || 'bidding';
+      const remaining = activeLot.paused_remaining_ms ?? db.auction.bid_timer_seconds * 1000;
+      activeLot.status = resumeStatus;
+      activeLot.ends_at = iso(now + Math.max(1000, remaining));
+      activeLot.paused_from_status = null;
+      activeLot.paused_remaining_ms = null;
+      activeLot.paused_at = null;
+      activeLot.version += 1;
+      activeLot.updated_at = iso(now);
+    }
+    this.log(db, 'lot_resumed', 'Demo auction resumed by admin.');
+    db.auction.updated_at = iso(now);
+    this.emit(false);
+  }
+
   private clearDemoLoop() {
     if (this.demoTimer !== null) {
       window.clearInterval(this.demoTimer);
@@ -570,6 +620,7 @@ export class LocalService implements AppService {
     this.log(demo, 'auction_started', 'Demo sandbox started — using separate demo teams & players with your Admin Console rules.');
     this.advance(demo, true);
     this.demoDb = demo;
+    this.demoPaused = false;
     this.emit(false);
 
     this.demoTimer = window.setInterval(() => {
@@ -583,6 +634,7 @@ export class LocalService implements AppService {
 
   async stopDemoAuction(): Promise<void> {
     this.clearDemoLoop();
+    this.demoPaused = false;
     if (this.demoDb !== null) {
       this.demoDb = null;
       this.emit(false);
@@ -599,6 +651,7 @@ export class LocalService implements AppService {
     }
 
     const db = this.demoDb;
+    if (this.demoPaused) return true;
     let changed = false;
     let keepRunning = true;
 

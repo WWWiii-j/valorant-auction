@@ -31,6 +31,7 @@ const money = (n: number) => Math.round(n * 100) / 100;
 export class DemoAuctionSandbox {
   private db: LocalDatabase | null = null;
   private timer: number | null = null;
+  private paused = false;
   private heartbeatTick = 0;
   private onChange: () => void;
 
@@ -40,6 +41,10 @@ export class DemoAuctionSandbox {
 
   isRunning(): boolean {
     return this.db !== null;
+  }
+
+  isPaused(): boolean {
+    return this.db !== null && this.paused;
   }
 
   private clearTimer() {
@@ -95,6 +100,8 @@ export class DemoAuctionSandbox {
     this.log(demo, 'auction_started', 'Demo sandbox started — using separate demo teams & players with your Admin Console prices & increment tiers.');
     this.advance(demo);
     this.db = demo;
+    this.paused = false;
+    this.heartbeatTick = 0;
     this.onChange();
 
     this.timer = window.setInterval(() => {
@@ -102,8 +109,54 @@ export class DemoAuctionSandbox {
     }, 1200);
   }
 
+  pause() {
+    const db = this.db;
+    if (!db || this.paused) return;
+    this.paused = true;
+    const now = nowMs();
+    const activeLot = this.openActiveLot(db);
+    if (activeLot && (activeLot.status === 'scouting' || activeLot.status === 'bidding')) {
+      const remaining = activeLot.ends_at ? Math.max(0, new Date(activeLot.ends_at).getTime() - now) : 0;
+      activeLot.paused_from_status = activeLot.status;
+      activeLot.paused_remaining_ms = remaining;
+      activeLot.paused_at = iso(now);
+      activeLot.status = 'paused';
+      activeLot.ends_at = null;
+      activeLot.version += 1;
+      activeLot.updated_at = iso(now);
+    }
+    this.log(db, 'lot_paused', 'Demo auction paused by admin.');
+    db.auction.updated_at = iso(now);
+    this.heartbeatTick = 0;
+    this.onChange();
+  }
+
+  resume() {
+    const db = this.db;
+    if (!db || !this.paused) return;
+    this.paused = false;
+    const now = nowMs();
+    const activeLot = this.openActiveLot(db);
+    if (activeLot && activeLot.status === 'paused') {
+      const resumeStatus = activeLot.paused_from_status || 'bidding';
+      const remaining = activeLot.paused_remaining_ms ?? db.auction.bid_timer_seconds * 1000;
+      activeLot.status = resumeStatus;
+      activeLot.ends_at = iso(now + Math.max(1000, remaining));
+      activeLot.paused_from_status = null;
+      activeLot.paused_remaining_ms = null;
+      activeLot.paused_at = null;
+      activeLot.version += 1;
+      activeLot.updated_at = iso(now);
+    }
+    this.log(db, 'lot_resumed', 'Demo auction resumed by admin.');
+    db.auction.updated_at = iso(now);
+    this.heartbeatTick = 0;
+    this.onChange();
+  }
+
   stop() {
     this.clearTimer();
+    this.paused = false;
     if (this.db !== null) {
       this.db = null;
       this.onChange();
@@ -239,6 +292,14 @@ export class DemoAuctionSandbox {
   step(): boolean {
     const db = this.db;
     if (!db) return false;
+    if (this.paused) {
+      this.heartbeatTick += 1;
+      if (this.heartbeatTick >= 2) {
+        this.heartbeatTick = 0;
+        this.onChange();
+      }
+      return true;
+    }
     let changed = false;
     const now = nowMs();
 

@@ -30,8 +30,11 @@ export interface AppService {
   adminEndAuction(): Promise<void>;
   adminResetAuction(): Promise<void>;
   startDemoAuction?(): Promise<void>;
+  pauseDemoAuction?(): Promise<void>;
+  resumeDemoAuction?(): Promise<void>;
   stopDemoAuction?(): Promise<void>;
   isDemoRunning?(): boolean;
+  isDemoPaused?(): boolean;
   simulateDemoStep?(startIfNeeded?: boolean): Promise<boolean>;
 
   saveAuction(input: Auction): Promise<void>;

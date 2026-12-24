@@ -453,6 +453,7 @@ export default function LiveAuctionPage() {
   const isAdminDemo = viewer?.role === 'admin' && Boolean(service.startDemoAuction);
   const isDemoMode = Boolean(state?.is_demo);
   const demoRunning = isAdminDemo && Boolean(service.isDemoRunning?.());
+  const demoPaused = demoRunning && Boolean(service.isDemoPaused?.());
 
   const handleToggleDemo = async () => {
     if (!isAdminDemo) return;
@@ -466,6 +467,21 @@ export default function LiveAuctionPage() {
       }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Could not toggle demo auction.');
+    }
+  };
+
+  const handlePauseResumeDemo = async () => {
+    if (!isAdminDemo || !demoRunning) return;
+    try {
+      if (demoPaused) {
+        await service.resumeDemoAuction?.();
+        toast.info('Demo auction resumed.');
+      } else {
+        await service.pauseDemoAuction?.();
+        toast.info('Demo auction paused.');
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not pause demo auction.');
     }
   };
 
@@ -597,6 +613,16 @@ export default function LiveAuctionPage() {
 
           {viewer?.role === 'admin' && (
             <div className="flex items-center gap-2">
+              {isAdminDemo && demoRunning && (
+                <button
+                  type="button"
+                  onClick={() => { void handlePauseResumeDemo(); }}
+                  className={styles.topActionBtn}
+                >
+                  {demoPaused ? <Play size={13} /> : <Pause size={13} />}
+                  <span>{demoPaused ? 'Resume Demo' : 'Pause Demo'}</span>
+                </button>
+              )}
               {isAdminDemo && (
                 <button
                   type="button"
@@ -604,8 +630,8 @@ export default function LiveAuctionPage() {
                   className={demoRunning ? styles.ctaBtn : styles.topActionBtn}
                   style={demoRunning ? { minHeight: 36, padding: '0 14px', fontSize: 11 } : undefined}
                 >
-                  {demoRunning ? <Pause size={13} /> : <Play size={13} />}
-                  <span>{demoRunning ? 'Stop Demo' : 'Run Demo Auction'}</span>
+                  {demoRunning ? <XCircle size={13} /> : <Play size={13} />}
+                  <span>{demoRunning ? 'Exit Demo' : 'Run Demo Auction'}</span>
                 </button>
               )}
               <Link to="/admin" className={styles.topActionBtn}>
@@ -627,13 +653,22 @@ export default function LiveAuctionPage() {
                 : 'You are watching the admin\'s demo auction live in read-only mode. Bidding is disabled.'}
             </span>
             {isAdminDemo && demoRunning && (
-              <button
-                type="button"
-                onClick={() => { void handleToggleDemo(); }}
-                className="text-[11px] font-bold uppercase tracking-[0.1em] text-[#67e8f9] underline hover:text-white"
-              >
-                Exit Demo
-              </button>
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => { void handlePauseResumeDemo(); }}
+                  className="text-[11px] font-bold uppercase tracking-[0.1em] text-[#67e8f9] underline hover:text-white"
+                >
+                  {demoPaused ? 'Resume' : 'Pause'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { void handleToggleDemo(); }}
+                  className="text-[11px] font-bold uppercase tracking-[0.1em] text-[#ff9da5] underline hover:text-white"
+                >
+                  Exit Demo
+                </button>
+              </div>
             )}
           </div>
         )}

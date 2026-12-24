@@ -159,6 +159,10 @@ export class SupabaseService implements AppService {
     return this.demoSandbox.isRunning();
   }
 
+  isDemoPaused(): boolean {
+    return this.demoSandbox.isPaused();
+  }
+
   async startDemoAuction(): Promise<void> {
     const viewer = await this.getViewer();
     if (viewer?.role !== 'admin') throw new Error('Admin access is required.');
@@ -171,6 +175,18 @@ export class SupabaseService implements AppService {
     if (error || !auction) throw new Error(error?.message || 'Auction settings not found.');
     this.remoteDemoState = null;
     this.demoSandbox.start(auction);
+  }
+
+  async pauseDemoAuction(): Promise<void> {
+    const viewer = await this.getViewer();
+    if (viewer?.role !== 'admin') throw new Error('Admin access is required.');
+    this.demoSandbox.pause();
+  }
+
+  async resumeDemoAuction(): Promise<void> {
+    const viewer = await this.getViewer();
+    if (viewer?.role !== 'admin') throw new Error('Admin access is required.');
+    this.demoSandbox.resume();
   }
 
   async stopDemoAuction(): Promise<void> {

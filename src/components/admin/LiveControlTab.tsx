@@ -67,6 +67,7 @@ export default function LiveControlTab({ state, service, refresh }: {
   const [busy, setBusy] = useState(false);
   const navigate = useNavigate();
   const demoRunning = Boolean(service.isDemoRunning?.());
+  const demoPaused = demoRunning && Boolean(service.isDemoPaused?.());
   const [proxyTeamId, setProxyTeamId] = useState(teams[0]?.id || '');
   const activeProxyTeamId = teams.some((t) => t.id === proxyTeamId) ? proxyTeamId : (teams[0]?.id || '');
   const [proxyAmount, setProxyAmount] = useState('');
@@ -189,6 +190,31 @@ export default function LiveControlTab({ state, service, refresh }: {
               </button>
             </>
           )}
+          {service.startDemoAuction && demoRunning && (
+            <button
+              type="button"
+              disabled={busy}
+              className="btn-ghost !min-h-10 !px-4 !text-[11px]"
+              onClick={() => {
+                void (async () => {
+                  try {
+                    if (demoPaused) {
+                      await service.resumeDemoAuction?.();
+                      toast.info('Demo auction resumed.');
+                    } else {
+                      await service.pauseDemoAuction?.();
+                      toast.info('Demo auction paused.');
+                    }
+                  } catch (err) {
+                    toast.error(err instanceof Error ? err.message : 'Could not pause demo auction.');
+                  }
+                })();
+              }}
+            >
+              {demoPaused ? <Play size={14} /> : <Pause size={14} />}
+              {demoPaused ? 'Resume Demo' : 'Pause Demo'}
+            </button>
+          )}
           {service.startDemoAuction && (
             <button
               type="button"
@@ -211,8 +237,8 @@ export default function LiveControlTab({ state, service, refresh }: {
                 })();
               }}
             >
-              {demoRunning ? <Pause size={14} /> : <Play size={14} />}
-              {demoRunning ? 'Stop Demo' : 'Run Demo Auction'}
+              {demoRunning ? <XCircle size={14} /> : <Play size={14} />}
+              {demoRunning ? 'Exit Demo' : 'Run Demo Auction'}
             </button>
           )}
           <button
