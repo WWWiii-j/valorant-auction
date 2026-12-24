@@ -14,6 +14,99 @@ import { ROLE_LABELS, SCOUTING_SECONDS, type Lot, type Team } from '../types';
 import { cn, formatMoney, formatNumber } from '../lib/format';
 import { canViewPublicAuction } from '../lib/access';
 
+const CONTOUR_PATHS = [
+  'M 620 -60 C 820 110, 1060 50, 1280 210',
+  'M 520 -40 C 760 170, 1030 110, 1280 310',
+  'M -60 430 C 200 280, 470 500, 770 365 C 990 265, 1130 390, 1290 320',
+  'M -60 500 C 220 350, 490 570, 800 435 C 1020 335, 1150 460, 1290 390',
+  'M -60 570 C 240 420, 510 640, 830 505 C 1050 405, 1170 530, 1290 460',
+  'M -60 640 C 260 490, 530 710, 860 575 C 1080 475, 1190 600, 1290 530',
+  'M -60 190 C 170 295, 360 155, 590 235',
+  'M -60 120 C 190 225, 390 85, 640 165',
+];
+
+function makeContourMaskUrl(indices: number[]): string {
+  const paths = indices
+    .map((i) => `<path d='${CONTOUR_PATHS[i]}' fill='none' stroke='white' stroke-width='2.1' stroke-linecap='round'/>`)
+    .join('');
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 700' preserveAspectRatio='xMidYMid slice'>${paths}</svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+}
+
+const CONTOUR_MASK_FWD = makeContourMaskUrl([0, 2, 4, 6]);
+const CONTOUR_MASK_REV = makeContourMaskUrl([1, 3, 5, 7]);
+
+function AmbientBackdrop({ variant = 'hero' }: { variant?: 'hero' | 'scene' | 'cta' }) {
+  const uid = `amb-${variant}`;
+  const isHero = variant === 'hero';
+  const isScene = variant === 'scene';
+  return (
+    <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
+      {/* Static soft stage glow (composited once, zero repaint) */}
+      <div
+        className="absolute inset-0"
+        style={{
+          background: isHero
+            ? 'radial-gradient(ellipse 52% 48% at 78% 36%, rgba(225, 95, 3, 0.16) 0%, rgba(225, 95, 3, 0.05) 45%, transparent 78%), radial-gradient(ellipse 46% 42% at 18% 72%, rgba(242, 131, 22, 0.08) 0%, transparent 70%)'
+            : isScene
+              ? 'radial-gradient(ellipse 65% 60% at 82% 24%, rgba(225, 95, 3, 0.14) 0%, transparent 72%), radial-gradient(ellipse 55% 55% at 16% 84%, rgba(242, 131, 22, 0.08) 0%, transparent 70%)'
+              : 'radial-gradient(ellipse 58% 90% at 86% 20%, rgba(225, 95, 3, 0.2) 0%, rgba(225, 95, 3, 0.06) 46%, transparent 76%), radial-gradient(ellipse 48% 70% at 14% 90%, rgba(242, 131, 22, 0.09) 0%, transparent 72%)',
+        }}
+      />
+
+      {/* Razor-sharp static base contour lines (cached once on GPU) */}
+      <svg
+        viewBox="0 0 1200 700"
+        preserveAspectRatio="xMidYMid slice"
+        fill="none"
+        className={cn(
+          'absolute inset-0 h-full w-full',
+          isHero ? 'opacity-90' : isScene ? 'opacity-55' : 'opacity-65',
+        )}
+      >
+        <defs>
+          <linearGradient id={`${uid}-base`} x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor="#D7D7D7" stopOpacity="0" />
+            <stop offset="22%" stopColor="#D7D7D7" stopOpacity="0.09" />
+            <stop offset="55%" stopColor="#F28316" stopOpacity="0.16" />
+            <stop offset="84%" stopColor="#E15F03" stopOpacity="0.08" />
+            <stop offset="100%" stopColor="#E15F03" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        <g stroke={`url(#${uid}-base)`} strokeWidth="1.2">
+          {CONTOUR_PATHS.map((d, i) => (
+            <path key={i} d={d} />
+          ))}
+        </g>
+      </svg>
+
+      {/* Pure-GPU pulse waves masked tightly to the contour curves (zero stroke-dashoffset repaint) */}
+      <div
+        className={cn(
+          'contour-mask-layer absolute inset-0',
+          isHero ? 'opacity-100' : isScene ? 'opacity-60' : 'opacity-70',
+        )}
+        style={{ WebkitMaskImage: CONTOUR_MASK_FWD, maskImage: CONTOUR_MASK_FWD }}
+      >
+        <span className="contour-wave-bar-fwd" />
+      </div>
+      <div
+        className={cn(
+          'contour-mask-layer absolute inset-0',
+          isHero ? 'opacity-95' : isScene ? 'opacity-55' : 'opacity-65',
+        )}
+        style={{ WebkitMaskImage: CONTOUR_MASK_REV, maskImage: CONTOUR_MASK_REV }}
+      >
+        <span className="contour-wave-bar-rev" />
+      </div>
+
+      {isHero && (
+        <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[#14110F] to-transparent" />
+      )}
+    </div>
+  );
+}
+
 function ScrollProgressBar() {
   const reduced = useReducedMotion();
   const { scrollYProgress } = useScroll();
@@ -660,9 +753,7 @@ const AuctionScene = memo(forwardRef<AuctionSceneHandle, { bids: StoryBid[] }>(f
 
   return (
     <div className="relative aspect-[4/3] w-full select-none overflow-hidden rounded-3xl border border-[#D7D7D7]/10 bg-[#14110F] shadow-[0_30px_70px_-40px_rgba(20,17,15,0.85)]">
-      <div className="hero-grid pointer-events-none absolute inset-0 opacity-70" />
-      <div className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full bg-[radial-gradient(circle,rgba(225,95,3,0.14),transparent_68%)]" />
-      <div className="pointer-events-none absolute bottom-[-30%] right-[10%] h-64 w-64 rounded-full bg-[radial-gradient(circle,rgba(242,131,22,0.10),transparent_68%)]" />
+      <AmbientBackdrop variant="scene" />
 
       <div
         ref={spotlightRef}
@@ -1245,8 +1336,7 @@ export default function LandingPage() {
       <ScrollProgressBar />
       {/* HERO */}
       <section className="relative isolate overflow-hidden">
-        <div className="hero-grid pointer-events-none absolute inset-0 z-0 opacity-70" />
-        <div className="pointer-events-none absolute left-1/2 top-[-20rem] z-0 h-[34rem] w-[58rem] -translate-x-1/2 bg-[radial-gradient(ellipse_at_center,rgba(225,95,3,0.14),rgba(225,95,3,0.04)_42%,transparent_72%)]" />
+        <AmbientBackdrop variant="hero" />
         <div className="relative z-10 mx-auto grid max-w-7xl items-center gap-10 px-4 pb-14 pt-10 sm:px-6 sm:pb-20 sm:pt-16 lg:grid-cols-[1.15fr_0.85fr] lg:gap-12 lg:px-8 lg:pt-20">
           <HeroStagger className="order-2 max-w-3xl lg:order-1">
             {!heroReady ? (
@@ -1527,8 +1617,7 @@ export default function LandingPage() {
           transition={{ duration: 0.48, ease: [0.16, 1, 0.3, 1] }}
           className="relative overflow-hidden rounded-[2rem] border border-[#D7D7D7]/15 bg-[#26211F] px-6 py-10 sm:px-10 sm:py-12"
         >
-          <div className="pointer-events-none absolute -right-16 -top-24 h-72 w-72 rounded-full bg-[radial-gradient(circle,rgba(225,95,3,0.24),transparent_68%)]" />
-          <div className="pointer-events-none absolute inset-0 opacity-40" style={{ backgroundImage: 'linear-gradient(rgba(255,255,255,0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.05) 1px, transparent 1px)', backgroundSize: '38px 38px', maskImage: 'linear-gradient(90deg, transparent, black)' }} />
+          <AmbientBackdrop variant="cta" />
           <div className="relative flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
             <div className="max-w-xl">
               <div className="font-pixel text-[10px] uppercase tracking-[0.2em] text-[#F28316]">Don't blink</div>
