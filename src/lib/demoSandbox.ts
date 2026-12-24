@@ -321,14 +321,71 @@ export class DemoAuctionSandbox {
       this.heartbeatTick = 0;
       this.onChange();
     } else {
-      // Periodic heartbeat (~3.6s) keeps remote read-only viewers synced cleanly.
+      // Periodic heartbeat (~2.4s) keeps remote read-only viewers synced cleanly.
       this.heartbeatTick += 1;
-      if (this.heartbeatTick >= 3) {
+      if (this.heartbeatTick >= 2) {
         this.heartbeatTick = 0;
         this.onChange();
       }
     }
     return db.auction.status === 'live';
+  }
+
+  /**
+   * Compact snapshot optimized for Realtime Broadcast (strips PII/unused timestamps
+   * and caps activity events so payloads stay tiny and never get dropped).
+   */
+  getBroadcastState(): PublicState | null {
+    const db = this.db;
+    if (!db) return null;
+    const latest = this.latestLot(db);
+    const activeLot = db.auction.status === 'live' && latest && latest.status !== 'cancelled' ? latest : null;
+    const pool = this.poolViews(db).map((entry) => ({
+      ...entry,
+      player: {
+        ...entry.player,
+        contact_email: '',
+        contact_phone: '',
+        bio: '',
+      },
+    }));
+    return {
+      auction: db.auction,
+      teams: [...db.teams].sort((a, b) => a.sort_order - b.sort_order),
+      pool,
+      leaders: db.leaders
+        .filter((l) => l.status === 'active' && l.team_id)
+        .map((l) => ({
+          id: l.id,
+          display_name: l.display_name,
+          college: l.college,
+          photo_url: l.photo_url ?? null,
+          ign: l.ign ?? null,
+          role: l.role ?? null,
+          secondary_role: l.secondary_role ?? null,
+          rank: l.rank ?? '',
+          peak_rank: l.peak_rank ?? '',
+          main_agents: l.main_agents ?? [],
+          kd: l.kd ?? null,
+          tracker_url: l.tracker_url ?? null,
+          bio: '',
+          team_id: l.team_id,
+          status: l.status,
+        })),
+      activeLot,
+      activeLotBids: activeLot
+        ? db.bids
+            .filter((b) => b.lot_id === activeLot.id)
+            .sort((a, b) => b.created_at.localeCompare(a.created_at))
+            .slice(0, 15)
+        : [],
+      recentLots: [...db.lots].sort((a, b) => b.lot_number - a.lot_number).slice(0, 12),
+      activity: db.activity.slice(0, 20).map((e) => ({ ...e, metadata: {} })),
+      viewer: null,
+      server_now: iso(),
+      mode: 'supabase',
+      is_demo: true,
+    };
   }
 
   getPublicState(viewer: Viewer | null, mode: 'local' | 'supabase'): PublicState | null {

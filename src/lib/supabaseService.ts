@@ -30,9 +30,11 @@ export class SupabaseService implements AppService {
   private knownLiveAuctionId: string | null = null;
   private demoSandbox: DemoAuctionSandbox;
   private demoChannel: RealtimeChannel | null = null;
+  private demoBc: BroadcastChannel | null = null;
   private demoChannelReady = false;
   private remoteDemoState: PublicState | null = null;
   private remoteDemoLastSeen = 0;
+  private lastDemoRequestAt = 0;
 
   constructor(url: string, anonKey: string) {
     this.client = createClient(url, anonKey);
@@ -46,31 +48,65 @@ export class SupabaseService implements AppService {
       this.viewerPromise = null;
       this.authListeners.forEach((fn) => fn());
       this.listeners.forEach((fn) => fn());
-      if (this.demoChannelReady) {
-        void this.demoChannel?.send({ type: 'broadcast', event: 'demo_request', payload: {} });
-      }
+      this.requestDemoState(true);
     });
   }
 
+  private applyRemoteDemoState(incoming: PublicState | null | undefined) {
+    if (this.demoSandbox.isRunning()) return;
+    if (!incoming || !incoming.is_demo || !incoming.auction) return;
+    this.remoteDemoState = incoming;
+    this.remoteDemoLastSeen = Date.now();
+    this.listeners.forEach((fn) => fn());
+  }
+
+  private clearRemoteDemoState() {
+    if (!this.remoteDemoState) return;
+    this.remoteDemoState = null;
+    this.remoteDemoLastSeen = 0;
+    this.listeners.forEach((fn) => fn());
+  }
+
+  private requestDemoState(force = false) {
+    if (this.demoSandbox.isRunning()) return;
+    const now = Date.now();
+    if (!force && now - this.lastDemoRequestAt < 3500) return;
+    this.lastDemoRequestAt = now;
+    try {
+      this.demoBc?.postMessage({ type: 'demo_request' });
+    } catch { /* ignore */ }
+    if (this.demoChannelReady && this.demoChannel) {
+      void this.demoChannel.send({ type: 'broadcast', event: 'demo_request', payload: {} });
+    }
+  }
+
   private initDemoChannel() {
+    // 1. Same-browser cross-tab BroadcastChannel for 0ms local tab sync
+    if (typeof BroadcastChannel !== 'undefined') {
+      try {
+        const bc = new BroadcastChannel('vca-demo-bc');
+        bc.onmessage = (event) => {
+          const msg = event.data as { type?: string; payload?: PublicState } | null;
+          if (!msg?.type) return;
+          if (msg.type === 'demo_state') this.applyRemoteDemoState(msg.payload);
+          if (msg.type === 'demo_stop') this.clearRemoteDemoState();
+          if (msg.type === 'demo_request' && this.demoSandbox.isRunning()) this.broadcastDemoState();
+        };
+        this.demoBc = bc;
+      } catch { /* ignore */ }
+    }
+
+    // 2. Cross-device Supabase Realtime Broadcast
     const channel = this.client.channel('vca-demo-sandbox', {
-      config: { broadcast: { self: false } },
+      config: { broadcast: { self: false, ack: false } },
     });
 
     channel
       .on('broadcast', { event: 'demo_state' }, ({ payload }) => {
-        if (this.demoSandbox.isRunning()) return;
-        const incoming = payload as PublicState | null;
-        if (!incoming || !incoming.is_demo) return;
-        this.remoteDemoState = incoming;
-        this.remoteDemoLastSeen = Date.now();
-        this.listeners.forEach((fn) => fn());
+        this.applyRemoteDemoState(payload as PublicState | null);
       })
       .on('broadcast', { event: 'demo_stop' }, () => {
-        if (!this.remoteDemoState) return;
-        this.remoteDemoState = null;
-        this.remoteDemoLastSeen = 0;
-        this.listeners.forEach((fn) => fn());
+        this.clearRemoteDemoState();
       })
       .on('broadcast', { event: 'demo_request' }, () => {
         if (this.demoSandbox.isRunning()) {
@@ -79,8 +115,12 @@ export class SupabaseService implements AppService {
       })
       .subscribe((status) => {
         this.demoChannelReady = status === 'SUBSCRIBED';
-        if (this.demoChannelReady && !this.demoSandbox.isRunning()) {
-          void channel.send({ type: 'broadcast', event: 'demo_request', payload: {} });
+        if (this.demoChannelReady) {
+          if (this.demoSandbox.isRunning()) {
+            this.broadcastDemoState();
+          } else {
+            this.requestDemoState(true);
+          }
         }
       });
 
@@ -88,23 +128,31 @@ export class SupabaseService implements AppService {
   }
 
   private broadcastDemoState() {
-    if (!this.demoChannelReady || !this.demoChannel) return;
-    const state = this.demoSandbox.getPublicState(null, 'supabase');
+    const state = this.demoSandbox.getBroadcastState();
     if (!state) return;
-    void this.demoChannel.send({
-      type: 'broadcast',
-      event: 'demo_state',
-      payload: state,
-    });
+    try {
+      this.demoBc?.postMessage({ type: 'demo_state', payload: state });
+    } catch { /* ignore */ }
+    if (this.demoChannelReady && this.demoChannel) {
+      void this.demoChannel.send({
+        type: 'broadcast',
+        event: 'demo_state',
+        payload: state,
+      });
+    }
   }
 
   private broadcastDemoStop() {
-    if (!this.demoChannelReady || !this.demoChannel) return;
-    void this.demoChannel.send({
-      type: 'broadcast',
-      event: 'demo_stop',
-      payload: {},
-    });
+    try {
+      this.demoBc?.postMessage({ type: 'demo_stop' });
+    } catch { /* ignore */ }
+    if (this.demoChannelReady && this.demoChannel) {
+      void this.demoChannel.send({
+        type: 'broadcast',
+        event: 'demo_stop',
+        payload: {},
+      });
+    }
   }
 
   isDemoRunning(): boolean {
@@ -205,11 +253,15 @@ export class SupabaseService implements AppService {
         this.cachedViewer = { loaded: true, value: adminViewer };
         return adminViewer;
       }
-      const { data: leader } = await this.client
+      const { data: leader, error: leaderError } = await this.client
         .from('leaders')
         .select('id, display_name, team_id, status, teams(name)')
         .eq('user_id', user.id)
         .maybeSingle();
+      if (leaderError) {
+        // Don't poison cachedViewer on a transient read error.
+        return null;
+      }
       if (!leader) {
         this.cachedViewer = { loaded: true, value: null };
         return null;
@@ -278,7 +330,7 @@ export class SupabaseService implements AppService {
     }
     if (this.remoteDemoState) {
       // Expire stale broadcast state if admin stopped/disconnected without sending demo_stop.
-      if (Date.now() - this.remoteDemoLastSeen > 25_000) {
+      if (Date.now() - this.remoteDemoLastSeen > 35_000) {
         this.remoteDemoState = null;
         this.remoteDemoLastSeen = 0;
       } else {
@@ -290,6 +342,12 @@ export class SupabaseService implements AppService {
             is_demo: true,
           };
         }
+      }
+    } else {
+      // Ask any running admin sandbox to sync its latest snapshot (throttled every ~3.5s).
+      const viewer = await this.getViewer();
+      if (viewer?.role === 'leader' && viewer.status === 'active') {
+        this.requestDemoState(false);
       }
     }
     const auctionQuery = auctionId
