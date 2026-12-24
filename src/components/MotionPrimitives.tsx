@@ -55,22 +55,50 @@ export function CountUp({
   durationMs = 650,
   format,
   suffix = '',
+  startOnView = false,
 }: {
   value: number;
   durationMs?: number;
   format?: (n: number) => string;
   suffix?: string;
+  startOnView?: boolean;
 }) {
   const reduced = useReducedMotion();
   const [display, setDisplay] = useState(value);
+  const [inView, setInView] = useState(!startOnView);
+  const spanRef = useRef<HTMLSpanElement | null>(null);
   const fromRef = useRef(0);
   const initializedRef = useRef(false);
+
+  useEffect(() => {
+    if (!startOnView || inView) return;
+    const el = spanRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setInView(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setInView(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.2 },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [inView, startOnView]);
 
   useEffect(() => {
     if (reduced || !Number.isFinite(value)) {
       setDisplay(value);
       fromRef.current = value;
       initializedRef.current = true;
+      return;
+    }
+    if (!inView) {
+      setDisplay(0);
       return;
     }
 
@@ -105,11 +133,11 @@ export function CountUp({
 
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [value, durationMs, reduced]);
+  }, [value, durationMs, reduced, inView]);
 
   const rounded = Math.round(display);
   const text = format ? format(rounded) : String(rounded);
-  return <>{text}{suffix}</>;
+  return <span ref={spanRef}>{text}{suffix}</span>;
 }
 
 /**

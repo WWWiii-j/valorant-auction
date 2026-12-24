@@ -549,9 +549,140 @@ textarea.field { resize: vertical; min-height: 88px; }
   will-change: transform, opacity;
 }
 
+@keyframes logo-sheen-sweep {
+  0%, 30% {
+    transform: translate3d(-150%, 0, 0) skewX(-24deg);
+    opacity: 0;
+  }
+  42% {
+    opacity: 0.6;
+  }
+  72% {
+    transform: translate3d(220%, 0, 0) skewX(-24deg);
+    opacity: 0.1;
+  }
+  100% {
+    transform: translate3d(220%, 0, 0) skewX(-24deg);
+    opacity: 0;
+  }
+}
+
+.logo-sheen-mask {
+  -webkit-mask-image: url('/esports-club-logo.png');
+  mask-image: url('/esports-club-logo.png');
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+}
+
+.logo-scan-sheen {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(242, 131, 22, 0.08) 30%,
+    rgba(255, 255, 255, 0.34) 50%,
+    rgba(242, 131, 22, 0.1) 70%,
+    transparent 100%
+  );
+  animation: logo-sheen-sweep 2.6s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes reticle-arc-pulse {
+  0%, 100% { stroke-opacity: 0.28; }
+  50% { stroke-opacity: 0.78; }
+}
+
+.reticle-arc-pulse {
+  animation: reticle-arc-pulse 3.2s ease-in-out infinite;
+}
+
+@keyframes register-shimmer {
+  0%, 58% {
+    transform: translate3d(-140%, 0, 0) skewX(-22deg);
+  }
+  88%, 100% {
+    transform: translate3d(240%, 0, 0) skewX(-22deg);
+  }
+}
+
+.register-cta-shimmer {
+  position: relative;
+  overflow: hidden;
+  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1), background-color 180ms ease, box-shadow 180ms ease;
+}
+
+.register-cta-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 45%;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.34) 50%,
+    transparent 100%
+  );
+  animation: register-shimmer 3.8s ease-in-out infinite;
+  will-change: transform;
+}
+
+.register-cta-shimmer:active {
+  transform: scale(0.97);
+}
+
+@keyframes countdown-tick-in {
+  0% {
+    transform: scale(1.07) translateY(-1px);
+    border-color: rgba(242, 131, 22, 0.75);
+  }
+  100% {
+    transform: scale(1) translateY(0);
+    border-color: rgba(242, 131, 22, 0.28);
+  }
+}
+
+.countdown-tick-in {
+  animation: countdown-tick-in 320ms cubic-bezier(0.16, 1, 0.3, 1) 1;
+  will-change: transform;
+}
+
+@keyframes arrow-bounce-soft {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(3px); }
+}
+
+.arrow-bounce-soft {
+  animation: arrow-bounce-soft 1.4s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes register-pill-halo {
+  0% {
+    box-shadow: 0 0 0 0 rgba(242, 131, 22, 0.52);
+    opacity: 1;
+  }
+  75% {
+    box-shadow: 0 0 0 12px rgba(242, 131, 22, 0);
+    opacity: 0;
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(242, 131, 22, 0);
+    opacity: 0;
+  }
+}
+
+.register-pill-halo {
+  animation: register-pill-halo 2.2s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: 0.001ms !important; }
-  .register-pill-float, .register-pulse { animation: none !important; }
+  .register-pill-float, .register-pill-halo, .register-pulse, .register-cta-shimmer::after, .logo-scan-sheen, .reticle-arc-pulse, .countdown-tick-in, .club-logo-art, .club-logo-glow, .arrow-bounce-soft { animation: none !important; }
   .valo-route-transition { animation: none !important; clip-path: none !important; transform: none !important; }
   .tactical-reticle-ring { animation: none !important; }
   html { scroll-behavior: auto !important; }

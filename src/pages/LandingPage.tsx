@@ -1,9 +1,9 @@
 import { forwardRef, memo, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
-import { motion, useReducedMotion } from 'motion/react';
+import { motion, useReducedMotion, useScroll, useSpring } from 'motion/react';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { ArrowRight, Clock, Gavel, Lock, Mail, ShieldCheck, Timer, Trophy, Users, Wallet, Radio, ChevronRight } from 'lucide-react';
+import { ArrowDown, ArrowRight, Clock, Gavel, Lock, Mail, MapPin, ShieldCheck, Timer, Trophy, Users, Radio, ChevronRight } from 'lucide-react';
 import { useAuction } from '../contexts/AuctionContext';
 import { PlayerAvatar, TeamLogo } from '../components/Brand';
 import { CountUp, HeroItem, HeroStagger } from '../components/MotionPrimitives';
@@ -14,9 +14,32 @@ import { ROLE_LABELS, SCOUTING_SECONDS, type Lot, type Team } from '../types';
 import { cn, formatMoney, formatNumber } from '../lib/format';
 import { canViewPublicAuction } from '../lib/access';
 
+function ScrollProgressBar() {
+  const reduced = useReducedMotion();
+  const { scrollYProgress } = useScroll();
+  const scaleX = useSpring(scrollYProgress, {
+    stiffness: 240,
+    damping: 32,
+    restDelta: 0.001,
+  });
+  if (reduced || typeof document === 'undefined') return null;
+  return createPortal(
+    <div
+      aria-hidden="true"
+      className="pointer-events-none fixed inset-x-0 top-[62px] z-[60] h-[3px] bg-[#26211F]/90 lg:top-[70px]"
+    >
+      <motion.div
+        style={{ scaleX }}
+        className="h-full origin-left bg-gradient-to-r from-[#E15F03] via-[#F28316] to-[#FFD29D] shadow-[0_0_12px_rgba(242,131,22,0.95)]"
+      />
+    </div>,
+    document.body,
+  );
+}
+
 function ClubLogoShowcase() {
   const frameRef = useRef<HTMLDivElement | null>(null);
-  const logoRef = useRef<HTMLImageElement | null>(null);
+  const logoRef = useRef<HTMLDivElement | null>(null);
   const reduced = useReducedMotion();
 
   useEffect(() => {
@@ -105,12 +128,15 @@ function ClubLogoShowcase() {
               stroke="#FF4655"
               strokeOpacity="0.45"
               strokeWidth="1.25"
+              className="reticle-arc-pulse"
             />
             <path
               d="M 220 404 A 184 184 0 0 1 90 350"
               stroke="#FF4655"
               strokeOpacity="0.35"
               strokeWidth="1.25"
+              className="reticle-arc-pulse"
+              style={{ animationDelay: '1.6s' }}
             />
           </g>
 
@@ -145,15 +171,26 @@ function ClubLogoShowcase() {
           </text>
         </svg>
 
-        <img
-          ref={logoRef}
-          src="/esports-club-logo.png"
-          alt="Esports Club, GITAM VSP"
-          width={1000}
-          height={619}
-          className="relative z-10 block h-auto w-[66%] origin-center select-none object-contain transition-transform duration-200 ease-out will-change-transform"
-          draggable={false}
-        />
+        <div className="club-logo-art relative z-10 flex w-[66%] items-center justify-center">
+          <div
+            ref={logoRef}
+            className="relative flex w-full origin-center items-center justify-center transition-transform duration-200 ease-out will-change-transform"
+          >
+            <img
+              src="/esports-club-logo.png"
+              alt="Esports Club, GITAM VSP"
+              width={1000}
+              height={619}
+              className="block h-auto w-full select-none object-contain"
+              draggable={false}
+            />
+            {!reduced && (
+              <span aria-hidden="true" className="logo-sheen-mask pointer-events-none absolute inset-0 overflow-hidden">
+                <span className="logo-scan-sheen block h-full w-1/2" />
+              </span>
+            )}
+          </div>
+        </div>
       </div>
       <p className="mt-2 text-center text-[11px] font-bold uppercase tracking-[0.18em] text-[#D7D7D7]/60">
         PRESENTED BY ESPORTS CLUB, GITAM VSP
@@ -224,6 +261,10 @@ function HeroAuctionCountdown({
     <div className={cardClass}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#F28316]">
+          <span className="relative flex h-2 w-2 items-center justify-center" aria-hidden="true">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#F28316] opacity-65" />
+            <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[#F28316]" />
+          </span>
           <Clock size={12} /> Countdown to auction day
         </span>
         {scheduledStartAt && (
@@ -241,16 +282,24 @@ function HeroAuctionCountdown({
       {hasFutureStart && remaining ? (
         <div className="mt-3 grid grid-cols-4 gap-2 sm:gap-3">
           {[
-            { label: 'Days', value: pad(remaining.days) },
-            { label: 'Hours', value: pad(remaining.hours) },
-            { label: 'Mins', value: pad(remaining.minutes) },
-            { label: 'Secs', value: pad(remaining.seconds) },
+            { label: 'Days', value: pad(remaining.days), isSecs: false },
+            { label: 'Hours', value: pad(remaining.hours), isSecs: false },
+            { label: 'Mins', value: pad(remaining.minutes), isSecs: false },
+            { label: 'Secs', value: pad(remaining.seconds), isSecs: true },
           ].map((unit) => (
             <div
-              key={unit.label}
-              className="rounded-xl border border-[#D7D7D7]/10 bg-[#14110F]/80 px-2 py-2.5 text-center sm:py-3"
+              key={unit.isSecs ? `Secs-${unit.value}` : unit.label}
+              className={cn(
+                'rounded-xl border bg-[#14110F]/80 px-2 py-2.5 text-center sm:py-3',
+                unit.isSecs ? 'countdown-tick-in border-[#F28316]/30' : 'border-[#D7D7D7]/10',
+              )}
             >
-              <div className="font-pixel text-2xl leading-none tabular-nums text-[#D7D7D7] sm:text-4xl">
+              <div
+                className={cn(
+                  'font-pixel text-2xl leading-none tabular-nums sm:text-4xl',
+                  unit.isSecs ? 'text-[#F28316]' : 'text-[#D7D7D7]',
+                )}
+              >
                 <TabularNumber value={unit.value} />
               </div>
               <div className="mt-1.5 text-[9px] font-extrabold uppercase tracking-[0.16em] text-[#D7D7D7]/50">
@@ -1113,24 +1162,31 @@ function FloatingRegisterPrompt({ hidden, onJump }: { hidden: boolean; onJump: (
     <div
       aria-hidden={!visible}
       className={cn(
-        'pointer-events-none fixed bottom-6 left-1/2 z-[9999] -translate-x-1/2 transition-opacity duration-300',
-        visible ? 'opacity-100' : 'opacity-0',
+        'pointer-events-none fixed bottom-6 left-1/2 z-[9999] -translate-x-1/2 transition-all duration-300',
+        visible ? 'translate-y-0 opacity-100' : 'translate-y-4 opacity-0',
       )}
     >
-      <button
-        type="button"
-        data-cursor-on-brand="true"
-        onClick={onJump}
-        tabIndex={visible ? 0 : -1}
-        className={cn(
-          'inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-[#F28316] bg-[#E15F03] px-5 py-3 text-[11px] font-extrabold uppercase tracking-[0.1em] text-[#14110F] shadow-[0_18px_50px_rgba(225,95,3,0.45)] transition-colors duration-300 hover:bg-[#F28316] sm:text-xs',
-          visible ? 'pointer-events-auto' : 'pointer-events-none',
-          !reduced && 'register-pill-float',
+      <div className={cn('relative inline-flex items-center justify-center rounded-full', !reduced && 'register-pill-float')}>
+        {!reduced && visible && (
+          <span
+            aria-hidden="true"
+            className="register-pill-halo pointer-events-none absolute inset-0 rounded-full"
+          />
         )}
-      >
-        <span>Scroll down to register</span>
-        <span aria-hidden="true" className="font-pixel text-[14px] leading-none">↓</span>
-      </button>
+        <button
+          type="button"
+          data-cursor-on-brand="true"
+          onClick={onJump}
+          tabIndex={visible ? 0 : -1}
+          className={cn(
+            'register-cta-shimmer relative inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-[#F28316] bg-[#E15F03] px-5 py-3 text-[11px] font-extrabold uppercase tracking-[0.1em] text-[#14110F] shadow-[0_18px_50px_rgba(225,95,3,0.45)] transition-colors duration-300 hover:bg-[#F28316] sm:text-xs',
+            visible ? 'pointer-events-auto' : 'pointer-events-none',
+          )}
+        >
+          <span>Register Now</span>
+          <ArrowDown size={14} className="arrow-bounce-soft" aria-hidden="true" />
+        </button>
+      </div>
     </div>,
     document.body,
   );
@@ -1179,12 +1235,14 @@ export default function LandingPage() {
   const activeTeams = teams.filter((t) => t.is_active);
   const viewer = state?.viewer;
   const canSeeTeams = canViewPublicAuction(viewer, auction);
-  const totalSpend = teams.reduce((sum, t) => sum + (t.budget_total - t.budget_remaining), 0);
-  const totalBudget = teams.reduce((sum, t) => sum + t.budget_total, 0);
+  const venueShort = auction?.venue?.trim().split(',')[0]?.trim() || 'KRC';
+  const minSquad = auction?.min_squad_size ?? 5;
+  const maxSquad = auction?.max_squad_size ?? 8;
   const topSignings = [...sold].sort((a, b) => (b.sale_price || 0) - (a.sale_price || 0)).slice(0, 5);
 
   return (
     <div className="page-enter">
+      <ScrollProgressBar />
       {/* HERO */}
       <section className="relative isolate overflow-hidden">
         <div className="hero-grid pointer-events-none absolute inset-0 z-0 opacity-70" />
@@ -1212,11 +1270,36 @@ export default function LandingPage() {
             )}
             <HeroItem>
               <h1 className="mt-3 font-pixel text-[2.35rem] uppercase leading-[1.08] tracking-tight text-[#D7D7D7] sm:text-6xl lg:text-[4.2rem]">
-                {auction?.hero_line_one || 'Sixty GITAM players.'}<br />
-                <span className="text-[#D7D7D7]/50">{auction?.hero_line_two || 'Eight campus teams.'}</span><br />
-                <span className="relative inline-block text-[#E15F03]">{auction?.hero_line_three || 'Who gets who?'}
-                  <span className="absolute -bottom-1 left-0 h-[3px] w-full bg-gradient-to-r from-[#E15F03] via-[#F28316] to-transparent" />
-                </span>
+                <motion.span
+                  className="block"
+                  initial={reducedMotion ? false : { opacity: 0, x: -16, clipPath: 'inset(0 100% 0 0)' }}
+                  animate={{ opacity: 1, x: 0, clipPath: 'inset(0 0% 0 0)' }}
+                  transition={{ duration: 0.42, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+                >
+                  {auction?.hero_line_one || 'Sixty GITAM players.'}
+                </motion.span>
+                <motion.span
+                  className="block text-[#D7D7D7]/50"
+                  initial={reducedMotion ? false : { opacity: 0, x: -16, clipPath: 'inset(0 100% 0 0)' }}
+                  animate={{ opacity: 1, x: 0, clipPath: 'inset(0 0% 0 0)' }}
+                  transition={{ duration: 0.42, delay: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                >
+                  {auction?.hero_line_two || 'Eight campus teams.'}
+                </motion.span>
+                <motion.span
+                  className="relative inline-block text-[#E15F03]"
+                  initial={reducedMotion ? false : { opacity: 0, x: -16, clipPath: 'inset(0 100% 0 0)' }}
+                  animate={{ opacity: 1, x: 0, clipPath: 'inset(0 0% 0 0)' }}
+                  transition={{ duration: 0.46, delay: 0.32, ease: [0.16, 1, 0.3, 1] }}
+                >
+                  {auction?.hero_line_three || 'Who gets who?'}
+                  <motion.span
+                    className="absolute -bottom-1 left-0 h-[3px] w-full origin-left bg-gradient-to-r from-[#E15F03] via-[#F28316] to-transparent"
+                    initial={reducedMotion ? false : { scaleX: 0 }}
+                    animate={{ scaleX: 1 }}
+                    transition={{ duration: 0.55, delay: 0.52, ease: [0.16, 1, 0.3, 1] }}
+                  />
+                </motion.span>
               </h1>
             </HeroItem>
             <HeroItem>
@@ -1232,6 +1315,21 @@ export default function LandingPage() {
                 bidTimerSeconds={auction?.bid_timer_seconds}
                 canSeeTeams={canSeeTeams}
               />
+              {(registrationHref || import.meta.env.DEV) && auction?.status !== 'live' && auction?.status !== 'completed' && (
+                <div className="mt-5 flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={jumpToRegister}
+                    className="btn-primary register-cta-shimmer !min-h-12 !px-6 text-xs uppercase tracking-[0.1em]"
+                  >
+                    <span>Register Now</span>
+                    <ArrowDown size={15} className="arrow-bounce-soft" aria-hidden="true" />
+                  </button>
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#D7D7D7]/55">
+                    <Mail size={13} className="text-[#F28316]" /> Use your GITAM mail
+                  </span>
+                </div>
+              )}
             </HeroItem>
               </>
             )}
@@ -1244,18 +1342,29 @@ export default function LandingPage() {
       <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-[#D7D7D7]/10 bg-[#26211F]/55 lg:grid-cols-4">
           {[
-            { icon: Wallet, label: 'Money in play', num: totalBudget, fmt: (n: number) => formatMoney(n, auction), suffix: '', sub: `across ${activeTeams.length} teams` },
-            { icon: Gavel, label: 'Spent so far', num: totalSpend, fmt: (n: number) => formatMoney(n, auction), suffix: '', sub: `${sold.length} players signed` },
-            { icon: Users, label: 'Still waiting', num: pool.filter((p) => p.pool_status === 'pending').length, fmt: undefined, suffix: '', sub: 'Up for grabs' },
-            { icon: ShieldCheck, label: 'Nothing hidden', num: 100, fmt: undefined, suffix: '%', sub: 'Every credit is logged' },
-          ].map((item) => (
-            <div key={item.label} className="bg-[#14110F] px-4 py-5 sm:px-6">
+            { icon: Mail, label: 'Eligibility', text: 'GITAM', sub: 'Student mail only' },
+            { icon: Users, label: 'Squad format', text: `${minSquad}–${maxSquad}`, sub: 'Players per team' },
+            { icon: MapPin, label: 'Venue', text: venueShort, sub: 'Live auction desk' },
+            { icon: ShieldCheck, label: 'Transparency', num: 100, suffix: '%', sub: 'Every bid logged' },
+          ].map((item, idx) => (
+            <motion.div
+              key={item.label}
+              initial={reducedMotion ? false : { opacity: 0, y: 16 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.25 }}
+              transition={{ duration: 0.4, delay: idx * 0.06, ease: [0.16, 1, 0.3, 1] }}
+              className="bg-[#14110F] px-4 py-5 sm:px-6"
+            >
               <div className="flex items-center gap-2 text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#D7D7D7]/50"><item.icon size={13} className="text-[#F28316]" /> {item.label}</div>
-              <div className="mt-2.5 font-pixel text-xl text-[#D7D7D7] sm:text-2xl">
-                <CountUp value={item.num} format={item.fmt} suffix={item.suffix} />
+              <div className="mt-2.5 font-pixel text-xl uppercase text-[#D7D7D7] sm:text-2xl">
+                {'num' in item && item.num != null ? (
+                  <CountUp value={item.num} suffix={item.suffix} startOnView />
+                ) : (
+                  item.text
+                )}
               </div>
               <div className="mt-1 text-[11px] text-[#D7D7D7]/50">{item.sub}</div>
-            </div>
+            </motion.div>
           ))}
         </div>
       </section>
@@ -1271,7 +1380,13 @@ export default function LandingPage() {
 
       {/* TEAMS + SIGNINGS */}
       <section className="mx-auto grid max-w-7xl gap-6 px-4 pt-20 sm:px-6 lg:grid-cols-[1.1fr_0.9fr] lg:px-8">
-        <div className="glass-soft relative overflow-hidden rounded-3xl p-5 sm:p-6">
+        <motion.div
+          initial={reducedMotion ? false : { opacity: 0, y: 20 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.15 }}
+          transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+          className="glass-soft relative overflow-hidden rounded-3xl p-5 sm:p-6"
+        >
           <div className="flex items-end justify-between gap-3">
             <div>
               <div className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-[#F28316]">Franchises</div>
@@ -1329,9 +1444,15 @@ export default function LandingPage() {
               })}
             </div>
           )}
-        </div>
+        </motion.div>
 
-        <div className="glass-soft relative overflow-hidden rounded-3xl p-5 sm:p-6">
+        <motion.div
+          initial={reducedMotion ? false : { opacity: 0, y: 20 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.15 }}
+          transition={{ duration: 0.45, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+          className="glass-soft relative overflow-hidden rounded-3xl p-5 sm:p-6"
+        >
           <div className="flex items-end justify-between gap-3">
             <div>
               <div className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-[#F28316]">Big money</div>
@@ -1394,12 +1515,18 @@ export default function LandingPage() {
           ) : (
             <div className="mt-5 rounded-2xl border border-dashed border-[#D7D7D7]/15 px-5 py-10 text-center text-sm text-[#D7D7D7]/50">Nobody's signed yet.</div>
           )}
-        </div>
+        </motion.div>
       </section>
 
       {/* CTA */}
       <section className="mx-auto max-w-7xl px-4 pb-20 pt-20 sm:px-6 lg:px-8">
-        <div className="relative overflow-hidden rounded-[2rem] border border-[#D7D7D7]/15 bg-[#26211F] px-6 py-10 sm:px-10 sm:py-12">
+        <motion.div
+          initial={reducedMotion ? false : { opacity: 0, y: 22, scale: 0.985 }}
+          whileInView={{ opacity: 1, y: 0, scale: 1 }}
+          viewport={{ once: true, amount: 0.2 }}
+          transition={{ duration: 0.48, ease: [0.16, 1, 0.3, 1] }}
+          className="relative overflow-hidden rounded-[2rem] border border-[#D7D7D7]/15 bg-[#26211F] px-6 py-10 sm:px-10 sm:py-12"
+        >
           <div className="pointer-events-none absolute -right-16 -top-24 h-72 w-72 rounded-full bg-[radial-gradient(circle,rgba(225,95,3,0.24),transparent_68%)]" />
           <div className="pointer-events-none absolute inset-0 opacity-40" style={{ backgroundImage: 'linear-gradient(rgba(255,255,255,0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.05) 1px, transparent 1px)', backgroundSize: '38px 38px', maskImage: 'linear-gradient(90deg, transparent, black)' }} />
           <div className="relative flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
@@ -1423,6 +1550,11 @@ export default function LandingPage() {
                 </div>
               </div>
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                <div className="flex items-center justify-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#F28316] sm:col-span-2">
+                  <ArrowDown size={12} className="arrow-bounce-soft" aria-hidden="true" />
+                  <span>Tap below to register</span>
+                  <ArrowDown size={12} className="arrow-bounce-soft" aria-hidden="true" />
+                </div>
                 <a
                   ref={registerButtonRef}
                   href={registrationHref || '#'}
@@ -1433,23 +1565,23 @@ export default function LandingPage() {
                     if (!registrationHref) e.preventDefault();
                   }}
                   className={cn(
-                    'btn-primary !min-h-12 w-full !px-6 uppercase tracking-[0.08em] sm:col-span-2',
+                    'btn-primary register-cta-shimmer !min-h-12 w-full !px-6 uppercase tracking-[0.08em] sm:col-span-2',
                     registerPulse && 'register-pulse',
                   )}
                 >
                   REGISTER NOW <ArrowRight size={16} />
                 </a>
                 {canSeeTeams && (
-                  <Link to="/live" className="btn-ghost !min-h-12 w-full !px-6">Watch live</Link>
+                  <Link to="/live" className="btn-ghost !min-h-12 w-full !px-6 active:scale-[0.97]">Watch live</Link>
                 )}
-                <Link to="/login" className={cn('btn-ghost !min-h-12 w-full !px-6', !canSeeTeams && 'sm:col-span-2')}>Leader login</Link>
+                <Link to="/login" className={cn('btn-ghost !min-h-12 w-full !px-6 active:scale-[0.97]', !canSeeTeams && 'sm:col-span-2')}>Leader login</Link>
               </div>
             </div>
           </div>
-        </div>
+        </motion.div>
       </section>
 
-      {registrationHref && (
+      {(registrationHref || import.meta.env.DEV) && (
         <FloatingRegisterPrompt hidden={registerButtonVisible} onJump={jumpToRegister} />
       )}
     </div>
