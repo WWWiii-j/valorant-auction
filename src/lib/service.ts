@@ -44,7 +44,10 @@ export interface AppService {
   importPlayers(rows: ImportPlayerRow[]): Promise<number>;
   applyRankBasePrices(): Promise<number>;
   saveLeader(input: LeaderInput): Promise<void>;
-  importLeaders(rows: ImportLeaderRow[]): Promise<number>;
+  importLeaders(
+    rows: ImportLeaderRow[],
+    onGeneratedPassword?: (entry: { email: string; display_name: string; password: string }) => void,
+  ): Promise<number>;
   deleteLeader(leaderId: string): Promise<void>;
   clearAllLeaders(): Promise<void>;
   adminAdjustBudget(teamId: string, delta: number, reason: string): Promise<void>;

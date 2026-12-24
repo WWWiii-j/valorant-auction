@@ -174,6 +174,6 @@ export function parseLeadersCsv(text: string): ImportLeaderRow[] {
 
 export const SAMPLE_LEADERS_CSV = [
   'display_name,email,phone,college,team,status,password,photo_url',
-  'Arjun Mehta,arjun.leader@gitam.example,+91 9811111111,GITAM Vizag,Team Inferno,active,leader123,',
-  'Sneha Rao,sneha.leader@gitam.example,+91 9822222222,GITAM Vizag,Nova Core,active,leader123,',
+  'Arjun Mehta,arjun.leader@gitam.example,+91 9811111111,GITAM Vizag,Team Inferno,active,,',
+  'Sneha Rao,sneha.leader@gitam.example,+91 9822222222,GITAM Vizag,Nova Core,active,,',
 ].join('\n');

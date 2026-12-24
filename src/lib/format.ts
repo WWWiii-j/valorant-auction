@@ -109,6 +109,7 @@ export function bidConstraintError(
   team: Team | undefined,
   pool: AuctionPlayerView[],
   playerId: string,
+  bidAmount?: number,
 ): string | null {
   if (!team) return 'No team is assigned to this leader.';
   if (!team.is_active) return 'This team is inactive.';
@@ -117,7 +118,57 @@ export function bidConstraintError(
   const squad = squadPlayers(team.id, pool);
   if (squad.some((p) => p.player_id === playerId)) return 'This player is already in your squad.';
   if (squad.length >= effectiveMaxSquad(auction, team)) return 'Squad is full.';
+  if (bidAmount != null && Number.isFinite(bidAmount)) {
+    const minSquad = effectiveMinSquad(auction, team);
+    const slotsNeededAfter = Math.max(0, minSquad - squad.length - 1);
+    if (slotsNeededAfter > 0) {
+      const pendingPrices = pool
+        .filter((p) => p.pool_status === 'pending' && p.id !== entry.id)
+        .map((p) => Number(p.base_price) || 0);
+      const minBase = pendingPrices.length > 0 ? Math.min(...pendingPrices) : 0;
+      const reserve = Math.round(slotsNeededAfter * minBase * 100) / 100;
+      if (team.budget_remaining - bidAmount < reserve) {
+        return `Must keep at least ${reserve} credits reserved for ${slotsNeededAfter} remaining mandatory squad slot(s).`;
+      }
+    }
+  }
   return null;
+}
+
+const MAX_IMAGE_URL_LEN = 2048;
+const MAX_IMAGE_DATA_URL_LEN = 512 * 1024;
+const SAFE_DATA_IMAGE_RE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
+
+/**
+ * Validates photo_url / logo_url values before saving.
+ * Allows only https:// URLs or small base64 png/jpeg/webp data URLs.
+ */
+export function validateImageUrl(raw: string | null | undefined, label = 'Image URL'): string | null {
+  if (raw == null) return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith('data:')) {
+    if (trimmed.length > MAX_IMAGE_DATA_URL_LEN) {
+      throw new Error(`${label} image is too large (max ~380 KB).`);
+    }
+    if (!SAFE_DATA_IMAGE_RE.test(trimmed)) {
+      throw new Error(`${label} must be a PNG, JPEG, or WebP data URL.`);
+    }
+    return trimmed;
+  }
+  if (trimmed.length > MAX_IMAGE_URL_LEN) {
+    throw new Error(`${label} is too long.`);
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:') {
+      throw new Error(`${label} must use https://.`);
+    }
+    return parsed.toString();
+  } catch (err) {
+    if (err instanceof Error && err.message.startsWith(label)) throw err;
+    throw new Error(`${label} must be a valid https:// URL or PNG/JPEG/WebP image.`);
+  }
 }
 
 export function teamRequirementIssues(team: Team, auction: Auction, pool: AuctionPlayerView[]): string[] {

@@ -6,8 +6,17 @@ import type {
 } from '../types';
 import type { AppService } from './service';
 import { normalizeTrackerUrl } from './tracker';
+import { validateImageUrl } from './format';
 
 const PUBLIC_PLAYER_COLS = 'id, full_name, ign, college, role, secondary_role, rank, peak_rank, main_agents, tracker_url, stats, photo_url, bio, is_active, created_at, updated_at';
+const MIN_LEADER_PASSWORD_LEN = 10;
+
+function generateSecurePassword(length = 16): string {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%&*-_';
+  const bytes = new Uint8Array(length);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => alphabet[b % alphabet.length]).join('');
+}
 
 export class SupabaseService implements AppService {
   mode = 'supabase' as const;
@@ -39,7 +48,7 @@ export class SupabaseService implements AppService {
       }, 60);
     };
     const channel = this.client.channel(`vca-realtime-${this.channelSeq}`);
-    const tables = ['auctions', 'teams', 'players', 'auction_players', 'lots', 'bids', 'activity_events'] as const;
+    const tables = ['auctions', 'teams', 'auction_players', 'lots', 'bids', 'activity_events'] as const;
     for (const table of tables) {
       channel.on('postgres_changes', { event: '*', schema: 'public', table }, scheduleNotify);
     }
@@ -131,10 +140,19 @@ export class SupabaseService implements AppService {
     await this.client.auth.signOut();
   }
 
-  async changeAdminPassword(_currentPassword: string, newPassword: string): Promise<void> {
+  async changeAdminPassword(currentPassword: string, newPassword: string): Promise<void> {
+    if (!currentPassword) throw new Error('Enter your current password.');
     if (newPassword.length < 8) throw new Error('New password must be at least 8 characters.');
+    const { data: { user }, error: userError } = await this.client.auth.getUser();
+    if (userError || !user?.email) throw new Error('Not authenticated.');
+    const { error: verifyError } = await this.client.auth.signInWithPassword({
+      email: user.email,
+      password: currentPassword,
+    });
+    if (verifyError) throw new Error('Current password is incorrect.');
     const { error } = await this.client.auth.updateUser({ password: newPassword });
     if (error) throw new Error(error.message);
+    await this.client.auth.signOut({ scope: 'others' });
   }
 
   async getPublicState(auctionId?: string): Promise<PublicState> {
@@ -320,32 +338,14 @@ export class SupabaseService implements AppService {
     }
   }
   async saveTeam(input: TeamInput) {
-    await this.rpc('admin_save_team', { p_input: input });
+    const cleanLogo = validateImageUrl(input.logo_url, 'Team logo URL');
+    await this.rpc('admin_save_team', { p_input: { ...input, logo_url: cleanLogo } });
   }
   async deleteTeam(teamId: string) {
     await this.rpc('admin_delete_team', { p_team_id: teamId });
   }
   async clearTeamSquad(teamId: string) {
-    const { data: squad, error: fetchError } = await this.client
-      .from('auction_players')
-      .select('id, sale_price')
-      .eq('team_id', teamId);
-    if (fetchError) throw new Error(fetchError.message);
-    if (!squad || squad.length === 0) throw new Error('This team has no players to clear.');
-
-    const totalRefund = squad.reduce((sum, entry) => sum + (Number(entry.sale_price) || 0), 0);
-    if (totalRefund > 0) {
-      await this.rpc('admin_adjust_budget', {
-        p_team_id: teamId,
-        p_delta: totalRefund,
-        p_reason: 'Team squad cleared by admin',
-      });
-    }
-    const { error } = await this.client
-      .from('auction_players')
-      .update({ pool_status: 'pending', team_id: null, sale_price: null })
-      .eq('team_id', teamId);
-    if (error) throw new Error(error.message);
+    await this.rpc('admin_clear_team_squad', { p_team_id: teamId });
   }
   async savePlayer(input: PlayerInput) {
     const { base_price, lot_order, auction_player_id, kd, ...playerFields } = input;
@@ -357,6 +357,7 @@ export class SupabaseService implements AppService {
     } else {
       playerFields.tracker_url = null;
     }
+    playerFields.photo_url = validateImageUrl(playerFields.photo_url, 'Player photo URL');
     const payload = { ...playerFields, stats: { kd: cleanKd } };
     const { data, error } = await this.client.from('players').upsert(payload).select('id').single();
     if (error) throw new Error(error.message);
@@ -436,7 +437,7 @@ export class SupabaseService implements AppService {
         main_agents: row.main_agents ? row.main_agents.split(/[;,/|]/).map((s) => s.trim()).filter(Boolean) : [],
         tracker_url: normalizeTrackerUrl(row.tracker_url),
         stats: { kd: row.kd != null && Number.isFinite(Number(row.kd)) ? Number(row.kd) : null },
-        photo_url: row.photo_url?.trim() || null,
+        photo_url: validateImageUrl(row.photo_url, `Photo URL for ${row.ign || row.full_name || 'player'}`),
         bio: (row.bio || '').trim(),
         contact_email: (row.contact_email || '').trim(),
         contact_phone: (row.contact_phone || '').trim(),
@@ -487,8 +488,13 @@ export class SupabaseService implements AppService {
     if (!email || !email.includes('@')) throw new Error('A valid email is required.');
     if (!input.display_name.trim()) throw new Error('Leader name is required.');
     const password = input.password && input.password.trim() ? input.password : undefined;
-    if (!input.id && !password) throw new Error('Set a temporary password of at least 6 characters.');
-    if (password && password.length < 6) throw new Error('Password must be at least 6 characters.');
+    if (!input.id && !password) throw new Error(`Set a temporary password of at least ${MIN_LEADER_PASSWORD_LEN} characters.`);
+    if (password && password.length < MIN_LEADER_PASSWORD_LEN) {
+      throw new Error(`Password must be at least ${MIN_LEADER_PASSWORD_LEN} characters.`);
+    }
+    const cleanPhoto = input.photo_url !== undefined
+      ? validateImageUrl(input.photo_url, 'Leader photo URL')
+      : undefined;
 
     const { data, error } = await this.client.functions.invoke('admin-manage-leader', {
       body: { leader_id: input.id ?? null, email, password },
@@ -504,6 +510,9 @@ export class SupabaseService implements AppService {
     if (data && typeof data === 'object' && 'error' in data && data.error) {
       throw new Error(String((data as { error: unknown }).error));
     }
+    const linkedUserId = data && typeof data === 'object' && 'user_id' in data && typeof (data as { user_id?: unknown }).user_id === 'string'
+      ? (data as { user_id: string }).user_id
+      : undefined;
 
     if (input.id) {
       const patch: Record<string, unknown> = {
@@ -514,7 +523,8 @@ export class SupabaseService implements AppService {
         status: input.status,
         team_id: input.team_id,
       };
-      if (input.photo_url !== undefined) patch.photo_url = input.photo_url || null;
+      if (cleanPhoto !== undefined) patch.photo_url = cleanPhoto;
+      if (linkedUserId) patch.user_id = linkedUserId;
       const { error: updateError } = await this.client.from('leaders').update(patch).eq('id', input.id);
       if (updateError) throw new Error(updateError.message);
     } else {
@@ -523,14 +533,18 @@ export class SupabaseService implements AppService {
         display_name: input.display_name.trim(),
         phone: input.phone.trim(),
         college: input.college.trim(),
-        photo_url: input.photo_url || null,
+        photo_url: cleanPhoto ?? null,
         status: input.status,
         team_id: input.team_id,
+        ...(linkedUserId ? { user_id: linkedUserId } : {}),
       });
       if (insertError) throw new Error(insertError.message);
     }
   }
-  async importLeaders(rows: ImportLeaderRow[]): Promise<number> {
+  async importLeaders(
+    rows: ImportLeaderRow[],
+    onGeneratedPassword?: (entry: { email: string; display_name: string; password: string }) => void,
+  ): Promise<number> {
     const pub = await this.getPublicState();
     const admin = await this.getAdminState();
     const existingEmails = new Set(admin.leaders.map((l) => l.email.toLowerCase()));
@@ -538,6 +552,7 @@ export class SupabaseService implements AppService {
     for (const row of rows) {
       const email = row.email?.trim().toLowerCase();
       if (!email || !email.includes('@')) continue;
+      const displayName = row.display_name?.trim() || email.split('@')[0];
       const teamKey = row.team?.trim().toLowerCase();
       const matchedTeam = teamKey
         ? pub.teams.find((t) =>
@@ -546,13 +561,17 @@ export class SupabaseService implements AppService {
             || t.name.toLowerCase() === teamKey)
         : undefined;
       const explicitPassword = row.password && row.password.trim() ? row.password : undefined;
-      const password = explicitPassword || (existingEmails.has(email) ? undefined : 'leader123');
+      let password = explicitPassword;
+      if (!password && !existingEmails.has(email)) {
+        password = generateSecurePassword(16);
+        onGeneratedPassword?.({ email, display_name: displayName, password });
+      }
       await this.saveLeader({
         email,
-        display_name: row.display_name?.trim() || email.split('@')[0],
+        display_name: displayName,
         phone: row.phone?.trim() || '',
         college: row.college?.trim() || '',
-        photo_url: row.photo_url?.trim() || null,
+        photo_url: validateImageUrl(row.photo_url, `Photo URL for ${displayName}`),
         status: row.status || 'active',
         team_id: matchedTeam?.id || null,
         password,

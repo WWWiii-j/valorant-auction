@@ -86,6 +86,7 @@ export default function LeadersTab({ state, service, refresh }: {
   const [clearAllOpen, setClearAllOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [csvText, setCsvText] = useState(SAMPLE_LEADERS_CSV);
+  const [generatedCreds, setGeneratedCreds] = useState<{ email: string; display_name: string; password: string }[]>([]);
 
   const parsedCsv = useMemo(() => parseLeadersCsv(csvText), [csvText]);
 
@@ -212,9 +213,11 @@ export default function LeadersTab({ state, service, refresh }: {
       return;
     }
     void run('Imported CSV leaders', async () => {
-      const count = await service.importLeaders(parsedCsv);
+      const generated: { email: string; display_name: string; password: string }[] = [];
+      const count = await service.importLeaders(parsedCsv, (entry) => generated.push(entry));
       toast.info(`${count} leader${count === 1 ? '' : 's'} imported.`);
       setImportOpen(false);
+      if (generated.length > 0) setGeneratedCreds(generated);
     });
   };
 
@@ -385,14 +388,14 @@ export default function LeadersTab({ state, service, refresh }: {
           </div>
           <div>
             <label className="mb-1 block text-[10px] font-extrabold uppercase tracking-wider text-[#D7D7D7]/65">
-              {form.id ? 'New Password (optional, min 6 chars)' : 'Temporary Password * (min 6 chars)'}
+              {form.id ? 'New Password (optional, min 10 chars)' : 'Temporary Password * (min 10 chars)'}
             </label>
             <input
               type="password"
               className="field"
               required={!form.id}
-              minLength={6}
-              placeholder={form.id ? 'Leave blank to keep existing password' : 'Enter password'}
+              minLength={10}
+              placeholder={form.id ? 'Leave blank to keep existing password' : 'Enter password (10+ characters)'}
               value={form.password || ''}
               onChange={(e) => setForm({ ...form, password: e.target.value })}
             />
@@ -402,6 +405,48 @@ export default function LeadersTab({ state, service, refresh }: {
             <button type="submit" disabled={busy} className="btn-primary">{busy ? 'Saving…' : 'Save Leader'}</button>
           </div>
         </form>
+      </Modal>
+
+      <Modal
+        open={generatedCreds.length > 0}
+        onClose={() => setGeneratedCreds([])}
+        title="Generated Leader Passwords"
+        subtitle="Copy and share these one-time passwords securely. They will not be shown again after closing this dialog."
+        size="lg"
+        footer={<>
+          <button
+            type="button"
+            className="btn-ghost"
+            onClick={() => {
+              const text = generatedCreds.map((c) => `${c.display_name} <${c.email}>: ${c.password}`).join('\n');
+              void navigator.clipboard.writeText(text).then(() => toast.success('Copied passwords to clipboard.'));
+            }}
+          >
+            Copy All
+          </button>
+          <button type="button" className="btn-primary" onClick={() => setGeneratedCreds([])}>Done</button>
+        </>}
+      >
+        <div className="overflow-x-auto rounded-2xl border border-[#D7D7D7]/10">
+          <table className="w-full text-left text-xs">
+            <thead className="border-b border-[#D7D7D7]/10 bg-[#14110F]/70 text-[10px] font-extrabold uppercase tracking-wider text-[#D7D7D7]/60">
+              <tr>
+                <th className="px-3 py-2">Leader</th>
+                <th className="px-3 py-2">Email</th>
+                <th className="px-3 py-2">Generated Password</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#D7D7D7]/[0.06]">
+              {generatedCreds.map((entry) => (
+                <tr key={entry.email}>
+                  <td className="px-3 py-2 font-semibold text-[#D7D7D7]">{entry.display_name}</td>
+                  <td className="px-3 py-2 text-[#D7D7D7]/70">{entry.email}</td>
+                  <td className="px-3 py-2 font-mono text-[#F28316] select-all">{entry.password}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </Modal>
 
       <Modal

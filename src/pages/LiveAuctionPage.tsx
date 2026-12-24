@@ -241,7 +241,7 @@ export default function LiveAuctionPage() {
     if (lot.status !== 'bidding') return 'Bidding is closed for this lot.';
     if (!myTeam) return 'No team assigned to your account.';
     if (lot.leading_team_id === myTeam.id) return 'You\'re already on top.';
-    const constraint = bidConstraintError(auction, myTeam, pool, lot.player_id);
+    const constraint = bidConstraintError(auction, myTeam, pool, lot.player_id, minBid);
     if (constraint) return constraint;
     if (myTeam.budget_remaining < minBid) return `Not enough budget. You need ${formatMoney(minBid, auction)}.`;
     return null;

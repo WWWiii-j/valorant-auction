@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { AppService } from '../lib/service';
 import type { PublicState } from '../types';
 import { setServerNow } from '../lib/serverClock';
+import { useAuth } from './AuthContext';
 
 interface AuctionValue {
   state: PublicState | null;
@@ -14,11 +15,14 @@ interface AuctionValue {
 const AuctionContext = createContext<AuctionValue | null>(null);
 
 export function AuctionProvider({ service, children }: { service: AppService; children: ReactNode }) {
+  const { viewer } = useAuth();
   const [state, setState] = useState<PublicState | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const inFlight = useRef(false);
   const queued = useRef(false);
+  const canTickRef = useRef(false);
+  canTickRef.current = Boolean(viewer && (viewer.role === 'admin' || viewer.role === 'leader'));
 
   const refresh = useCallback(async () => {
     if (inFlight.current) { queued.current = true; return; }
@@ -53,7 +57,7 @@ export function AuctionProvider({ service, children }: { service: AppService; ch
         if (isLive) void service.tick();
       } else {
         void (async () => {
-          if (isLive) {
+          if (isLive && canTickRef.current) {
             try { await service.tick(); } catch { /* ignore transient errors */ }
           }
           await refresh();

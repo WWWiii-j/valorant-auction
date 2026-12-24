@@ -31,6 +31,11 @@ export default function ResultsPage() {
   }, [pool]);
 
   const exportCsv = () => {
+    const csvCell = (val: unknown): string => {
+      const str = String(val ?? '');
+      const safe = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+      return `"${safe.replaceAll('"', '""')}"`;
+    };
     const headers = ['IGN', 'Full Name', 'College', 'Role', 'Rank', 'Status', 'Base Price', 'Sale Price', 'Team'];
     const rows = pool.map((e) => {
       const team = teams.find((t) => t.id === e.team_id);
@@ -45,7 +50,7 @@ export default function ResultsPage() {
         e.sale_price ?? '',
         team?.name ?? '',
       ]
-        .map((v) => `"${String(v).replaceAll('"', '""')}"`)
+        .map(csvCell)
         .join(',');
     });
     const csv = [headers.join(','), ...rows].join('\n');
