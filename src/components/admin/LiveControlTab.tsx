@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Ban, Gavel, Pause, Play, Plus, Radio, RotateCcw, SkipForward, Square, Timer, XCircle,
 } from 'lucide-react';
@@ -64,6 +65,8 @@ export default function LiveControlTab({ state, service, refresh }: {
   const pad2 = (n: number) => String(n).padStart(2, '0');
 
   const [busy, setBusy] = useState(false);
+  const navigate = useNavigate();
+  const demoRunning = Boolean(service.isDemoRunning?.());
   const [proxyTeamId, setProxyTeamId] = useState(teams[0]?.id || '');
   const activeProxyTeamId = teams.some((t) => t.id === proxyTeamId) ? proxyTeamId : (teams[0]?.id || '');
   const [proxyAmount, setProxyAmount] = useState('');
@@ -186,13 +189,39 @@ export default function LiveControlTab({ state, service, refresh }: {
               </button>
             </>
           )}
+          {service.startDemoAuction && (
+            <button
+              type="button"
+              disabled={busy}
+              className="btn-ghost !min-h-10 !px-4 !text-[11px]"
+              onClick={() => {
+                void (async () => {
+                  try {
+                    if (demoRunning) {
+                      await service.stopDemoAuction?.();
+                      toast.info('Demo sandbox stopped.');
+                    } else {
+                      await service.startDemoAuction?.();
+                      toast.success('Demo sandbox started with separate demo teams & players.');
+                      navigate('/live');
+                    }
+                  } catch (err) {
+                    toast.error(err instanceof Error ? err.message : 'Could not toggle demo auction.');
+                  }
+                })();
+              }}
+            >
+              {demoRunning ? <Pause size={14} /> : <Play size={14} />}
+              {demoRunning ? 'Stop Demo' : 'Run Demo Auction'}
+            </button>
+          )}
           <button
             type="button"
             disabled={busy}
             className="btn-danger !min-h-10 !px-4 !text-[11px]"
             onClick={() => setConfirmReset(true)}
           >
-            <RotateCcw size={14} /> Reset Demo
+            <RotateCcw size={14} /> Reset Auction
           </button>
         </div>
       </div>

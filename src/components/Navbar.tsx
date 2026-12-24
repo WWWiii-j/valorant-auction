@@ -48,7 +48,7 @@ function LiveDot({ className }: { className?: string }) {
 
 export function Navbar() {
   const [open, setOpen] = useState(false);
-  const { viewer, signOut } = useAuth();
+  const { viewer, loading: authLoading, signOut } = useAuth();
   const { state } = useAuction();
   const isLive = state?.auction?.status === 'live';
   const canAccessPublic = canViewPublicAuction(viewer, state?.auction);
@@ -97,40 +97,48 @@ export function Navbar() {
 
           <div className="hidden items-center justify-end justify-self-end gap-2 lg:flex">
             <CursorSelector />
-            {viewer ? (
+            {authLoading && !viewer ? (
+              <span
+                aria-hidden="true"
+                className="nav-cut-button inline-flex h-10 w-[108px] shrink-0 bg-[#26211F]/70"
+              />
+            ) : viewer ? (
               <>
                 {(viewer.role === 'admin' || canAccessPublic) && (
-                  <span className="nav-cut-frame nav-cut-frame-brand">
-                    <Link
-                      to={viewer.role === 'admin' ? '/admin' : '/live'}
-                      className="nav-cut-button flex h-10 items-center justify-center gap-1.5 whitespace-nowrap bg-[#E15F03] px-3.5 text-[11px] font-extrabold uppercase tracking-[0.07em] text-[#14110F] transition-colors hover:bg-[#F28316] focus-visible:outline-none"
-                    >
-                      {viewer.role === 'admin' ? <LayoutDashboard size={14} /> : <Radio size={14} />}
-                      {viewer.role === 'admin' ? 'Admin Console' : 'Leader Desk'}
-                    </Link>
-                  </span>
-                )}
-                <span className="nav-cut-frame">
-                  <button
-                    type="button"
-                    onClick={() => { void handleSignOut(); }}
-                    className="nav-cut-button flex h-10 w-10 items-center justify-center bg-[#26211F] text-[#D7D7D7]/75 transition-colors hover:bg-[#E15F03]/20 hover:text-[#F28316] focus-visible:outline-none"
-                    aria-label="Sign out"
-                    title="Sign out"
+                  <Link
+                    to={viewer.role === 'admin' ? '/admin' : '/live'}
+                    className={cn(
+                      'nav-cut-button inline-flex h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap bg-[#E15F03] px-4 text-[11px] font-extrabold uppercase tracking-[0.07em] text-[#14110F] transition-colors hover:bg-[#F28316]',
+                      linkFocus,
+                    )}
                   >
-                    <LogOut size={15} />
-                  </button>
-                </span>
+                    {viewer.role === 'admin' ? <LayoutDashboard size={14} /> : <Radio size={14} />}
+                    {viewer.role === 'admin' ? 'Admin Console' : 'Leader Desk'}
+                  </Link>
+                )}
+                <button
+                  type="button"
+                  onClick={() => { void handleSignOut(); }}
+                  className={cn(
+                    'nav-cut-button inline-flex h-10 w-10 shrink-0 items-center justify-center bg-[#26211F] text-[#D7D7D7]/75 transition-colors hover:bg-[#E15F03]/20 hover:text-[#F28316]',
+                    linkFocus,
+                  )}
+                  aria-label="Sign out"
+                  title="Sign out"
+                >
+                  <LogOut size={15} />
+                </button>
               </>
             ) : (
-              <span className="nav-cut-frame nav-cut-frame-brand">
-                <Link
-                  to="/login"
-                  className="nav-cut-button flex h-10 items-center justify-center gap-1.5 whitespace-nowrap bg-[#E15F03] px-4 text-[11px] font-extrabold uppercase tracking-[0.08em] text-[#14110F] transition-colors hover:bg-[#F28316] focus-visible:outline-none"
-                >
-                  <LogIn size={14} /> Sign In
-                </Link>
-              </span>
+              <Link
+                to="/login"
+                className={cn(
+                  'nav-cut-button inline-flex h-10 min-w-[108px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap bg-[#E15F03] px-4 text-[11px] font-extrabold uppercase tracking-[0.08em] text-[#14110F] transition-colors hover:bg-[#F28316]',
+                  linkFocus,
+                )}
+              >
+                <LogIn size={14} /> Sign In
+              </Link>
             )}
           </div>
 

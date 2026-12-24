@@ -7,6 +7,7 @@ import type {
 import type { AppService } from './service';
 import { normalizeTrackerUrl } from './tracker';
 import { validateImageUrl } from './format';
+import { DemoAuctionSandbox } from './demoSandbox';
 
 const PUBLIC_PLAYER_COLS = 'id, full_name, ign, college, role, secondary_role, rank, peak_rank, main_agents, tracker_url, stats, photo_url, bio, is_active, created_at, updated_at';
 const MIN_LEADER_PASSWORD_LEN = 10;
@@ -25,15 +26,42 @@ export class SupabaseService implements AppService {
   private authListeners = new Set<() => void>();
   private channelSeq = 0;
   private cachedViewer: { loaded: boolean; value: Viewer | null } = { loaded: false, value: null };
+  private viewerPromise: Promise<Viewer | null> | null = null;
   private knownLiveAuctionId: string | null = null;
+  private demoSandbox: DemoAuctionSandbox;
 
   constructor(url: string, anonKey: string) {
     this.client = createClient(url, anonKey);
+    this.demoSandbox = new DemoAuctionSandbox(() => {
+      this.listeners.forEach((fn) => fn());
+    });
     this.client.auth.onAuthStateChange(() => {
       this.cachedViewer = { loaded: false, value: null };
+      this.viewerPromise = null;
       this.authListeners.forEach((fn) => fn());
       this.listeners.forEach((fn) => fn());
     });
+  }
+
+  isDemoRunning(): boolean {
+    return this.demoSandbox.isRunning();
+  }
+
+  async startDemoAuction(): Promise<void> {
+    const viewer = await this.getViewer();
+    if (viewer?.role !== 'admin') throw new Error('Admin access is required.');
+    const { data: auction, error } = await this.client
+      .from('auctions')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (error || !auction) throw new Error(error?.message || 'Auction settings not found.');
+    this.demoSandbox.start(auction);
+  }
+
+  async stopDemoAuction(): Promise<void> {
+    this.demoSandbox.stop();
   }
 
   subscribe(listener: () => void): () => void {
@@ -87,56 +115,70 @@ export class SupabaseService implements AppService {
 
   async getViewer(): Promise<Viewer | null> {
     if (this.cachedViewer.loaded) return this.cachedViewer.value;
-    const { data: { user } } = await this.client.auth.getUser();
-    if (!user) {
-      this.cachedViewer = { loaded: true, value: null };
-      return null;
-    }
-    // Only trust server-controlled app_metadata.role, never user-editable user_metadata.
-    const role = user.app_metadata?.role === 'admin' ? 'admin' : 'leader';
-    if (role === 'admin') {
-      const adminViewer: Viewer = {
+    if (this.viewerPromise) return this.viewerPromise;
+
+    const promise = (async (): Promise<Viewer | null> => {
+      const { data: { user } } = await this.client.auth.getUser();
+      if (!user) {
+        this.cachedViewer = { loaded: true, value: null };
+        return null;
+      }
+      // Only trust server-controlled app_metadata.role, never user-editable user_metadata.
+      const role = user.app_metadata?.role === 'admin' ? 'admin' : 'leader';
+      if (role === 'admin') {
+        const adminViewer: Viewer = {
+          id: user.id,
+          email: user.email || '',
+          display_name: (user.user_metadata?.display_name as string) || 'Auction Admin',
+          role: 'admin',
+          leader_id: null,
+          team_id: null,
+          team_name: null,
+          status: 'active',
+        };
+        this.cachedViewer = { loaded: true, value: adminViewer };
+        return adminViewer;
+      }
+      const { data: leader } = await this.client
+        .from('leaders')
+        .select('id, display_name, team_id, status, teams(name)')
+        .eq('user_id', user.id)
+        .maybeSingle();
+      if (!leader) {
+        this.cachedViewer = { loaded: true, value: null };
+        return null;
+      }
+      const leaderViewer: Viewer = {
         id: user.id,
         email: user.email || '',
-        display_name: (user.user_metadata?.display_name as string) || 'Auction Admin',
-        role: 'admin',
-        leader_id: null,
-        team_id: null,
-        team_name: null,
-        status: 'active',
+        display_name: leader.display_name,
+        role: 'leader',
+        leader_id: leader.id,
+        team_id: leader.team_id,
+        team_name: (leader.teams as { name?: string } | null)?.name || null,
+        status: leader.status,
       };
-      this.cachedViewer = { loaded: true, value: adminViewer };
-      return adminViewer;
-    }
-    const { data: leader } = await this.client
-      .from('leaders')
-      .select('id, display_name, team_id, status, teams(name)')
-      .eq('user_id', user.id)
-      .maybeSingle();
-    if (!leader) {
-      this.cachedViewer = { loaded: true, value: null };
-      return null;
-    }
-    const leaderViewer: Viewer = {
-      id: user.id,
-      email: user.email || '',
-      display_name: leader.display_name,
-      role: 'leader',
-      leader_id: leader.id,
-      team_id: leader.team_id,
-      team_name: (leader.teams as { name?: string } | null)?.name || null,
-      status: leader.status,
-    };
-    this.cachedViewer = { loaded: true, value: leaderViewer };
-    return leaderViewer;
+      this.cachedViewer = { loaded: true, value: leaderViewer };
+      return leaderViewer;
+    })().finally(() => {
+      if (this.viewerPromise === promise) this.viewerPromise = null;
+    });
+
+    this.viewerPromise = promise;
+    return promise;
   }
 
   async signIn(email: string, password: string): Promise<void> {
     const { error } = await this.client.auth.signInWithPassword({ email: email.trim(), password });
     if (error) throw new Error(error.message);
+    this.cachedViewer = { loaded: false, value: null };
+    this.viewerPromise = null;
   }
 
   async signOut(): Promise<void> {
+    this.demoSandbox.stop();
+    this.cachedViewer = { loaded: false, value: null };
+    this.viewerPromise = null;
     await this.client.auth.signOut();
   }
 
@@ -156,6 +198,13 @@ export class SupabaseService implements AppService {
   }
 
   async getPublicState(auctionId?: string): Promise<PublicState> {
+    if (this.demoSandbox.isRunning()) {
+      const viewer = await this.getViewer();
+      if (viewer?.role === 'admin') {
+        const sandboxState = this.demoSandbox.getPublicState(viewer, 'supabase');
+        if (sandboxState) return sandboxState;
+      }
+    }
     const auctionQuery = auctionId
       ? this.client.from('auctions').select('*').eq('id', auctionId).maybeSingle()
       : this.client.from('auctions').select('*').order('created_at', { ascending: false }).limit(1).maybeSingle();

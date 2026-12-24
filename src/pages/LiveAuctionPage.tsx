@@ -450,7 +450,7 @@ export default function LiveAuctionPage() {
   const [customBid, setCustomBid] = useState('');
   const [busy, setBusy] = useState(false);
   const [urgent, setUrgent] = useState(false);
-  const isAdminDemo = service.mode === 'local' && viewer?.role === 'admin' && Boolean(service.startDemoAuction);
+  const isAdminDemo = viewer?.role === 'admin' && Boolean(service.startDemoAuction);
   const demoRunning = isAdminDemo && Boolean(service.isDemoRunning?.());
 
   const handleToggleDemo = async () => {
