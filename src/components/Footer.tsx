@@ -13,7 +13,7 @@ export function Footer() {
       <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-10 sm:px-6 md:flex-row md:items-center md:justify-between lg:px-8">
         <div>
           <BrandMark />
-          <p className="mt-3 max-w-sm text-xs leading-relaxed text-[#D7D7D7]/55">GITAM Vizag's VALORANT player auction, hosted by Esports Club VSP at KRC. Bid live, watch the budgets, build your five and then some.</p>
+          <p className="mt-3 max-w-sm text-xs leading-relaxed text-[#D7D7D7]/55">GITAM Vizag's campus VALORANT player auction by Esports Club VSP at KRC. Register with your GITAM mail, watch the draft live, and see who lands where.</p>
         </div>
         <div className="flex flex-wrap gap-x-6 gap-y-2 text-xs font-semibold text-[#D7D7D7]/65">
           {canAccessPublic && (
