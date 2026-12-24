@@ -50,40 +50,13 @@ html.tactical-cursor-active textarea,
 html.tactical-cursor-active [contenteditable="true"] {
   cursor: text !important;
 }
-.tactical-pointer[data-style="pixel"] svg[data-cursor-variant="pixel"],
-.tactical-pointer[data-style="crosshair"] svg[data-cursor-variant="crosshair"],
-.tactical-pointer[data-style="blade"] svg[data-cursor-variant="blade"] {
+.tactical-pointer svg[data-cursor-variant="blade"] {
   display: block;
 }
 .tactical-pointer svg * {
   transition: fill 140ms ease-out, stroke 140ms ease-out, fill-opacity 140ms ease-out, stroke-opacity 140ms ease-out;
 }
 .tactical-pointer[data-hover="1"] svg {
-  transform: scale(1.24);
-}
-.tactical-pointer[data-hover="1"] .cursor-brackets path {
-  stroke: #F28316;
-}
-.tactical-pointer[data-hover="1"] .cursor-pixel-ring {
-  fill-opacity: 0.16;
-  stroke-opacity: 0.9;
-}
-.tactical-pointer[data-hover="1"] .cursor-pixel-tick {
-  fill: #F28316;
-}
-.tactical-pointer[data-hover="1"][data-style="crosshair"] svg {
-  transform: scale(1.24) rotate(45deg);
-}
-.tactical-pointer[data-hover="1"] .cursor-ring {
-  fill-opacity: 0.18;
-  stroke: #F28316;
-  stroke-opacity: 0.95;
-  stroke-width: 1.75;
-}
-.tactical-pointer[data-hover="1"] .cursor-cross-ticks {
-  stroke: #F28316;
-}
-.tactical-pointer[data-hover="1"][data-style="blade"] svg {
   transform: scale(1.18) translate(1px, 1px);
 }
 .tactical-pointer[data-hover="1"] .cursor-blade-base {
@@ -95,33 +68,6 @@ html.tactical-cursor-active [contenteditable="true"] {
   fill-opacity: 1;
 }
 /* High-contrast dark ink + silver flip when hovering orange .btn-primary buttons */
-.tactical-pointer[data-hover="1"][data-on-brand="1"] .cursor-brackets path {
-  stroke: #14110F;
-}
-.tactical-pointer[data-hover="1"][data-on-brand="1"] .cursor-pixel-ring {
-  fill: #14110F;
-  fill-opacity: 0.25;
-  stroke: #14110F;
-  stroke-opacity: 0.95;
-}
-.tactical-pointer[data-hover="1"][data-on-brand="1"] .cursor-pixel-tick {
-  fill: #14110F;
-}
-.tactical-pointer[data-hover="1"][data-on-brand="1"] .cursor-pixel-core {
-  fill: #D7D7D7;
-}
-.tactical-pointer[data-hover="1"][data-on-brand="1"] .cursor-ring {
-  fill: #14110F;
-  fill-opacity: 0.22;
-  stroke: #14110F;
-  stroke-opacity: 0.95;
-}
-.tactical-pointer[data-hover="1"][data-on-brand="1"] .cursor-cross-ticks {
-  stroke: #14110F;
-}
-.tactical-pointer[data-hover="1"][data-on-brand="1"] circle:last-of-type {
-  fill: #D7D7D7;
-}
 .tactical-pointer[data-hover="1"][data-on-brand="1"] .cursor-blade-base {
   fill: #14110F;
   stroke: #D7D7D7;

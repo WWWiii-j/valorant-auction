@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { Menu, X, LogIn, LayoutDashboard, LogOut, Radio } from 'lucide-react';
-import { CursorSelector } from './TacticalCursor';
 import { useAuth } from '../contexts/AuthContext';
 import { useAuction } from '../contexts/AuctionContext';
 import { cn } from '../lib/format';
@@ -96,7 +95,6 @@ export function Navbar() {
           </nav>
 
           <div className="hidden items-center justify-end justify-self-end gap-2 lg:flex">
-            <CursorSelector />
             {authLoading && !viewer ? (
               <span
                 aria-hidden="true"
@@ -200,7 +198,6 @@ export function Navbar() {
           </nav>
 
           <div className="mt-3 flex flex-col gap-2.5 border-t border-[#D7D7D7]/10 pt-4">
-            <CursorSelector variant="menu" />
             {viewer ? (
               <>
                 {(viewer.role === 'admin' || canAccessPublic) && (

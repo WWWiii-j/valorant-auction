@@ -1,29 +1,5 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { useLocation } from 'react-router-dom';
-import { ChevronDown, MousePointer2 } from 'lucide-react';
-import { cn } from '../lib/format';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { subscribeRaf } from '../lib/rafLoop';
-
-export type CursorStyle = 'pixel' | 'crosshair' | 'blade' | 'system';
-
-const CURSOR_STORAGE_KEY = 'vca:cursor:v1';
-
-const CURSOR_OPTIONS: { id: CursorStyle; label: string }[] = [
-  { id: 'pixel', label: 'Pixel Tactical' },
-  { id: 'crosshair', label: 'Crosshair' },
-  { id: 'blade', label: 'Angular Blade' },
-  { id: 'system', label: 'System Cursor' },
-];
-
-const CursorContext = createContext<{
-  style: CursorStyle;
-  setStyle: (s: CursorStyle) => void;
-  supported: boolean;
-}>({
-  style: 'pixel',
-  setStyle: () => {},
-  supported: true,
-});
 
 function hasFinePointer(): boolean {
   if (typeof window === 'undefined') return false;
@@ -48,20 +24,13 @@ function isInteractiveTarget(el: Element | null): boolean {
   if (!el) return false;
   return Boolean(
     el.closest(
-      'a, button, [role="button"], [role="tab"], [role="link"], [role="option"], [role="menuitem"], [role="checkbox"], [role="switch"], select, option, summary, label, input[type="button"], input[type="submit"], input[type="reset"], input[type="checkbox"], input[type="radio"], input[type="range"], input[type="color"], input[type="file"], [data-cursor="interactive"]',
+      'a, button, [role="button"], [role="tab"], [role="link"], [role="option"], [role="menuitem"], [role="checkbox"], [role="switch"], select, option, summary, label, input[type="button"], input[type="submit"], input[type="reset"], input[type="checkbox"], input[type="radio"], input[type="range"], input[type="color"], input[type="file"], [data-cursor="interactive"], [data-cursor="blade"]',
     ),
   );
 }
 
 export function CursorProvider({ children }: { children: ReactNode }) {
   const [supported, setSupported] = useState(() => hasFinePointer());
-  const [style, setStyleState] = useState<CursorStyle>(() => {
-    try {
-      const saved = localStorage.getItem(CURSOR_STORAGE_KEY) as CursorStyle | null;
-      if (saved && ['pixel', 'crosshair', 'blade', 'system'].includes(saved)) return saved;
-    } catch { /* ignore */ }
-    return 'pixel';
-  });
 
   useEffect(() => {
     const mqs = ['(pointer: coarse)', '(pointer: fine)']
@@ -75,43 +44,19 @@ export function CursorProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const setStyle = (next: CursorStyle) => {
-    setStyleState(next);
-    try { localStorage.setItem(CURSOR_STORAGE_KEY, next); } catch { /* ignore */ }
-  };
-
   return (
-    <CursorContext.Provider value={{ style, setStyle, supported }}>
+    <>
       {children}
-      {supported && style !== 'system' && <TacticalCursorOverlay style={style} />}
-    </CursorContext.Provider>
+      {supported && <AngularCursorOverlay />}
+    </>
   );
 }
 
-export function useCursorStyle() {
-  return useContext(CursorContext);
-}
-
-function TacticalCursorOverlay({ style }: { style: Exclude<CursorStyle, 'system'> }) {
-  const { pathname } = useLocation();
+function AngularCursorOverlay() {
   const pointerRef = useRef<HTMLDivElement | null>(null);
   const graphicRef = useRef<HTMLDivElement | null>(null);
   const hitBurstRef = useRef<HTMLDivElement | null>(null);
   const trailRefs = useRef<(HTMLDivElement | null)[]>([]);
-  const pathnameRef = useRef(pathname);
-  pathnameRef.current = pathname;
-  const styleRef = useRef(style);
-  styleRef.current = style;
-
-  useEffect(() => {
-    const el = pointerRef.current;
-    if (!el) return;
-    if (style !== 'pixel') {
-      el.dataset.style = style;
-    } else if (el.dataset.blade !== '1') {
-      el.dataset.style = pathname.startsWith('/live') ? 'crosshair' : 'pixel';
-    }
-  }, [pathname, style]);
 
   useEffect(() => {
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -123,14 +68,12 @@ function TacticalCursorOverlay({ style }: { style: Exclude<CursorStyle, 'system'
     let isText = false;
     let isHover = false;
     let isDisabled = false;
-    let isBladeCard = false;
     let isOnBrand = false;
     let burstTimer = 0;
 
     let prevOpacity = '';
     let prevHover = '';
     let prevDisabled = '';
-    let prevStyle = '';
     let prevOnBrand = '';
     let lastTarget: EventTarget | null = null;
     let trailSettled = true;
@@ -151,6 +94,8 @@ function TacticalCursorOverlay({ style }: { style: Exclude<CursorStyle, 'system'
     let magnetCache: MagnetEntry[] = [];
     let magnetCacheDirty = true;
     let lastCacheTime = 0;
+    let isScrolling = false;
+    let scrollIdleTimer = 0;
 
     let activeMagnetEl: HTMLElement | null = null;
     const activeBtnOffset = { x: 0, y: 0 };
@@ -176,9 +121,6 @@ function TacticalCursorOverlay({ style }: { style: Exclude<CursorStyle, 'system'
       magnetCache = next;
     };
 
-    let isScrolling = false;
-    let scrollIdleTimer = 0;
-
     const markMagnetDirty = () => {
       magnetCacheDirty = true;
       isScrolling = true;
@@ -194,20 +136,12 @@ function TacticalCursorOverlay({ style }: { style: Exclude<CursorStyle, 'system'
       magnetCacheDirty = true;
     };
 
-    const resolveActiveStyle = (): Exclude<CursorStyle, 'system'> => {
-      if (styleRef.current !== 'pixel') return styleRef.current;
-      if (isBladeCard) return 'blade';
-      if (pathnameRef.current.startsWith('/live')) return 'crosshair';
-      return 'pixel';
-    };
-
     const syncPointerAttrs = () => {
       const el = pointerRef.current;
       if (!el) return;
       const nextOpacity = visible && !isText ? '1' : '0';
       const nextHover = isHover ? '1' : '0';
       const nextDisabled = isDisabled ? '1' : '0';
-      const nextStyle = resolveActiveStyle();
       const nextOnBrand = isOnBrand ? '1' : '0';
 
       if (nextOpacity !== prevOpacity) {
@@ -222,22 +156,16 @@ function TacticalCursorOverlay({ style }: { style: Exclude<CursorStyle, 'system'
         el.dataset.disabled = nextDisabled;
         prevDisabled = nextDisabled;
       }
-      if (nextStyle !== prevStyle) {
-        el.dataset.style = nextStyle;
-        prevStyle = nextStyle;
-      }
       if (nextOnBrand !== prevOnBrand) {
         el.dataset.onBrand = nextOnBrand;
         prevOnBrand = nextOnBrand;
       }
-      el.dataset.blade = isBladeCard ? '1' : '0';
     };
 
     const updateTargetState = (rawTarget: EventTarget | null) => {
       const target = rawTarget instanceof Element ? rawTarget : null;
       isText = isTextInputTarget(target);
       isDisabled = !isText && isDisabledTarget(target);
-      isBladeCard = !isText && !isDisabled && Boolean(target?.closest('[data-cursor="blade"]'));
       isHover = !isText && !isDisabled && isInteractiveTarget(target);
       isOnBrand = isHover && Boolean(target?.closest('.btn-primary, [data-cursor-on-brand]'));
       syncPointerAttrs();
@@ -256,7 +184,6 @@ function TacticalCursorOverlay({ style }: { style: Exclude<CursorStyle, 'system'
       visible = true;
       trailSettled = false;
 
-      // Zero-lag direct transform on primary pointer (no transition, no layout read)
       if (pointerRef.current) {
         pointerRef.current.style.transform = `translate3d(${x}px, ${y}px, 0)`;
       }
@@ -315,7 +242,7 @@ function TacticalCursorOverlay({ style }: { style: Exclude<CursorStyle, 'system'
             hitBurstRef.current.style.opacity = (1 - progress).toFixed(3);
           }
 
-          // Magnetic hover calculation (only when pointer is visible & not in text input)
+          // Magnetic hover calculation (paused while scrolling to avoid layout thrashing)
           let targetCursorX = 0;
           let targetCursorY = 0;
           let targetBtnX = 0;
@@ -366,7 +293,6 @@ function TacticalCursorOverlay({ style }: { style: Exclude<CursorStyle, 'system'
             }
           }
 
-          // Handle active magnet element transitions
           if (matchedEl !== activeMagnetEl) {
             if (activeMagnetEl) {
               leavingMagnets.set(activeMagnetEl, { x: activeBtnOffset.x, y: activeBtnOffset.y });
@@ -420,14 +346,10 @@ function TacticalCursorOverlay({ style }: { style: Exclude<CursorStyle, 'system'
 
           const graphicEl = graphicRef.current;
           if (graphicEl) {
-            const active = resolveActiveStyle();
-            const margin = active === 'blade'
-              ? { left: 4, top: 4, right: 30, bottom: 30 }
-              : { left: 18, top: 18, right: 18, bottom: 18 };
-            const minX = margin.left - x;
-            const maxX = viewportW - margin.right - x;
-            const minY = margin.top - y;
-            const maxY = viewportH - margin.bottom - y;
+            const minX = 4 - x;
+            const maxX = viewportW - 30 - x;
+            const minY = 4 - y;
+            const maxY = viewportH - 30 - y;
             const clampedX = Math.max(minX, Math.min(maxX, cursorMagOffset.x));
             const clampedY = Math.max(minY, Math.min(maxY, cursorMagOffset.y));
             if (clampedX !== lastGraphicX || clampedY !== lastGraphicY) {
@@ -437,7 +359,6 @@ function TacticalCursorOverlay({ style }: { style: Exclude<CursorStyle, 'system'
             }
           }
 
-          // Faint orange trail (only updates DOM while moving/settling)
           if (trailCount > 0 && !trailSettled) {
             const followRate = 1 - Math.exp(-26 * dt);
             let prevX = x;
@@ -507,127 +428,19 @@ function TacticalCursorOverlay({ style }: { style: Exclude<CursorStyle, 'system'
         </svg>
       </div>
 
-      {/* Primary pointer: all 3 SVGs pre-mounted, switched via data-style with zero React re-renders */}
+      {/* Angular Blade pointer */}
       <div
         ref={pointerRef}
         className="tactical-pointer fixed left-0 top-0 opacity-0 will-change-transform"
-        data-style={style}
+        data-style="blade"
       >
         <div ref={graphicRef} className="will-change-transform">
-          <svg viewBox="0 0 28 28" data-cursor-variant="pixel" className="-ml-[14px] -mt-[14px] hidden h-7 w-7 transition-transform duration-150 ease-out">
-            <g className="cursor-brackets">
-              <path d="M3 7V3h4M21 3h4v4M25 21v4h-4M7 25H3v-4" fill="none" stroke="#E15F03" strokeWidth="2" shapeRendering="crispEdges" />
-            </g>
-            <rect className="cursor-pixel-ring" x="8" y="8" width="12" height="12" fill="#F28316" fillOpacity="0" stroke="#F28316" strokeOpacity="0" strokeWidth="1.5" shapeRendering="crispEdges" />
-            <rect className="cursor-pixel-core" x="13" y="13" width="2" height="2" fill="#F28316" />
-            <rect className="cursor-pixel-tick" x="13" y="7" width="2" height="3" fill="#D7D7D7" />
-            <rect className="cursor-pixel-tick" x="13" y="18" width="2" height="3" fill="#D7D7D7" />
-            <rect className="cursor-pixel-tick" x="7" y="13" width="3" height="2" fill="#D7D7D7" />
-            <rect className="cursor-pixel-tick" x="18" y="13" width="3" height="2" fill="#D7D7D7" />
-          </svg>
-
-          <svg viewBox="0 0 28 28" data-cursor-variant="crosshair" className="-ml-[14px] -mt-[14px] hidden h-7 w-7 transition-transform duration-150 ease-out">
-            <circle cx="14" cy="14" r="8" fill="#F28316" fillOpacity="0" stroke="#D7D7D7" strokeOpacity="0.45" strokeWidth="1" className="cursor-ring" />
-            <path className="cursor-cross-ticks" d="M14 3v6M14 19v6M3 14h6M19 14h6" stroke="#D7D7D7" strokeWidth="1.5" strokeLinecap="square" />
-            <circle cx="14" cy="14" r="1.8" fill="#F28316" />
-          </svg>
-
-          <svg viewBox="0 0 28 28" data-cursor-variant="blade" className="-ml-[2px] -mt-[2px] hidden h-7 w-7 transition-transform duration-150 ease-out">
+          <svg viewBox="0 0 28 28" data-cursor-variant="blade" className="-ml-[2px] -mt-[2px] block h-7 w-7 transition-transform duration-150 ease-out">
             <path className="cursor-blade-base" d="M2 2l9 21 3.2-7.8L22 12 2 2Z" fill="#14110F" stroke="#D7D7D7" strokeWidth="1.5" strokeLinejoin="miter" />
             <path className="cursor-blade-edge" d="M2 2l12.2 13.2L22 12 2 2Z" fill="#E15F03" fillOpacity="0.85" />
           </svg>
         </div>
       </div>
-    </div>
-  );
-}
-
-export function CursorSelector({ variant = 'icon' }: { variant?: 'icon' | 'menu' }) {
-  const { style, setStyle } = useCursorStyle();
-  const [open, setOpen] = useState(false);
-  const boxRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (boxRef.current && !boxRef.current.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener('mousedown', onDown);
-    return () => document.removeEventListener('mousedown', onDown);
-  }, [open]);
-
-  const activeLabel = CURSOR_OPTIONS.find((o) => o.id === style)?.label || 'Cursor';
-  const isMenu = variant === 'menu';
-
-  return (
-    <div ref={boxRef} className={cn('relative', isMenu && 'w-full')}>
-      <span className={cn('nav-cut-frame', isMenu && 'w-full')}>
-        {isMenu ? (
-          <button
-            type="button"
-            onClick={() => setOpen((v) => !v)}
-            className="nav-cut-button flex h-11 w-full items-center justify-between gap-3 bg-[#26211F] px-3.5 text-left transition-colors hover:bg-[#E15F03]/15 focus-visible:outline-none"
-            title={`Cursor: ${activeLabel}`}
-            aria-label={`Switch cursor style (current: ${activeLabel})`}
-            aria-expanded={open}
-            aria-haspopup="menu"
-          >
-            <span className="flex shrink-0 items-center gap-2">
-              <MousePointer2 size={15} className="text-[#F28316]" />
-              <span className="font-pixel text-[16px] uppercase leading-none tracking-[0.08em] text-[#D7D7D7]">Cursor</span>
-            </span>
-            <span className="flex min-w-0 items-center gap-1.5">
-              <span className="truncate text-[11px] font-semibold text-[#D7D7D7]/60">{activeLabel}</span>
-              <ChevronDown size={14} className={cn('shrink-0 text-[#D7D7D7]/50 transition-transform', open && 'rotate-180')} aria-hidden="true" />
-            </span>
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={() => setOpen((v) => !v)}
-            className="nav-cut-button flex h-10 w-10 items-center justify-center bg-[#26211F] transition-colors hover:bg-[#E15F03]/20 focus-visible:outline-none"
-            title={`Cursor: ${activeLabel}`}
-            aria-label={`Switch cursor style (current: ${activeLabel})`}
-            aria-expanded={open}
-            aria-haspopup="menu"
-          >
-            <MousePointer2 size={16} className="text-[#F28316]" />
-          </button>
-        )}
-      </span>
-
-      {open && (
-        <div
-          role="menu"
-          aria-label="Cursor style"
-          className={cn(
-            'absolute top-full z-[120] mt-2 rounded-2xl border border-[#D7D7D7]/15 bg-[#26211F] p-1.5 shadow-[0_18px_48px_rgba(20,17,15,0.9)]',
-            isMenu ? 'left-0 right-0' : 'right-0 w-48',
-          )}
-        >
-          <div className="px-2.5 py-1.5 text-[9px] font-extrabold uppercase tracking-[0.16em] text-[#D7D7D7]/50">
-            Cursor Pack
-          </div>
-          {CURSOR_OPTIONS.map((opt) => (
-            <button
-              key={opt.id}
-              type="button"
-              role="menuitemradio"
-              aria-checked={style === opt.id}
-              onClick={() => { setStyle(opt.id); setOpen(false); }}
-              className={cn(
-                'flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-left text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F28316]',
-                style === opt.id
-                  ? 'bg-[#E15F03]/20 text-[#F28316]'
-                  : 'text-[#D7D7D7]/80 hover:bg-[#14110F]/60 hover:text-[#D7D7D7]',
-              )}
-            >
-              <span>{opt.label}</span>
-              {style === opt.id && <span className="h-1.5 w-1.5 rounded-full bg-[#F28316]" />}
-            </button>
-          ))}
-        </div>
-      )}
     </div>
   );
 }
