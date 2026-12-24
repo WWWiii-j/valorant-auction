@@ -1,0 +1,25 @@
+name: Supabase Keep-Alive
+
+on:
+  schedule:
+    - cron: '0 9 */3 * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase REST endpoint
+        env:
+          SUPABASE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          if [ -z "$SUPABASE_KEY" ]; then
+            echo "::error::SUPABASE_PUBLISHABLE_KEY secret is missing or empty."
+            exit 1
+          fi
+          curl -fsS \
+            -H "apikey: $SUPABASE_KEY" \
+            "https://blbppoffbrjgotestybp.supabase.co/rest/v1/auctions?select=id&limit=1" > /dev/null
+          echo "Supabase keep-alive ping succeeded."
