@@ -21,23 +21,37 @@ export function AuctionProvider({ service, children }: { service: AppService; ch
   const [error, setError] = useState<string | null>(null);
   const inFlight = useRef(false);
   const queued = useRef(false);
+  const reqSeq = useRef(0);
   const canTickRef = useRef(false);
+  const isDemoRef = useRef(false);
   canTickRef.current = Boolean(viewer && (viewer.role === 'admin' || viewer.role === 'leader'));
+  isDemoRef.current = Boolean(state?.is_demo);
 
   const refresh = useCallback(async () => {
-    if (inFlight.current) { queued.current = true; return; }
+    // Let demo/local instant updates bypass the HTTP in-flight gate, guarded by reqSeq
+    // so stale slower HTTP responses can never overwrite fresher live state.
+    if (inFlight.current && !isDemoRef.current && service.mode !== 'local') {
+      queued.current = true;
+      return;
+    }
+    const mySeq = (reqSeq.current += 1);
     inFlight.current = true;
     try {
       const next = await service.getPublicState();
+      if (mySeq < reqSeq.current) return;
       setServerNow(next.server_now);
       setState(next);
       setError(null);
     } catch (err) {
+      if (mySeq < reqSeq.current) return;
       setError(err instanceof Error ? err.message : 'Could not load the auction.');
     } finally {
-      inFlight.current = false;
+      if (mySeq === reqSeq.current) inFlight.current = false;
       setLoading(false);
-      if (queued.current) { queued.current = false; window.setTimeout(() => { void refresh(); }, 80); }
+      if (queued.current && !inFlight.current) {
+        queued.current = false;
+        window.setTimeout(() => { void refresh(); }, 40);
+      }
     }
   }, [service]);
 
@@ -50,6 +64,7 @@ export function AuctionProvider({ service, children }: { service: AppService; ch
     let tickCount = 0;
     const tick = window.setInterval(() => {
       if (document.visibilityState === 'hidden') return;
+      if (isDemoRef.current) return;
       tickCount += 1;
       const isLive = isLiveRef.current;
       if (!isLive && tickCount % 6 !== 0) return;

@@ -315,6 +315,8 @@ export interface PublicState {
   server_now: string;
   mode: 'local' | 'supabase';
   is_demo?: boolean;
+  demo_session_id?: string;
+  demo_seq?: number;
 }
 
 export interface AdminState {

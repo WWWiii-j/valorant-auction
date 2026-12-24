@@ -8,6 +8,7 @@ import type { AppService } from './service';
 import { normalizeTrackerUrl } from './tracker';
 import { validateImageUrl } from './format';
 import { DemoAuctionSandbox } from './demoSandbox';
+import { setServerNow } from './serverClock';
 
 const PUBLIC_PLAYER_COLS = 'id, full_name, ign, college, role, secondary_role, rank, peak_rank, main_agents, tracker_url, stats, photo_url, bio, is_active, created_at, updated_at';
 const MIN_LEADER_PASSWORD_LEN = 10;
@@ -34,6 +35,8 @@ export class SupabaseService implements AppService {
   private demoChannelReady = false;
   private remoteDemoState: PublicState | null = null;
   private remoteDemoLastSeen = 0;
+  private remoteDemoSessionId = '';
+  private remoteDemoSeq = 0;
   private lastDemoRequestAt = 0;
 
   constructor(url: string, anonKey: string) {
@@ -55,8 +58,19 @@ export class SupabaseService implements AppService {
   private applyRemoteDemoState(incoming: PublicState | null | undefined) {
     if (this.demoSandbox.isRunning()) return;
     if (!incoming || !incoming.is_demo || !incoming.auction) return;
+    const incomingSession = incoming.demo_session_id || '';
+    const incomingSeq = incoming.demo_seq ?? 0;
+
+    // Drop stale/out-of-order packets from the same demo session so the UI never jumps backward.
+    if (incomingSession && incomingSession === this.remoteDemoSessionId && incomingSeq < this.remoteDemoSeq) {
+      return;
+    }
+    this.remoteDemoSessionId = incomingSession;
+    this.remoteDemoSeq = incomingSeq;
     this.remoteDemoState = incoming;
     this.remoteDemoLastSeen = Date.now();
+    // Lock leader clock directly to admin's broadcast clock right on arrival.
+    setServerNow(incoming.server_now);
     this.listeners.forEach((fn) => fn());
   }
 
@@ -64,6 +78,8 @@ export class SupabaseService implements AppService {
     if (!this.remoteDemoState) return;
     this.remoteDemoState = null;
     this.remoteDemoLastSeen = 0;
+    this.remoteDemoSessionId = '';
+    this.remoteDemoSeq = 0;
     this.listeners.forEach((fn) => fn());
   }
 
@@ -174,6 +190,8 @@ export class SupabaseService implements AppService {
       .maybeSingle();
     if (error || !auction) throw new Error(error?.message || 'Auction settings not found.');
     this.remoteDemoState = null;
+    this.remoteDemoSessionId = '';
+    this.remoteDemoSeq = 0;
     this.demoSandbox.start(auction);
   }
 
@@ -199,6 +217,7 @@ export class SupabaseService implements AppService {
     this.channelSeq += 1;
     let notifyTimer: number | null = null;
     const scheduleNotify = () => {
+      if (this.demoSandbox.isRunning() || this.remoteDemoState !== null) return;
       if (notifyTimer !== null) return;
       notifyTimer = window.setTimeout(() => {
         notifyTimer = null;
@@ -224,6 +243,7 @@ export class SupabaseService implements AppService {
   }
 
   async tick(): Promise<void> {
+    if (this.demoSandbox.isRunning() || this.remoteDemoState !== null) return;
     try {
       let auctionId = this.knownLiveAuctionId;
       if (!auctionId) {
@@ -346,9 +366,8 @@ export class SupabaseService implements AppService {
     }
     if (this.remoteDemoState) {
       // Expire stale broadcast state if admin stopped/disconnected without sending demo_stop.
-      if (Date.now() - this.remoteDemoLastSeen > 35_000) {
-        this.remoteDemoState = null;
-        this.remoteDemoLastSeen = 0;
+      if (Date.now() - this.remoteDemoLastSeen > 15_000) {
+        this.clearRemoteDemoState();
       } else {
         const viewer = await this.getViewer();
         if (viewer?.role === 'leader' && viewer.status === 'active') {

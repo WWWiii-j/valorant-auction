@@ -32,7 +32,8 @@ export class DemoAuctionSandbox {
   private db: LocalDatabase | null = null;
   private timer: number | null = null;
   private paused = false;
-  private heartbeatTick = 0;
+  private sessionId = '';
+  private seq = 0;
   private onChange: () => void;
 
   constructor(onChange: () => void) {
@@ -101,7 +102,8 @@ export class DemoAuctionSandbox {
     this.advance(demo);
     this.db = demo;
     this.paused = false;
-    this.heartbeatTick = 0;
+    this.sessionId = uid('sess');
+    this.seq = 1;
     this.onChange();
 
     this.timer = window.setInterval(() => {
@@ -127,7 +129,7 @@ export class DemoAuctionSandbox {
     }
     this.log(db, 'lot_paused', 'Demo auction paused by admin.');
     db.auction.updated_at = iso(now);
-    this.heartbeatTick = 0;
+    this.seq += 1;
     this.onChange();
   }
 
@@ -150,13 +152,15 @@ export class DemoAuctionSandbox {
     }
     this.log(db, 'lot_resumed', 'Demo auction resumed by admin.');
     db.auction.updated_at = iso(now);
-    this.heartbeatTick = 0;
+    this.seq += 1;
     this.onChange();
   }
 
   stop() {
     this.clearTimer();
     this.paused = false;
+    this.sessionId = '';
+    this.seq = 0;
     if (this.db !== null) {
       this.db = null;
       this.onChange();
@@ -293,11 +297,9 @@ export class DemoAuctionSandbox {
     const db = this.db;
     if (!db) return false;
     if (this.paused) {
-      this.heartbeatTick += 1;
-      if (this.heartbeatTick >= 2) {
-        this.heartbeatTick = 0;
-        this.onChange();
-      }
+      // Keep emitting fresh heartbeats so late joiners and remote viewers stay locked in sync.
+      this.seq += 1;
+      this.onChange();
       return true;
     }
     let changed = false;
@@ -379,16 +381,10 @@ export class DemoAuctionSandbox {
 
     if (changed) {
       db.auction.updated_at = iso(now);
-      this.heartbeatTick = 0;
-      this.onChange();
-    } else {
-      // Periodic heartbeat (~2.4s) keeps remote read-only viewers synced cleanly.
-      this.heartbeatTick += 1;
-      if (this.heartbeatTick >= 2) {
-        this.heartbeatTick = 0;
-        this.onChange();
-      }
     }
+    // Always advance seq and emit on every 1.2s tick so admin & leader clocks stay tightly synced.
+    this.seq += 1;
+    this.onChange();
     return db.auction.status === 'live';
   }
 
@@ -446,6 +442,8 @@ export class DemoAuctionSandbox {
       server_now: iso(),
       mode: 'supabase',
       is_demo: true,
+      demo_session_id: this.sessionId,
+      demo_seq: this.seq,
     };
   }
 
@@ -487,6 +485,8 @@ export class DemoAuctionSandbox {
       server_now: iso(),
       mode,
       is_demo: true,
+      demo_session_id: this.sessionId,
+      demo_seq: this.seq,
     };
   }
 }
