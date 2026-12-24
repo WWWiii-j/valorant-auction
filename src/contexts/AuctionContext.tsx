@@ -52,16 +52,20 @@ export function AuctionProvider({ service, children }: { service: AppService; ch
       if (document.visibilityState === 'hidden') return;
       tickCount += 1;
       const isLive = isLiveRef.current;
-      if (!isLive && tickCount % 4 !== 0) return;
+      if (!isLive && tickCount % 6 !== 0) return;
       if (service.mode === 'local') {
         if (isLive) void service.tick();
       } else {
-        void (async () => {
-          if (isLive && canTickRef.current) {
+        // Realtime already pushes instant updates on every bid/lot/team change.
+        // Only poll every 3s for spectators (or 1s when an admin/leader drives tick()).
+        if (isLive && canTickRef.current) {
+          void (async () => {
             try { await service.tick(); } catch { /* ignore transient errors */ }
-          }
-          await refresh();
-        })();
+            await refresh();
+          })();
+        } else if (tickCount % 3 === 0) {
+          void refresh();
+        }
       }
     }, 1000);
     const onVisible = () => { if (document.visibilityState === 'visible') void refresh(); };

@@ -369,19 +369,36 @@ export function createSeedDatabase(): LocalDatabase {
     metadata: { player_id: livePlayer.id }, created_at: liveStarts,
   });
 
-  const leaders: Leader[] = teams.map((team, i) => ({
-    id: `leader-${i + 1}`,
-    user_id: `user-leader-${i + 1}`,
-    email: `leader${i + 1}@demo.local`,
-    display_name: COLLEGE_COACHES[i],
-    phone: `+91 90000 000${i + 1}`,
-    college: players[i].college,
-    photo_url: null,
-    status: 'active',
-    team_id: team.id,
-    created_at: createdAt,
-    updated_at: iso(now),
-  }));
+  const leaders: Leader[] = teams.map((team, i) => {
+    const role = ROLE_ORDER[i % ROLE_ORDER.length];
+    const secondaryRole = ROLE_ORDER[(i + 2) % ROLE_ORDER.length];
+    const ranks = ['Immortal 3', 'Immortal 2', 'Immortal 1', 'Ascendant 3', 'Ascendant 2', 'Immortal 2', 'Ascendant 3', 'Immortal 1'];
+    const rank = ranks[i % ranks.length];
+    const agentPair = ROLE_AGENTS[role][i % ROLE_AGENTS[role].length];
+    const ignSlug = COLLEGE_COACHES[i].replace(/^Coach\s+/i, '').toUpperCase();
+    return {
+      id: `leader-${i + 1}`,
+      user_id: `user-leader-${i + 1}`,
+      email: `leader${i + 1}@demo.local`,
+      display_name: COLLEGE_COACHES[i],
+      phone: `+91 90000 000${i + 1}`,
+      college: players[i].college,
+      photo_url: null,
+      ign: `${ignSlug}#${team.short_name.slice(0, 4)}`,
+      role,
+      secondary_role: secondaryRole !== role ? secondaryRole : null,
+      rank,
+      peak_rank: i % 3 === 0 ? 'Radiant' : 'Immortal 3',
+      main_agents: agentPair,
+      kd: Number((1.08 + (i % 5) * 0.08).toFixed(2)),
+      tracker_url: null,
+      bio: `Team captain and ${ROLE_ORDER[i % ROLE_ORDER.length]} IGL for ${team.name}.`,
+      status: 'active',
+      team_id: team.id,
+      created_at: createdAt,
+      updated_at: iso(now),
+    };
+  });
 
   const credentials: LocalDatabase['credentials'] = {
     'admin@demo.local': { user_id: 'user-admin', email: 'admin@demo.local', password: 'admin123', role: 'admin' },

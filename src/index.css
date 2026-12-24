@@ -418,20 +418,17 @@ textarea.field { resize: vertical; min-height: 88px; }
 
 @keyframes valo-route-wipe {
   0% {
-    opacity: 0.94;
-    transform: translate3d(18px, 0, 0);
-    clip-path: polygon(0 0, 14% 0, 0 100%, 0 100%);
+    opacity: 0.9;
+    transform: translate3d(0, 6px, 0);
   }
   100% {
     opacity: 1;
     transform: translate3d(0, 0, 0);
-    clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%);
   }
 }
 
 .valo-route-transition {
-  animation: valo-route-wipe 210ms cubic-bezier(0.16, 1, 0.3, 1) both;
-  will-change: transform, clip-path;
+  animation: valo-route-wipe 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .page-enter { animation: page-enter 280ms cubic-bezier(0.16, 1, 0.3, 1) both; }

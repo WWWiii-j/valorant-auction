@@ -142,6 +142,26 @@ const LEADER_HEADER_ALIASES: Record<string, string> = {
   photo_url: 'photo_url',
   photo: 'photo_url',
   avatar: 'photo_url',
+  ign: 'ign',
+  riot_id: 'ign',
+  gamertag: 'ign',
+  in_game_name: 'ign',
+  role: 'role',
+  primary_role: 'role',
+  secondary_role: 'secondary_role',
+  rank: 'rank',
+  current_rank: 'rank',
+  peak_rank: 'peak_rank',
+  main_agents: 'main_agents',
+  agents: 'main_agents',
+  kd: 'kd',
+  k_d: 'kd',
+  'k/d': 'kd',
+  tracker_url: 'tracker_url',
+  tracker: 'tracker_url',
+  tracker_link: 'tracker_url',
+  bio: 'bio',
+  notes: 'bio',
 };
 
 const VALID_LEADER_STATUSES: LeaderStatus[] = ['active', 'invited', 'suspended'];
@@ -159,6 +179,7 @@ export function parseLeadersCsv(text: string): ImportLeaderRow[] {
     const email = (raw.email || '').trim().toLowerCase();
     const statusRaw = (raw.status || '').trim().toLowerCase() as LeaderStatus;
     const status: LeaderStatus = VALID_LEADER_STATUSES.includes(statusRaw) ? statusRaw : 'active';
+    const kdNum = raw.kd ? Number(raw.kd) : NaN;
     return {
       display_name: (raw.display_name || '').trim() || email.split('@')[0] || '',
       email,
@@ -168,12 +189,21 @@ export function parseLeadersCsv(text: string): ImportLeaderRow[] {
       status,
       password: (raw.password || '').trim() || undefined,
       photo_url: (raw.photo_url || '').trim() || undefined,
+      ign: (raw.ign || '').trim() || undefined,
+      role: (raw.role || '').trim().toLowerCase() || undefined,
+      secondary_role: (raw.secondary_role || '').trim().toLowerCase() || undefined,
+      rank: (raw.rank || '').trim() || undefined,
+      peak_rank: (raw.peak_rank || '').trim() || undefined,
+      main_agents: (raw.main_agents || '').trim() || undefined,
+      kd: Number.isFinite(kdNum) && kdNum >= 0 ? kdNum : undefined,
+      tracker_url: (raw.tracker_url || '').trim() || undefined,
+      bio: (raw.bio || '').trim() || undefined,
     };
   }).filter((r) => Boolean(r.email && r.email.includes('@') && r.display_name));
 }
 
 export const SAMPLE_LEADERS_CSV = [
-  'display_name,email,phone,college,team,status,password,photo_url',
-  'Arjun Mehta,arjun.leader@gitam.example,+91 9811111111,GITAM Vizag,Team Inferno,active,,',
-  'Sneha Rao,sneha.leader@gitam.example,+91 9822222222,GITAM Vizag,Nova Core,active,,',
+  'display_name,email,phone,college,team,status,password,photo_url,ign,role,secondary_role,rank,peak_rank,main_agents,kd,tracker_url,bio',
+  'Arjun Mehta,arjun.leader@gitam.example,+91 9811111111,GITAM Vizag,Team Inferno,active,,,ARJUN#INF,controller,flex,Immortal 2,Immortal 3,"Omen, Viper",1.18,https://tracker.gg/valorant/profile/riot/ARJUN%23INF/overview,IGL and primary smoke player',
+  'Sneha Rao,sneha.leader@gitam.example,+91 9822222222,GITAM Vizag,Nova Core,active,,,SNEHA#NVA,initiator,sentinel,Ascendant 3,Immortal 1,"Sova, Fade",1.12,https://tracker.gg/valorant/profile/riot/SNEHA%23NVA/overview,Mid-round caller and recon specialist',
 ].join('\n');

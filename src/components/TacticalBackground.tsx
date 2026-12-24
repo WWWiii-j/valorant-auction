@@ -32,11 +32,13 @@ interface TacticalShape {
 export function TacticalBackground() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const { pathname } = useLocation();
-  const isCalm = pathname.startsWith('/admin') || pathname.startsWith('/live');
+  const isHudPage = pathname.startsWith('/live') || pathname.startsWith('/teams') || pathname.startsWith('/players');
+  const isCalm = pathname.startsWith('/admin');
   const calmRef = useRef(isCalm);
   calmRef.current = isCalm;
 
   useEffect(() => {
+    if (isHudPage) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d', { alpha: true });
@@ -266,7 +268,9 @@ export function TacticalBackground() {
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('scroll', onScroll);
     };
-  }, []);
+  }, [isHudPage]);
+
+  if (isHudPage) return null;
 
   return (
     <canvas

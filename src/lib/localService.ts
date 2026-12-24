@@ -1,12 +1,12 @@
 import type {
   ActivityEvent, AdminState, Auction, AuctionPlayer, AuctionPlayerView, AuctionStatus, Bid,
-  ImportLeaderRow, ImportPlayerRow, Leader, LeaderInput, LeaderView, Lot, Player, PlayerInput, PoolStatus, PublicState,
+  ImportLeaderRow, ImportPlayerRow, Leader, LeaderInput, LeaderView, Lot, Player, PlayerInput, PlayerRole, PoolStatus, PublicState,
   Team, TeamInput, Transaction, TransactionType, Viewer,
 } from '../types';
 import { ROLE_LABELS, ROLE_ORDER, SCOUTING_SECONDS, basePriceForRank } from '../types';
 import { normalizeTrackerUrl } from './tracker';
 import {
-  bidConstraintError, computeExtendedEndsAt, effectiveMaxSquad, nextMinBid, squadPlayers, teamRequirementIssues,
+  bidConstraintError, computeExtendedEndsAt, effectiveMaxSquad, nextMinBid, squadPlayers, teamRequirementIssues, tierIncrement,
 } from './format';
 import { createSeedDatabase, DEMO_AUCTION_COPY, DEMO_COLLEGE, DEMO_SEED_VERSION, type LocalDatabase } from './seed';
 import type { AppService } from './service';
@@ -120,6 +120,8 @@ export class LocalService implements AppService {
   private failedLogins = new Map<string, { count: number; lockedUntil: number }>();
   private cachedDb: LocalDatabase | null = null;
   private cachedRaw: string | null = null;
+  private demoDb: LocalDatabase | null = null;
+  private demoTimer: number | null = null;
 
   constructor() {
     if (typeof BroadcastChannel !== 'undefined') {
@@ -251,6 +253,8 @@ export class LocalService implements AppService {
     this.emit();
   }
   async signOut(): Promise<void> {
+    this.clearDemoLoop();
+    this.demoDb = null;
     const token = localStorage.getItem(SESSION_KEY);
     if (token) {
       const db = this.loadDb();
@@ -498,9 +502,198 @@ export class LocalService implements AppService {
     }
   }
 
+  isDemoRunning(): boolean {
+    return this.demoDb !== null;
+  }
+
+  private clearDemoLoop() {
+    if (this.demoTimer !== null) {
+      window.clearInterval(this.demoTimer);
+      this.demoTimer = null;
+    }
+  }
+
+  /**
+   * Starts an isolated sandbox demo auction using fresh demo teams/players/leaders
+   * while inheriting base prices, increment tiers, budgets, and timers from the
+   * admin's configured auction. Never modifies real Admin Console data.
+   */
+  async startDemoAuction(): Promise<void> {
+    this.requireAdmin();
+    this.clearDemoLoop();
+
+    const real = this.loadDb().auction;
+    const demo = createSeedDatabase();
+
+    // Inherit pricing, budget, squad, and timer rules from Admin Console settings.
+    demo.auction = {
+      ...demo.auction,
+      name: 'DEMO AUCTION · SANDBOX',
+      status: 'live',
+      currency_symbol: real.currency_symbol,
+      budget_total: real.budget_total,
+      min_squad_size: real.min_squad_size,
+      max_squad_size: real.max_squad_size,
+      bid_timer_seconds: real.bid_timer_seconds,
+      bid_extension_seconds: real.bid_extension_seconds,
+      late_bid_window_seconds: real.late_bid_window_seconds,
+      late_extension_seconds: real.late_extension_seconds,
+      auto_advance: true,
+      sold_display_seconds: real.sold_display_seconds,
+      unsold_display_seconds: real.unsold_display_seconds,
+      bid_increment_tiers: real.bid_increment_tiers.map((t) => ({ ...t })),
+      rank_base_prices: real.rank_base_prices ? { ...real.rank_base_prices } : demo.auction.rank_base_prices,
+      updated_at: iso(),
+    };
+
+    // Start all demo teams fresh with the admin's configured starting budget.
+    demo.teams.forEach((team) => {
+      team.budget_total = real.budget_total;
+      team.budget_remaining = real.budget_total;
+      team.updated_at = iso();
+    });
+
+    // Reset demo lots/bids/activity and apply the admin's rank base prices to demo players.
+    demo.lots = [];
+    demo.bids = [];
+    demo.transactions = [];
+    demo.activity = [];
+    demo.pool.forEach((entry) => {
+      const player = demo.players.find((p) => p.id === entry.player_id);
+      entry.base_price = player ? basePriceForRank(player.rank, real.rank_base_prices) : entry.base_price;
+      entry.pool_status = 'pending';
+      entry.team_id = null;
+      entry.sale_price = null;
+      entry.updated_at = iso();
+    });
+
+    this.log(demo, 'auction_started', 'Demo sandbox started — using separate demo teams & players with your Admin Console rules.');
+    this.advance(demo, true);
+    this.demoDb = demo;
+    this.emit(false);
+
+    this.demoTimer = window.setInterval(() => {
+      void this.simulateDemoStep(false).then((keepGoing) => {
+        if (!keepGoing) this.clearDemoLoop();
+      }).catch(() => {
+        this.clearDemoLoop();
+      });
+    }, 1200);
+  }
+
+  async stopDemoAuction(): Promise<void> {
+    this.clearDemoLoop();
+    if (this.demoDb !== null) {
+      this.demoDb = null;
+      this.emit(false);
+    }
+  }
+
+  /** Local-only, admin-only demo step running strictly inside the isolated demo sandbox. */
+  async simulateDemoStep(startIfNeeded = false): Promise<boolean> {
+    this.requireAdmin();
+    if (!this.demoDb) {
+      if (!startIfNeeded) return false;
+      await this.startDemoAuction();
+      return true;
+    }
+
+    const db = this.demoDb;
+    let changed = false;
+    let keepRunning = true;
+
+    if (this.processClock(db)) {
+      changed = true;
+    }
+
+    if (db.auction.status !== 'live') {
+      if (changed) this.emit(false);
+      return false;
+    }
+
+    const activeLot = this.openActiveLot(db);
+    if (!activeLot) {
+      const nextPending = db.pool.some((p) => p.pool_status === 'pending');
+      if (!nextPending) {
+        this.finishAuction(db);
+        this.clearDemoLoop();
+        this.emit(false);
+        return false;
+      }
+      const latest = this.latestLot(db);
+      if (latest && latest.next_advance_at && nowMs() < new Date(latest.next_advance_at).getTime()) {
+        if (changed) this.emit(false);
+        return true;
+      }
+      try {
+        this.advance(db, false);
+        changed = true;
+      } catch {
+        keepRunning = false;
+      }
+    } else if (activeLot.status === 'scouting') {
+      const startedMs = new Date(activeLot.starts_at).getTime();
+      if (nowMs() - startedMs >= 2600) {
+        this.startBiddingLot(db, activeLot);
+        changed = true;
+      }
+    } else if (activeLot.status === 'bidding') {
+      const now = nowMs();
+      const endsMs = activeLot.ends_at ? new Date(activeLot.ends_at).getTime() : now + 10000;
+      const msLeft = endsMs - now;
+      if (msLeft > 1200) {
+        const seed = (activeLot.lot_number * 37 + db.auction.season.length * 13) % 10;
+        const targetBids = seed === 0 ? 0 : 2 + (seed % 5);
+        if (activeLot.bid_count < targetBids) {
+          const minBid = nextMinBid(db.auction, activeLot);
+          const poolViews = this.poolViews(db);
+          const eligible = db.teams.filter((t) => (
+            t.is_active
+            && t.id !== activeLot.leading_team_id
+            && t.budget_remaining >= minBid
+            && !bidConstraintError(db.auction, t, poolViews, activeLot.player_id)
+          ));
+
+          // Let the timer dip into the last 5 seconds occasionally so the crimson orb shows off!
+          const snipeMode = (activeLot.bid_count === targetBids - 1) && (activeLot.lot_number % 2 === 0);
+          const shouldBidNow = snipeMode
+            ? msLeft <= 4600
+            : msLeft <= 9500 || activeLot.bid_count === 0;
+
+          if (eligible.length > 0 && shouldBidNow) {
+            const pick = eligible[Math.floor(Math.random() * eligible.length)];
+            const leader = db.leaders.find((l) => l.team_id === pick.id && l.status === 'active');
+            const configuredStep = tierIncrement(minBid, db.auction.bid_increment_tiers);
+            const jumpMultiple = activeLot.current_bid != null && Math.random() < 0.25 && pick.budget_remaining >= minBid + configuredStep ? 1 : 0;
+            const amount = Math.min(pick.budget_remaining, minBid + configuredStep * jumpMultiple);
+            try {
+              this.placeBidInternal(db, activeLot.id, pick.id, amount, {
+                name: leader?.display_name || `${pick.short_name} Captain`,
+                leaderId: leader?.id ?? null,
+                role: 'leader',
+              });
+              changed = true;
+            } catch {
+              /* ignore invalid random bid */
+            }
+          }
+        }
+      }
+    }
+
+    if (changed) {
+      db.auction.updated_at = iso();
+      this.emit(false);
+    }
+    return keepRunning;
+  }
+
   async getPublicState(): Promise<PublicState> {
-    const db = this.loadDb();
-    if (this.processClock(db)) this.saveDb(db);
+    const realDb = this.loadDb();
+    const viewer = this.viewerFor(realDb);
+    const useDemo = this.demoDb !== null && viewer?.role === 'admin';
+    const db = useDemo ? this.demoDb! : realDb;
+    if (this.processClock(db) && !useDemo) this.saveDb(db);
     const latest = this.latestLot(db);
     const activeLot = db.auction.status === 'live' && latest && latest.status !== 'cancelled' ? latest : null;
     return {
@@ -514,6 +707,15 @@ export class LocalService implements AppService {
           display_name: l.display_name,
           college: l.college,
           photo_url: l.photo_url ?? null,
+          ign: l.ign ?? null,
+          role: l.role ?? null,
+          secondary_role: l.secondary_role ?? null,
+          rank: l.rank ?? '',
+          peak_rank: l.peak_rank ?? '',
+          main_agents: l.main_agents ?? [],
+          kd: l.kd ?? null,
+          tracker_url: l.tracker_url ?? null,
+          bio: l.bio ?? '',
           team_id: l.team_id,
           status: l.status,
         })),
@@ -521,7 +723,7 @@ export class LocalService implements AppService {
       activeLotBids: activeLot ? db.bids.filter((b) => b.lot_id === activeLot.id).sort((a, b) => b.created_at.localeCompare(a.created_at)) : [],
       recentLots: [...db.lots].sort((a, b) => b.lot_number - a.lot_number).slice(0, 12),
       activity: db.activity.slice(0, 80),
-      viewer: this.viewerFor(db),
+      viewer,
       server_now: iso(),
       mode: 'local',
     };
@@ -1154,6 +1356,15 @@ export class LocalService implements AppService {
           phone: input.phone.trim(),
           college: input.college.trim(),
           photo_url: input.photo_url !== undefined ? (input.photo_url || null) : (leader.photo_url ?? null),
+          ign: input.ign !== undefined ? (input.ign?.trim() || null) : (leader.ign ?? null),
+          role: input.role !== undefined ? (input.role || null) : (leader.role ?? null),
+          secondary_role: input.secondary_role !== undefined ? (input.secondary_role || null) : (leader.secondary_role ?? null),
+          rank: input.rank !== undefined ? input.rank.trim() : (leader.rank ?? ''),
+          peak_rank: input.peak_rank !== undefined ? input.peak_rank.trim() : (leader.peak_rank ?? ''),
+          main_agents: input.main_agents !== undefined ? input.main_agents.map((a) => a.trim()).filter(Boolean) : (leader.main_agents ?? []),
+          kd: input.kd !== undefined ? (input.kd != null && Number.isFinite(Number(input.kd)) ? Number(input.kd) : null) : (leader.kd ?? null),
+          tracker_url: input.tracker_url !== undefined ? normalizeTrackerUrl(input.tracker_url) : (leader.tracker_url ?? null),
+          bio: input.bio !== undefined ? input.bio.trim() : (leader.bio ?? ''),
           status: input.status,
           team_id: input.team_id,
           updated_at: iso(),
@@ -1190,7 +1401,28 @@ export class LocalService implements AppService {
       } else {
         if (db.leaders.some((l) => l.email === email) || db.credentials[email]) throw new Error('That email is already used by another leader.');
         if (!input.password || input.password.length < 6) throw new Error('Set a temporary password of at least 6 characters.');
-        const leader: Leader = { id: uid('leader'), user_id: uid('user-leader'), email, display_name: input.display_name.trim(), phone: input.phone.trim(), college: input.college.trim(), photo_url: input.photo_url || null, status: input.status, team_id: input.team_id, created_at: iso(), updated_at: iso() };
+        const leader: Leader = {
+          id: uid('leader'),
+          user_id: uid('user-leader'),
+          email,
+          display_name: input.display_name.trim(),
+          phone: input.phone.trim(),
+          college: input.college.trim(),
+          photo_url: input.photo_url || null,
+          ign: input.ign?.trim() || null,
+          role: input.role || null,
+          secondary_role: input.secondary_role || null,
+          rank: input.rank?.trim() || '',
+          peak_rank: input.peak_rank?.trim() || '',
+          main_agents: input.main_agents ? input.main_agents.map((a) => a.trim()).filter(Boolean) : [],
+          kd: input.kd != null && Number.isFinite(Number(input.kd)) ? Number(input.kd) : null,
+          tracker_url: normalizeTrackerUrl(input.tracker_url),
+          bio: input.bio?.trim() || '',
+          status: input.status,
+          team_id: input.team_id,
+          created_at: iso(),
+          updated_at: iso(),
+        };
         db.leaders.push(leader);
         db.credentials[email] = { user_id: leader.user_id!, email, password: input.password, role: 'leader', leader_id: leader.id };
         this.audit(db, 'leader_created', 'leader', `Created leader account for ${leader.display_name}`, leader.id);
@@ -1212,12 +1444,29 @@ export class LocalService implements AppService {
               || t.short_name.toLowerCase() === teamKey
               || t.name.toLowerCase() === teamKey)
           : undefined;
+        const roleKey = (row.role || '').trim().toLowerCase();
+        const role = ROLE_ORDER.includes(roleKey as PlayerRole) ? (roleKey as PlayerRole) : undefined;
+        const secKey = (row.secondary_role || '').trim().toLowerCase();
+        const secondaryRole = ROLE_ORDER.includes(secKey as PlayerRole) ? (secKey as PlayerRole) : undefined;
+        const mainAgents = row.main_agents
+          ? row.main_agents.split(/[;,/|]/).map((s) => s.trim()).filter(Boolean)
+          : undefined;
+        const kdVal = row.kd != null && Number.isFinite(Number(row.kd)) ? Number(row.kd) : undefined;
         const existing = db.leaders.find((l) => l.email === email);
         if (existing) {
           existing.display_name = displayName;
           if (row.phone !== undefined) existing.phone = row.phone.trim();
           if (row.college !== undefined) existing.college = row.college.trim();
           if (row.photo_url !== undefined) existing.photo_url = row.photo_url.trim() || null;
+          if (row.ign !== undefined) existing.ign = row.ign.trim() || null;
+          if (role !== undefined) existing.role = role;
+          if (secondaryRole !== undefined) existing.secondary_role = secondaryRole;
+          if (row.rank !== undefined) existing.rank = row.rank.trim();
+          if (row.peak_rank !== undefined) existing.peak_rank = row.peak_rank.trim();
+          if (mainAgents !== undefined) existing.main_agents = mainAgents;
+          if (kdVal !== undefined) existing.kd = kdVal;
+          if (row.tracker_url !== undefined) existing.tracker_url = normalizeTrackerUrl(row.tracker_url);
+          if (row.bio !== undefined) existing.bio = row.bio.trim();
           if (row.status) existing.status = row.status;
           if (matchedTeam) existing.team_id = matchedTeam.id;
           existing.updated_at = iso();
@@ -1237,6 +1486,15 @@ export class LocalService implements AppService {
             phone: row.phone?.trim() || '',
             college: row.college?.trim() || '',
             photo_url: row.photo_url?.trim() || null,
+            ign: row.ign?.trim() || null,
+            role: role ?? null,
+            secondary_role: secondaryRole ?? null,
+            rank: row.rank?.trim() || '',
+            peak_rank: row.peak_rank?.trim() || '',
+            main_agents: mainAgents ?? [],
+            kd: kdVal ?? null,
+            tracker_url: normalizeTrackerUrl(row.tracker_url),
+            bio: row.bio?.trim() || '',
             status: row.status || 'active',
             team_id: matchedTeam?.id || null,
             created_at: iso(),
