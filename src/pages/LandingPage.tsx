@@ -80,25 +80,23 @@ function AmbientBackdrop({ variant = 'hero' }: { variant?: 'hero' | 'scene' | 'c
         </g>
       </svg>
 
-      {/* Pure-GPU pulse waves masked tightly to the contour curves (zero stroke-dashoffset repaint) */}
-      <div
-        className={cn(
-          'contour-mask-layer absolute inset-0',
-          isHero ? 'opacity-100' : isScene ? 'opacity-60' : 'opacity-70',
-        )}
-        style={{ WebkitMaskImage: CONTOUR_MASK_FWD, maskImage: CONTOUR_MASK_FWD }}
-      >
-        <span className="contour-wave-bar-fwd" />
-      </div>
-      <div
-        className={cn(
-          'contour-mask-layer absolute inset-0',
-          isHero ? 'opacity-95' : isScene ? 'opacity-55' : 'opacity-65',
-        )}
-        style={{ WebkitMaskImage: CONTOUR_MASK_REV, maskImage: CONTOUR_MASK_REV }}
-      >
-        <span className="contour-wave-bar-rev" />
-      </div>
+      {/* Pure-GPU pulse waves masked tightly to the contour curves (hero only to keep lower sections lightweight) */}
+      {isHero && (
+        <>
+          <div
+            className="contour-mask-layer absolute inset-0 opacity-100"
+            style={{ WebkitMaskImage: CONTOUR_MASK_FWD, maskImage: CONTOUR_MASK_FWD }}
+          >
+            <span className="contour-wave-bar-fwd" />
+          </div>
+          <div
+            className="contour-mask-layer absolute inset-0 opacity-95"
+            style={{ WebkitMaskImage: CONTOUR_MASK_REV, maskImage: CONTOUR_MASK_REV }}
+          >
+            <span className="contour-wave-bar-rev" />
+          </div>
+        </>
+      )}
 
       {isHero && (
         <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[#14110F] to-transparent" />
@@ -274,6 +272,8 @@ function ClubLogoShowcase() {
               alt="Esports Club, GITAM VSP"
               width={1000}
               height={619}
+              fetchPriority="high"
+              decoding="async"
               className="block h-auto w-full select-none object-contain"
               draggable={false}
             />
@@ -1203,33 +1203,6 @@ function StackedStory({ staticFinal }: { staticFinal: boolean }) {
   );
 }
 
-function HeroCopySkeleton() {
-  return (
-    <div aria-hidden="true" className="animate-pulse">
-      <div className="h-8 w-72 max-w-full rounded-full bg-[#26211F]/80" />
-      <div className="mt-5 h-5 w-52 max-w-[60%] rounded bg-[#26211F]/70" />
-      <div className="mt-3 space-y-3">
-        <div className="h-10 w-[92%] rounded-lg bg-[#26211F]/80 sm:h-14" />
-        <div className="h-10 w-[80%] rounded-lg bg-[#26211F]/80 sm:h-14" />
-        <div className="h-10 w-[68%] rounded-lg bg-[#26211F]/80 sm:h-14" />
-      </div>
-      <div className="mt-6 space-y-2.5">
-        <div className="h-4 w-full max-w-xl rounded bg-[#26211F]/65" />
-        <div className="h-4 w-[84%] max-w-lg rounded bg-[#26211F]/65" />
-      </div>
-      <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-        <div className="h-12 w-full max-w-[232px] rounded-2xl bg-[#26211F]/80" />
-        <div className="h-12 w-full max-w-[142px] rounded-2xl bg-[#26211F]/60" />
-      </div>
-      <div className="mt-9 grid max-w-lg grid-cols-3 gap-3">
-        {[0, 1, 2].map((item) => (
-          <div key={item} className="h-[74px] rounded-2xl border border-[#D7D7D7]/10 bg-[#26211F]/55" />
-        ))}
-      </div>
-    </div>
-  );
-}
-
 function normalizeRegistrationUrl(raw: string): string {
   const value = raw.trim();
   if (!value) return '';
@@ -1284,8 +1257,7 @@ function FloatingRegisterPrompt({ hidden, onJump }: { hidden: boolean; onJump: (
 }
 
 export default function LandingPage() {
-  const { state, loading } = useAuction();
-  const heroReady = Boolean(state) || !loading;
+  const { state } = useAuction();
   const auction = state?.auction;
   const teams = state?.teams || [];
   const pool = state?.pool || [];
@@ -1339,10 +1311,6 @@ export default function LandingPage() {
         <AmbientBackdrop variant="hero" />
         <div className="relative z-10 mx-auto grid max-w-7xl items-center gap-10 px-4 pb-14 pt-10 sm:px-6 sm:pb-20 sm:pt-16 lg:grid-cols-[1.15fr_0.85fr] lg:gap-12 lg:px-8 lg:pt-20">
           <HeroStagger className="order-2 max-w-3xl lg:order-1">
-            {!heroReady ? (
-              <HeroCopySkeleton />
-            ) : (
-              <>
             <HeroItem>
               <div className="inline-flex items-center gap-2 rounded-full border border-[#D7D7D7]/15 bg-[#26211F]/55 px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#D7D7D7]/80">
                 <Trophy size={12} className="text-[#F28316]" />
@@ -1421,8 +1389,6 @@ export default function LandingPage() {
                 </div>
               )}
             </HeroItem>
-              </>
-            )}
           </HeroStagger>
           <ClubLogoShowcase />
         </div>
