@@ -10,7 +10,7 @@ let activeCleanup: (() => void) | null = null;
 let lockCount = 0;
 
 export function prefersReducedMotion(): boolean {
-  return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  return false;
 }
 
 export function shouldUseSmoothScroll(pathname = typeof window !== 'undefined' ? window.location.pathname : ''): boolean {
@@ -18,7 +18,6 @@ export function shouldUseSmoothScroll(pathname = typeof window !== 'undefined' ?
   // Lenis + ScrollTrigger.update() only powers the scroll-choreographed Landing page.
   // Keep Live Auction, Teams, Players, Results, Login, and Admin on native GPU scrolling.
   if (pathname !== '/') return false;
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
   if (window.matchMedia('(max-width: 767px), (pointer: coarse), (hover: none)').matches) return false;
   return true;
 }
@@ -43,7 +42,7 @@ export function initSmoothScroll(pathname: string): () => void {
     wheelMultiplier: 0.95,
     overscroll: false,
     autoResize: true,
-    respectReducedMotion: true,
+    respectReducedMotion: false,
     smoothKeyboard: false,
     anchors: false,
     allowNestedScroll: false,

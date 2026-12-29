@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { motion, useReducedMotion } from 'motion/react';
+import { motion } from 'motion/react';
 import { cn } from '../lib/format';
 
 /**
  * Staggered hero container & item using motion/react (transform + opacity only).
  */
 export function HeroStagger({ children, className }: { children: ReactNode; className?: string }) {
-  const reduced = useReducedMotion();
+  const reduced = false;
   return (
     <motion.div
       className={className}
@@ -28,7 +28,7 @@ export function HeroStagger({ children, className }: { children: ReactNode; clas
 }
 
 export function HeroItem({ children, className }: { children: ReactNode; className?: string }) {
-  const reduced = useReducedMotion();
+  const reduced = false;
   return (
     <motion.div
       className={className}
@@ -63,7 +63,7 @@ export function CountUp({
   suffix?: string;
   startOnView?: boolean;
 }) {
-  const reduced = useReducedMotion();
+  const reduced = false;
   const [display, setDisplay] = useState(value);
   const [inView, setInView] = useState(!startOnView);
   const spanRef = useRef<HTMLSpanElement | null>(null);
@@ -153,7 +153,7 @@ export function TiltCard({
   maxTilt?: number;
 }) {
   const cardRef = useRef<HTMLDivElement | null>(null);
-  const reduced = useReducedMotion();
+  const reduced = false;
 
   useEffect(() => {
     if (reduced) return;

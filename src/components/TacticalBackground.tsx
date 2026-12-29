@@ -44,7 +44,7 @@ export function TacticalBackground() {
     const ctx = canvas.getContext('2d', { alpha: true });
     if (!ctx) return;
 
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reducedMotion = false;
     const isCoarse = window.matchMedia('(pointer: coarse)').matches;
     const animate = !reducedMotion && !isCoarse;
 

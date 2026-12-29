@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, type ComponentType } from 'react';
+import { MotionConfig } from 'motion/react';
 import { Link, Route, Routes, useLocation } from 'react-router-dom';
 import { KeyRound, ShieldAlert } from 'lucide-react';
 import { Navbar } from './components/Navbar';
@@ -110,19 +111,21 @@ function RequirePublicOrAuth({ children }: { children: React.ReactNode }) {
 
 export default function App() {
   return (
-    <CursorProvider>
-      <SmoothScroll />
-      <ScrollToTop />
-      <Routes>
-        <Route path="/" element={<PublicLayout><LandingPage /></PublicLayout>} />
-        <Route path="/live" element={<PublicLayout><RequirePublicOrAuth><LiveAuctionPage /></RequirePublicOrAuth></PublicLayout>} />
-        <Route path="/teams" element={<PublicLayout><RequirePublicOrAuth><TeamsPage /></RequirePublicOrAuth></PublicLayout>} />
-        <Route path="/players" element={<PublicLayout><RequirePublicOrAuth><PlayersPage /></RequirePublicOrAuth></PublicLayout>} />
-        <Route path="/results" element={<PublicLayout><RequirePublicOrAuth><ResultsPage /></RequirePublicOrAuth></PublicLayout>} />
-        <Route path="/login" element={<PublicLayout><LoginPage /></PublicLayout>} />
-        <Route path="/admin" element={<PublicLayout><AdminPage /></PublicLayout>} />
-        <Route path="*" element={<PublicLayout><NotFoundPage /></PublicLayout>} />
-      </Routes>
-    </CursorProvider>
+    <MotionConfig reducedMotion="never">
+      <CursorProvider>
+        <SmoothScroll />
+        <ScrollToTop />
+        <Routes>
+          <Route path="/" element={<PublicLayout><LandingPage /></PublicLayout>} />
+          <Route path="/live" element={<PublicLayout><RequirePublicOrAuth><LiveAuctionPage /></RequirePublicOrAuth></PublicLayout>} />
+          <Route path="/teams" element={<PublicLayout><RequirePublicOrAuth><TeamsPage /></RequirePublicOrAuth></PublicLayout>} />
+          <Route path="/players" element={<PublicLayout><RequirePublicOrAuth><PlayersPage /></RequirePublicOrAuth></PublicLayout>} />
+          <Route path="/results" element={<PublicLayout><RequirePublicOrAuth><ResultsPage /></RequirePublicOrAuth></PublicLayout>} />
+          <Route path="/login" element={<PublicLayout><LoginPage /></PublicLayout>} />
+          <Route path="/admin" element={<PublicLayout><AdminPage /></PublicLayout>} />
+          <Route path="*" element={<PublicLayout><NotFoundPage /></PublicLayout>} />
+        </Routes>
+      </CursorProvider>
+    </MotionConfig>
   );
 }

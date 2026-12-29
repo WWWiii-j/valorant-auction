@@ -1,5 +1,3 @@
-import { useReducedMotion } from 'motion/react';
-
 const ORBIT_PATH = 'M 598 320 A 278 94 0 1 1 42 320 A 278 94 0 1 1 598 320';
 
 const CRYSTAL_OUTLINE = 'M 320 104 L 270 190 L 238 312 L 278 432 L 320 532 L 362 432 L 402 312 L 370 190 Z';
@@ -16,7 +14,7 @@ const CRYSTAL_FACETS = [
 ];
 
 export function HeroWireframeOrb() {
-  const reduced = useReducedMotion();
+  const reduced = false;
 
   return (
     <div

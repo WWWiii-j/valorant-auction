@@ -1,7 +1,7 @@
 import { forwardRef, memo, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
-import { motion, useReducedMotion, useScroll, useSpring } from 'motion/react';
+import { motion, useScroll, useSpring } from 'motion/react';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ArrowDown, ArrowRight, Clock, Gavel, Lock, Mail, MapPin, ShieldCheck, Timer, Trophy, Users, Radio, ChevronRight } from 'lucide-react';
 import { useAuction } from '../contexts/AuctionContext';
@@ -106,7 +106,7 @@ function AmbientBackdrop({ variant = 'hero' }: { variant?: 'hero' | 'scene' | 'c
 }
 
 function ScrollProgressBar() {
-  const reduced = useReducedMotion();
+  const reduced = false;
   const { scrollYProgress } = useScroll();
   const scaleX = useSpring(scrollYProgress, {
     stiffness: 240,
@@ -131,7 +131,7 @@ function ScrollProgressBar() {
 function ClubLogoShowcase() {
   const frameRef = useRef<HTMLDivElement | null>(null);
   const logoRef = useRef<HTMLDivElement | null>(null);
-  const reduced = useReducedMotion();
+  const reduced = false;
 
   useEffect(() => {
     if (reduced) return;
@@ -1217,7 +1217,7 @@ function normalizeRegistrationUrl(raw: string): string {
 }
 
 function FloatingRegisterPrompt({ hidden, onJump }: { hidden: boolean; onJump: () => void }) {
-  const reduced = useReducedMotion();
+  const reduced = false;
   const visible = !hidden;
 
   if (typeof document === 'undefined') return null;
@@ -1261,7 +1261,7 @@ export default function LandingPage() {
   const auction = state?.auction;
   const teams = state?.teams || [];
   const pool = state?.pool || [];
-  const reducedMotion = useReducedMotion();
+  const reducedMotion = false;
   const isDesktop = useMediaQuery('(min-width: 1024px) and (min-height: 700px)');
   const registerButtonRef = useRef<HTMLAnchorElement | null>(null);
   const pulseTimers = useRef<number[]>([]);

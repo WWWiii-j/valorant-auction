@@ -59,7 +59,7 @@ function AngularCursorOverlay() {
   const trailRefs = useRef<(HTMLDivElement | null)[]>([]);
 
   useEffect(() => {
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reducedMotion = false;
     document.documentElement.classList.add('tactical-cursor-active');
 
     let x = -100;
