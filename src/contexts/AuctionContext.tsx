@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { AppService } from '../lib/service';
 import type { PublicState } from '../types';
-import { setServerNow } from '../lib/serverClock';
+import { serverNow, setServerNow } from '../lib/serverClock';
 import { useAuth } from './AuthContext';
 
 interface AuctionValue {
@@ -56,7 +56,9 @@ export function AuctionProvider({ service, children }: { service: AppService; ch
   }, [service]);
 
   const isLiveRef = useRef(false);
+  const activeLotRef = useRef<PublicState['activeLot']>(null);
   isLiveRef.current = state?.auction?.status === 'live';
+  activeLotRef.current = state?.activeLot ?? null;
 
   useEffect(() => {
     void refresh();
@@ -71,13 +73,22 @@ export function AuctionProvider({ service, children }: { service: AppService; ch
       if (service.mode === 'local') {
         if (isLive) void service.tick();
       } else {
-        // Realtime Broadcast + postgres_changes push instant updates on every bid/lot/status change.
-        // Fallback poll runs every 2s for spectators (or 1s when an admin/leader drives tick()).
         if (isLive && canTickRef.current) {
-          void (async () => {
-            try { await service.tick(); } catch { /* ignore transient errors */ }
-            await refresh();
-          })();
+          const lot = activeLotRef.current;
+          const now = serverNow();
+          const timerExpired = Boolean(
+            !lot
+            || ((lot.status === 'scouting' || lot.status === 'bidding') && lot.ends_at && new Date(lot.ends_at).getTime() <= now + 150)
+            || ((lot.status === 'sold' || lot.status === 'unsold') && lot.next_advance_at && new Date(lot.next_advance_at).getTime() <= now + 150),
+          );
+          if (timerExpired || tickCount % 5 === 0) {
+            void (async () => {
+              try { await service.tick(); } catch { /* ignore transient errors */ }
+              if (timerExpired) await refresh();
+            })();
+          } else if (tickCount % 2 === 0) {
+            void refresh();
+          }
         } else if (tickCount % 2 === 0) {
           void refresh();
         }

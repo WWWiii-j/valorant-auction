@@ -2,13 +2,13 @@ import { createClient, type RealtimeChannel, type SupabaseClient } from '@supaba
 import { basePriceForRank, ROLE_ORDER } from '../types';
 import type {
   AdminState, Auction, AuctionPlayerView, AuctionStatus, ImportLeaderRow, ImportPlayerRow, LeaderInput,
-  LeaderView, PlayerInput, PoolStatus, PublicLeader, PublicState, TeamInput, Viewer,
+  LeaderView, Player, PlayerInput, PoolStatus, PublicLeader, PublicState, TeamInput, Viewer,
 } from '../types';
 import type { AppService } from './service';
 import { normalizeTrackerUrl } from './tracker';
 import { validateImageUrl } from './format';
 import { DemoAuctionSandbox } from './demoSandbox';
-import { setServerNow } from './serverClock';
+import { serverNow, setServerNow } from './serverClock';
 
 const PUBLIC_PLAYER_COLS = 'id, full_name, ign, college, role, secondary_role, rank, peak_rank, main_agents, tracker_url, stats, photo_url, bio, is_active, created_at, updated_at';
 const MIN_LEADER_PASSWORD_LEN = 10;
@@ -35,6 +35,10 @@ export class SupabaseService implements AppService {
   private demoChannelReady = false;
   private liveSyncChannel: RealtimeChannel | null = null;
   private liveSyncReady = false;
+  private notifyTimer: number | null = null;
+  private playerCache = new Map<string, Player>();
+  private playerCacheAuctionId: string | null = null;
+  private leadersCache: { auctionId: string; loadedAt: number; data: PublicLeader[] } | null = null;
   private remoteDemoState: PublicState | null = null;
   private remoteDemoLastSeen = 0;
   private remoteDemoSessionId = '';
@@ -218,23 +222,13 @@ export class SupabaseService implements AppService {
   subscribe(listener: () => void): () => void {
     this.listeners.add(listener);
     this.channelSeq += 1;
-    let notifyTimer: number | null = null;
-    const scheduleNotify = () => {
-      if (this.demoSandbox.isRunning() || this.remoteDemoState !== null) return;
-      if (notifyTimer !== null) return;
-      notifyTimer = window.setTimeout(() => {
-        notifyTimer = null;
-        this.listeners.forEach((fn) => fn());
-      }, 60);
-    };
     const channel = this.client.channel(`vca-realtime-${this.channelSeq}`);
     const tables = ['auctions', 'teams', 'auction_players', 'lots', 'bids', 'activity_events'] as const;
     for (const table of tables) {
-      channel.on('postgres_changes', { event: '*', schema: 'public', table }, scheduleNotify);
+      channel.on('postgres_changes', { event: '*', schema: 'public', table }, () => this.scheduleNotify());
     }
     channel.subscribe();
     return () => {
-      if (notifyTimer !== null) window.clearTimeout(notifyTimer);
       this.listeners.delete(listener);
       void this.client.removeChannel(channel);
     };
@@ -330,6 +324,7 @@ export class SupabaseService implements AppService {
     if (error) throw new Error(error.message);
     this.cachedViewer = { loaded: false, value: null };
     this.viewerPromise = null;
+    this.invalidateStaticCaches(true, true);
   }
 
   async signOut(): Promise<void> {
@@ -341,6 +336,7 @@ export class SupabaseService implements AppService {
     this.remoteDemoLastSeen = 0;
     this.cachedViewer = { loaded: false, value: null };
     this.viewerPromise = null;
+    this.invalidateStaticCaches(true, true);
     await this.client.auth.signOut();
   }
 
@@ -403,18 +399,75 @@ export class SupabaseService implements AppService {
     }
     this.knownLiveAuctionId = auction.status === 'live' ? auction.id : null;
 
+    const usePlayerCache = this.playerCacheAuctionId === auction.id && this.playerCache.size > 0;
+    const useLeadersCache = Boolean(
+      this.leadersCache
+      && this.leadersCache.auctionId === auction.id
+      && Date.now() - this.leadersCache.loadedAt < 30_000,
+    );
+
     const [serverTimeRes, teamsRes, poolRes, leadersRes, lotsRes, actRes, viewer] = await Promise.all([
       this.client.rpc('get_server_time'),
       this.client.from('teams').select('*').eq('auction_id', auction.id).order('sort_order'),
-      this.client.from('auction_players').select(`*, player:players(${PUBLIC_PLAYER_COLS})`).eq('auction_id', auction.id).order('lot_order'),
-      this.client.from('leaders').select('id, display_name, college, photo_url, ign, role, secondary_role, rank, peak_rank, main_agents, kd, tracker_url, bio, team_id, status').eq('status', 'active').not('team_id', 'is', null),
+      usePlayerCache
+        ? this.client
+          .from('auction_players')
+          .select('id, auction_id, player_id, base_price, lot_order, pool_status, team_id, sale_price, created_at, updated_at')
+          .eq('auction_id', auction.id)
+          .order('lot_order')
+        : this.client
+          .from('auction_players')
+          .select(`*, player:players(${PUBLIC_PLAYER_COLS})`)
+          .eq('auction_id', auction.id)
+          .order('lot_order'),
+      useLeadersCache
+        ? Promise.resolve({ data: this.leadersCache!.data })
+        : this.client
+          .from('leaders')
+          .select('id, display_name, college, photo_url, ign, role, secondary_role, rank, peak_rank, main_agents, kd, tracker_url, bio, team_id, status')
+          .eq('status', 'active')
+          .not('team_id', 'is', null),
       this.client.from('lots').select('*').eq('auction_id', auction.id).order('lot_number', { ascending: false }).limit(12),
-      this.client.from('activity_events').select('*').eq('auction_id', auction.id).order('created_at', { ascending: false }).limit(80),
+      this.client.from('activity_events').select('*').eq('auction_id', auction.id).order('created_at', { ascending: false }).limit(30),
       this.getViewer(),
     ]);
     const serverNowIso = typeof serverTimeRes.data === 'string' && Number.isFinite(new Date(serverTimeRes.data).getTime())
       ? new Date(serverTimeRes.data).toISOString()
       : new Date().toISOString();
+
+    if (!useLeadersCache && Array.isArray(leadersRes.data)) {
+      this.leadersCache = {
+        auctionId: auction.id,
+        loadedAt: Date.now(),
+        data: leadersRes.data as PublicLeader[],
+      };
+    }
+
+    const rawPool = (poolRes.data || []) as (AuctionPlayerView | (Omit<AuctionPlayerView, 'player'> & { player?: Player }))[];
+    if (!usePlayerCache) {
+      this.playerCache.clear();
+      for (const entry of rawPool) {
+        if (entry.player) {
+          this.playerCache.set(entry.player_id, entry.player);
+        }
+      }
+      if (this.playerCache.size > 0) {
+        this.playerCacheAuctionId = auction.id;
+      }
+    } else {
+      const missingIds = rawPool
+        .map((e) => e.player_id)
+        .filter((pid) => !this.playerCache.has(pid));
+      if (missingIds.length > 0) {
+        const { data: missingPlayers } = await this.client
+          .from('players')
+          .select(PUBLIC_PLAYER_COLS)
+          .in('id', missingIds);
+        for (const p of (missingPlayers || []) as unknown as Player[]) {
+          this.playerCache.set(p.id, p);
+        }
+      }
+    }
 
     const recentLots = lotsRes.data || [];
     const latest = recentLots[0] || null;
@@ -423,16 +476,24 @@ export class SupabaseService implements AppService {
       ? (await this.client.from('bids').select('*').eq('lot_id', activeLot.id).order('created_at', { ascending: false })).data || []
       : [];
 
+    const pool: AuctionPlayerView[] = rawPool
+      .map((entry) => {
+        const resolvedPlayer = entry.player ?? this.playerCache.get(entry.player_id);
+        if (!resolvedPlayer) return null;
+        return {
+          ...entry,
+          player: {
+            ...resolvedPlayer,
+            kd: resolvedPlayer.kd ?? (resolvedPlayer as { stats?: { kd?: number | null } }).stats?.kd ?? null,
+          },
+        } as AuctionPlayerView;
+      })
+      .filter((entry): entry is AuctionPlayerView => entry !== null);
+
     return {
       auction,
       teams: teamsRes.data || [],
-      pool: ((poolRes.data || []) as AuctionPlayerView[]).map((entry) => ({
-        ...entry,
-        player: {
-          ...entry.player,
-          kd: entry.player.kd ?? (entry.player as { stats?: { kd?: number | null } }).stats?.kd ?? null,
-        },
-      })),
+      pool,
       leaders: (leadersRes.data || []) as PublicLeader[],
       activeLot,
       activeLotBids,
@@ -515,14 +576,22 @@ export class SupabaseService implements AppService {
     };
   }
 
+  private scheduleNotify() {
+    if (this.demoSandbox.isRunning() || this.remoteDemoState !== null) return;
+    if (this.notifyTimer !== null) return;
+    this.notifyTimer = window.setTimeout(() => {
+      this.notifyTimer = null;
+      this.listeners.forEach((fn) => fn());
+    }, 25);
+  }
+
   private initLiveSyncChannel() {
     const channel = this.client.channel('vca-live-sync', {
       config: { broadcast: { self: false, ack: false } },
     });
     channel
       .on('broadcast', { event: 'sync' }, () => {
-        if (this.demoSandbox.isRunning() || this.remoteDemoState !== null) return;
-        this.listeners.forEach((fn) => fn());
+        this.scheduleNotify();
       })
       .subscribe((status) => {
         this.liveSyncReady = status === 'SUBSCRIBED';
@@ -537,6 +606,16 @@ export class SupabaseService implements AppService {
         event: 'sync',
         payload: { ts: Date.now() },
       });
+    }
+  }
+
+  private invalidateStaticCaches(clearPlayers = true, clearLeaders = true) {
+    if (clearPlayers) {
+      this.playerCache.clear();
+      this.playerCacheAuctionId = null;
+    }
+    if (clearLeaders) {
+      this.leadersCache = null;
     }
   }
 
@@ -623,6 +702,7 @@ export class SupabaseService implements AppService {
     playerFields.photo_url = validateImageUrl(playerFields.photo_url, 'Player photo URL');
     const payload = { ...playerFields, stats: { kd: cleanKd } };
     const playerId = await this.rpc<string>('admin_save_player', { p_input: payload });
+    this.invalidateStaticCaches(true, false);
     if (auction_player_id) {
       const patch: { base_price?: number; lot_order?: number } = {};
       if (base_price != null) patch.base_price = base_price;
@@ -636,9 +716,11 @@ export class SupabaseService implements AppService {
   }
   async deletePlayer(playerId: string) {
     await this.rpc('admin_delete_player', { p_player_id: playerId });
+    this.invalidateStaticCaches(true, false);
   }
   async clearAllPlayers() {
     await this.rpc('admin_clear_all_players', {});
+    this.invalidateStaticCaches(true, false);
   }
   private async getLatestAuctionMeta(): Promise<{ id: string; rank_base_prices?: Record<string, number>; nextOrder: number }> {
     const { data: auction, error } = await this.client
