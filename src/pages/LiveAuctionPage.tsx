@@ -16,7 +16,7 @@ import { ROLE_LABELS, SCOUTING_SECONDS, type Auction, type AuctionPlayerView, ty
 import { isValidTrackerUrl } from '../lib/tracker';
 import {
   bidConstraintError, cn, effectiveMaxSquad, formatMoney, formatTime, initials, nextMinBid,
-  squadPlayers, tierIncrement, timeAgo,
+  resolveImageUrl, squadPlayers, tierIncrement, timeAgo,
 } from '../lib/format';
 
 const ARC_R = 150;
@@ -194,9 +194,11 @@ function OrbReticleStage({
   const [imgFailed, setImgFailed] = useState(false);
   const lastPulseRef = useRef(pulseKey);
 
+  const resolvedPhotoUrl = resolveImageUrl(player?.photo_url);
+
   useEffect(() => {
     setImgFailed(false);
-  }, [player?.id, player?.photo_url]);
+  }, [player?.id, resolvedPhotoUrl]);
 
   useEffect(() => {
     onUrgentChange(urgent);
@@ -297,9 +299,9 @@ function OrbReticleStage({
         <div className={styles.orbFlare} aria-hidden="true" />
         <div className={cn(styles.portraitFrame, urgent && styles.portraitFrameUrgent)}>
           {lot && player ? (
-            player.photo_url && !imgFailed ? (
+            resolvedPhotoUrl && !imgFailed ? (
               <img
-                src={player.photo_url}
+                src={resolvedPhotoUrl}
                 alt={player.ign}
                 className={styles.portraitImg}
                 onError={() => setImgFailed(true)}

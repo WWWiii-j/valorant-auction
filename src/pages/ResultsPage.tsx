@@ -9,7 +9,7 @@ import { LoadingBlock } from '../components/common';
 import { BroadcastAvatar, HudPageShell } from '../components/hud/TacticalHud';
 import pageStyles from '../components/hud/HudPages.module.css';
 import { ROLE_LABELS } from '../types';
-import { cn, formatMoney, formatTime, squadPlayers, teamRequirementIssues } from '../lib/format';
+import { cn, formatMoney, formatTime, resolveImageUrl, squadPlayers, teamRequirementIssues } from '../lib/format';
 import { parseRank } from '../lib/ranks';
 
 type Tab = 'signings' | 'squads' | 'unsold' | 'lots';
@@ -205,8 +205,8 @@ export default function ResultsPage() {
                         {String(idx + 1).padStart(2, '0')}
                       </span>
                       <div className="h-11 w-10 shrink-0 overflow-hidden rounded-[2px] border border-[#38312D] bg-[#26211F]">
-                        {entry.player.photo_url ? (
-                          <img src={entry.player.photo_url} alt={entry.player.ign} className="h-full w-full object-cover object-top" loading="lazy" />
+                        {resolveImageUrl(entry.player.photo_url) ? (
+                          <img src={resolveImageUrl(entry.player.photo_url)!} alt={entry.player.ign} className="h-full w-full object-cover object-top" loading="lazy" />
                         ) : (
                           <div className="flex h-full w-full items-center justify-center text-xs font-extrabold text-[#D7D7D7]">
                             {entry.player.ign.slice(0, 2).toUpperCase()}

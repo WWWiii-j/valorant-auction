@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import pageStyles from './HudPages.module.css';
-import { cn, initials } from '../../lib/format';
+import { useEffect, useState } from 'react';
+import { cn, initials, resolveImageUrl } from '../../lib/format';
 
 export function HudCard({
   heading,
@@ -49,14 +50,18 @@ export function BroadcastAvatar({
   photoUrl?: string | null;
   large?: boolean;
 }) {
+  const resolved = resolveImageUrl(photoUrl);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => { setFailed(false); }, [resolved]);
   return (
     <div className={cn(pageStyles.avatarBox, large && pageStyles.avatarBoxLarge)}>
-      {photoUrl ? (
+      {resolved && !failed ? (
         <img
-          src={photoUrl}
+          src={resolved}
           alt={name}
           loading="lazy"
           decoding="async"
+          onError={() => setFailed(true)}
           className={pageStyles.avatarImg}
         />
       ) : (

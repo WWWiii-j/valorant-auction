@@ -139,9 +139,39 @@ const MAX_IMAGE_URL_LEN = 2048;
 const MAX_IMAGE_DATA_URL_LEN = 512 * 1024;
 const SAFE_DATA_IMAGE_RE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
 
+function extractGoogleDriveFileId(parsed: URL): string | null {
+  const host = parsed.hostname.toLowerCase();
+  if (host !== 'drive.google.com' && host !== 'docs.google.com') return null;
+  const pathMatch = parsed.pathname.match(/\/file\/d\/([A-Za-z0-9_-]+)/);
+  if (pathMatch?.[1]) return pathMatch[1];
+  const queryId = parsed.searchParams.get('id')?.trim();
+  if (queryId && /^[A-Za-z0-9_-]+$/.test(queryId)) return queryId;
+  return null;
+}
+
+/**
+ * Resolves stored image URLs at render time (converting Google Drive share/view links
+ * into direct thumbnail image URLs).
+ */
+export function resolveImageUrl(raw: string | null | undefined): string | null {
+  if (raw == null) return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith('data:')) return trimmed;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:') return null;
+    const driveId = extractGoogleDriveFileId(parsed);
+    if (driveId) return `https://drive.google.com/thumbnail?id=${encodeURIComponent(driveId)}&sz=w1000`;
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Validates photo_url / logo_url values before saving.
- * Allows only https:// URLs or small base64 png/jpeg/webp data URLs.
+ * Allows only https:// URLs (normalizing Google Drive links) or small base64 png/jpeg/webp data URLs.
  */
 export function validateImageUrl(raw: string | null | undefined, label = 'Image URL'): string | null {
   if (raw == null) return null;
@@ -164,6 +194,8 @@ export function validateImageUrl(raw: string | null | undefined, label = 'Image 
     if (parsed.protocol !== 'https:') {
       throw new Error(`${label} must use https://.`);
     }
+    const driveId = extractGoogleDriveFileId(parsed);
+    if (driveId) return `https://drive.google.com/thumbnail?id=${encodeURIComponent(driveId)}&sz=w1000`;
     return parsed.toString();
   } catch (err) {
     if (err instanceof Error && err.message.startsWith(label)) throw err;

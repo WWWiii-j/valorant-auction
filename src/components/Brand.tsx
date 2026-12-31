@@ -1,5 +1,6 @@
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { initials, avatarGradient } from '../lib/format';
+import { initials, avatarGradient, resolveImageUrl } from '../lib/format';
 import type { Team } from '../types';
 
 export function BrandMark({ compact = false }: { compact?: boolean }) {
@@ -26,8 +27,11 @@ export function BrandMark({ compact = false }: { compact?: boolean }) {
 export function PlayerAvatar({ name, photoUrl, size = 'md', role }: { name: string; photoUrl?: string | null; size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl'; role?: string }) {
   const dims = { xs: 'h-8 w-8 text-[10px]', sm: 'h-10 w-10 text-xs', md: 'h-14 w-14 text-sm', lg: 'h-20 w-20 text-lg', xl: 'h-32 w-32 text-2xl' }[size];
   const [a, b] = avatarGradient(name + (role || ''));
-  if (photoUrl) {
-    return <img src={photoUrl} alt={name} className={`${dims} shrink-0 rounded-2xl border border-[#D7D7D7]/15 object-cover`} loading="lazy" />;
+  const resolved = resolveImageUrl(photoUrl);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => { setFailed(false); }, [resolved]);
+  if (resolved && !failed) {
+    return <img src={resolved} alt={name} onError={() => setFailed(true)} className={`${dims} shrink-0 rounded-2xl border border-[#D7D7D7]/15 object-cover object-top`} loading="lazy" />;
   }
   return (
     <span
