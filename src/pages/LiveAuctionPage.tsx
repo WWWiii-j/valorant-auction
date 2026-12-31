@@ -865,6 +865,10 @@ export default function LiveAuctionPage() {
   const pulseStrength = lot?.status === 'sold' ? 1.3 : 1.0;
   const activeBidderTeam = lot?.status === 'sold' ? soldTeam : leadingTeam;
   const activeTeams = teams.filter((t) => t.is_active);
+  const trackerTeams = useMemo(
+    () => [...teams].sort((a, b) => Number(b.is_active) - Number(a.is_active) || a.sort_order - b.sort_order),
+    [teams],
+  );
   const soldCount = pool.filter((p) => p.pool_status === 'sold').length;
 
   return (
@@ -1354,12 +1358,12 @@ export default function LiveAuctionPage() {
             }
           >
             <div className={styles.purseList}>
-              {activeTeams.length === 0 ? (
+              {trackerTeams.length === 0 ? (
                 <div className="flex items-center gap-2 py-4 text-xs text-[#B0A8A2]">
-                  <Wallet size={14} className="text-[#F28316]" /> No active teams yet.
+                  <Wallet size={14} className="text-[#F28316]" /> No teams yet.
                 </div>
               ) : (
-                activeTeams.map((team) => {
+                trackerTeams.map((team) => {
                   const isLeading = Boolean(lot?.leading_team_id === team.id && (isBidding || isPaused));
                   const isMine = myTeam?.id === team.id;
                   const count = squadPlayers(team.id, pool).length;
@@ -1373,12 +1377,18 @@ export default function LiveAuctionPage() {
                         styles.purseItem,
                         isLeading && styles.purseLeading,
                         isMine && !isLeading && styles.purseMine,
+                        !team.is_active && 'opacity-55',
                       )}
                     >
                       <div className={styles.purseTop}>
                         <span className={styles.purseName}>
                           <TeamLogo team={team} size="xs" />
                           <span className="truncate">{team.short_name}</span>
+                          {!team.is_active && (
+                            <span className="rounded border border-[#D7D7D7]/20 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-[#B0A8A2]">
+                              Inactive
+                            </span>
+                          )}
                           {isLeading && (
                             <span
                               className="h-2 w-2 shrink-0 rounded-full"
