@@ -586,6 +586,81 @@
   transform: scale(1.06);
 }
 
+.portraitFrame {
+  position: relative;
+  z-index: 2;
+  width: 56%;
+  height: 56%;
+  border-radius: 50%;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid rgba(242, 131, 22, 0.45);
+  background: radial-gradient(circle at 50% 30%, #2b2420 0%, #171311 72%, #14110F 100%);
+  box-shadow:
+    inset 0 0 24px rgba(20, 17, 15, 0.85),
+    0 0 32px rgba(225, 95, 3, 0.18);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.orbArenaPulsing .portraitFrame {
+  transform: scale(1.025);
+  border-color: rgba(242, 131, 22, 0.85);
+}
+
+.portraitFrameUrgent {
+  border-color: rgba(255, 70, 85, 0.85);
+  box-shadow:
+    inset 0 0 24px rgba(20, 17, 15, 0.85),
+    0 0 36px rgba(255, 70, 85, 0.32);
+}
+
+.portraitImg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  object-position: top;
+}
+
+.portraitInitials {
+  font-family: var(--font-display);
+  font-size: clamp(44px, 6vw, 64px);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #D7D7D7;
+}
+
+.portraitFallbackRole {
+  margin-top: 6px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #F28316;
+}
+
+.portraitStandbyLogo {
+  width: 64%;
+  height: auto;
+  object-fit: contain;
+  opacity: 0.92;
+  user-select: none;
+}
+
+.portraitStandbyText {
+  margin-top: 8px;
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--la-text-muted);
+}
+
 .orbCanvas {
   position: relative;
   z-index: 2;
@@ -1056,6 +1131,299 @@
   max-width: 520px;
   text-align: center;
   padding: 12px 16px;
+}
+
+/* Completed auction concise summary */
+.completeShell {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.completeHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 18px 20px;
+  border-radius: 4px;
+  border: 1px solid #2a3038;
+  background: #171c21;
+}
+
+.completeTitleWrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.completeIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 4px;
+  border: 1px solid rgba(242, 131, 22, 0.45);
+  background: rgba(225, 95, 3, 0.14);
+  color: #F28316;
+  flex-shrink: 0;
+}
+
+.completeTitle {
+  font-family: var(--font-display);
+  font-size: clamp(22px, 2.4vw, 28px);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: #ece8e1;
+}
+
+.completeSub {
+  margin-top: 2px;
+  font-size: 12px;
+  color: #8a949e;
+}
+
+.completeMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.completeStat {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 3px;
+  border: 1px solid #2a3038;
+  background: #0f1215;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.completeStatLabel {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #8a949e;
+}
+
+.completeStatVal {
+  font-size: 12px;
+  font-weight: 700;
+  color: #ece8e1;
+}
+
+.completeLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #F28316;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.completeLink:hover {
+  text-decoration: underline;
+}
+
+.completePanel {
+  border-radius: 4px;
+  border: 1px solid #2a3038;
+  background: #171c21;
+  overflow: hidden;
+}
+
+.completeTabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 14px;
+  border-bottom: 1px solid #2a3038;
+  background: #0f1215;
+}
+
+.completeTabBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 3px;
+  border: 1px solid transparent;
+  background: transparent;
+  font-size: 12px;
+  font-weight: 600;
+  color: #8a949e;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+.completeTabBtn:hover {
+  color: #ece8e1;
+  background: #171c21;
+}
+
+.completeTabActive {
+  border-color: rgba(242, 131, 22, 0.45);
+  background: rgba(225, 95, 3, 0.14);
+  color: #F28316;
+}
+
+.completeList {
+  display: flex;
+  flex-direction: column;
+}
+
+.completeRowWrap {
+  border-bottom: 1px solid #2a3038;
+}
+
+.completeRowWrap:last-child {
+  border-bottom: 0;
+}
+
+.completeTeamBtn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  background: transparent;
+  border: 0;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.14s ease;
+}
+
+.completeTeamBtn:hover {
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.completeTeamLeft {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.completeTeamName {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #ece8e1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.completeTeamRight {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.completeRosterCount {
+  font-size: 12px;
+  font-weight: 600;
+  color: #8a949e;
+  white-space: nowrap;
+}
+
+.completeSpend {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #ece8e1;
+  white-space: nowrap;
+}
+
+.completePlayersList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 16px 14px 52px;
+  background: #0f1215;
+  border-top: 1px solid #2a3038;
+}
+
+.completePlayerItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 10px;
+  font-size: 12.5px;
+}
+
+.completePlayerMain {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.completePlayerIgn {
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #ece8e1;
+}
+
+.completePlayerMeta {
+  font-size: 12px;
+  color: #8a949e;
+}
+
+.completeTopRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 16px;
+  border-bottom: 1px solid #2a3038;
+  font-variant-numeric: tabular-nums;
+}
+
+.completeTopRow:last-child {
+  border-bottom: 0;
+}
+
+.completeRank {
+  width: 26px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #F28316;
+  flex-shrink: 0;
+}
+
+.completeEmpty {
+  padding: 28px 16px;
+  text-align: center;
+  font-size: 12.5px;
+  color: #8a949e;
+}
+
+@media (max-width: 639px) {
+  .completeHeader {
+    padding: 14px 14px;
+  }
+  .completePlayersList {
+    padding: 0 14px 12px 14px;
+  }
 }
 
 /* Responsive: single stacked column < 1024px */

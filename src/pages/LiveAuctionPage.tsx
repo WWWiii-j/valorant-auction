@@ -1,7 +1,7 @@
 import { memo, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  AlertCircle, ArrowRight, CheckCircle2, Clock, Gavel, Pause, Play, Plus, Radio,
+  AlertCircle, ArrowRight, CheckCircle2, ChevronDown, Clock, Gavel, Pause, Play, Plus, Radio,
   ShieldCheck, SkipForward, Trophy, Users, Wallet, XCircle,
 } from 'lucide-react';
 import { useAuction } from '../contexts/AuctionContext';
@@ -11,12 +11,11 @@ import { useCountdown } from '../components/Countdown';
 import { PlayerAvatar, TeamLogo } from '../components/Brand';
 import { EmptyState, LoadingBlock, TrackerButton } from '../components/common';
 import { TabularNumber } from '../components/TabularNumber';
-import { AuctionCoreOrb } from '../components/live-auction/AuctionCoreOrb';
 import styles from '../components/live-auction/LiveAuctionHud.module.css';
-import { ROLE_LABELS, SCOUTING_SECONDS, type Auction, type Lot } from '../types';
+import { ROLE_LABELS, SCOUTING_SECONDS, type Auction, type AuctionPlayerView, type Lot, type Player, type Team } from '../types';
 import { isValidTrackerUrl } from '../lib/tracker';
 import {
-  bidConstraintError, cn, effectiveMaxSquad, formatMoney, formatTime, nextMinBid,
+  bidConstraintError, cn, effectiveMaxSquad, formatMoney, formatTime, initials, nextMinBid,
   squadPlayers, tierIncrement, timeAgo,
 } from '../lib/format';
 
@@ -141,6 +140,7 @@ const ReticleTicksLayer = memo(function ReticleTicksLayer() {
 function OrbReticleStage({
   auction,
   lot,
+  player,
   soldCount,
   totalCount,
   bidCount,
@@ -152,11 +152,11 @@ function OrbReticleStage({
   minBid,
   soldTeamName,
   pulseKey,
-  pulseStrength,
   onUrgentChange,
 }: {
   auction: Auction;
   lot: Lot | null;
+  player: Player | null;
   soldCount: number;
   totalCount: number;
   bidCount: number;
@@ -168,7 +168,6 @@ function OrbReticleStage({
   minBid: number;
   soldTeamName?: string | null;
   pulseKey: string;
-  pulseStrength: number;
   onUrgentChange: (urgent: boolean) => void;
 }) {
   const timer = useCountdown(
@@ -192,7 +191,12 @@ function OrbReticleStage({
 
   const urgent = Boolean(lot && isBidding && timer.seconds <= 5);
   const [pulsing, setPulsing] = useState(false);
+  const [imgFailed, setImgFailed] = useState(false);
   const lastPulseRef = useRef(pulseKey);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [player?.id, player?.photo_url]);
 
   useEffect(() => {
     onUrgentChange(urgent);
@@ -291,7 +295,33 @@ function OrbReticleStage({
     <>
       <div className={cn(styles.orbArena, pulsing && styles.orbArenaPulsing)}>
         <div className={styles.orbFlare} aria-hidden="true" />
-        <AuctionCoreOrb pulseKey={pulseKey} pulseStrength={pulseStrength} urgent={urgent} />
+        <div className={cn(styles.portraitFrame, urgent && styles.portraitFrameUrgent)}>
+          {lot && player ? (
+            player.photo_url && !imgFailed ? (
+              <img
+                src={player.photo_url}
+                alt={player.ign}
+                className={styles.portraitImg}
+                onError={() => setImgFailed(true)}
+              />
+            ) : (
+              <>
+                <span className={styles.portraitInitials}>{initials(player.ign)}</span>
+                <span className={styles.portraitFallbackRole}>{ROLE_LABELS[player.role]}</span>
+              </>
+            )
+          ) : (
+            <>
+              <img
+                src="/esports-club-logo.png"
+                alt="Esports Club VSP"
+                className={styles.portraitStandbyLogo}
+                draggable={false}
+              />
+              <span className={styles.portraitStandbyText}>Waiting for lot</span>
+            </>
+          )}
+        </div>
 
         <svg className={styles.reticleSvg} viewBox="0 0 460 460" fill="none" aria-hidden="true">
           <g stroke="#E15F03" strokeWidth="2.2" strokeLinecap="square">
@@ -439,6 +469,176 @@ function OrbReticleStage({
         )}
       </div>
     </>
+  );
+}
+
+function CompletedAuctionSummary({
+  auction,
+  teams,
+  pool,
+}: {
+  auction: Auction;
+  teams: Team[];
+  pool: AuctionPlayerView[];
+}) {
+  const [tab, setTab] = useState<'squads' | 'top'>('squads');
+  const [expandedTeamId, setExpandedTeamId] = useState<string | null>(null);
+
+  const soldPool = useMemo(
+    () =>
+      pool
+        .filter((entry) => entry.pool_status === 'sold')
+        .sort((a, b) => (b.sale_price ?? 0) - (a.sale_price ?? 0)),
+    [pool],
+  );
+
+  const topBuy = soldPool[0] ?? null;
+  const topSignings = useMemo(() => soldPool.slice(0, 8), [soldPool]);
+  const teamById = useMemo(() => new Map(teams.map((t) => [t.id, t])), [teams]);
+
+  return (
+    <section className={styles.completeShell} aria-label="Auction complete summary">
+      <div className={styles.completeHeader}>
+        <div className={styles.completeTitleWrap}>
+          <div className={styles.completeIcon} aria-hidden="true">
+            <Trophy size={18} />
+          </div>
+          <div className="min-w-0">
+            <h1 className={styles.completeTitle}>AUCTION COMPLETE</h1>
+            <p className={styles.completeSub}>
+              {soldPool.length} {soldPool.length === 1 ? 'player' : 'players'} signed across {teams.length}{' '}
+              {teams.length === 1 ? 'team' : 'teams'}.
+            </p>
+          </div>
+        </div>
+
+        <div className={styles.completeMeta}>
+          <div className={styles.completeStat}>
+            <span className={styles.completeStatLabel}>TEAMS</span>
+            <span className={styles.completeStatVal}>{teams.length}</span>
+          </div>
+          <div className={styles.completeStat}>
+            <span className={styles.completeStatLabel}>TOP BUY</span>
+            <span className={styles.completeStatVal}>
+              {topBuy ? formatMoney(topBuy.sale_price ?? 0, auction) : '—'}
+            </span>
+          </div>
+          <Link to="/results" className={styles.completeLink}>
+            <span>View Full Results</span>
+            <ArrowRight size={13} aria-hidden="true" />
+          </Link>
+        </div>
+      </div>
+
+      <div className={styles.completePanel}>
+        <div className={styles.completeTabs} role="tablist" aria-label="Completed auction views">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'squads'}
+            onClick={() => setTab('squads')}
+            className={cn(styles.completeTabBtn, tab === 'squads' && styles.completeTabActive)}
+          >
+            Team Squads ({teams.length})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'top'}
+            onClick={() => setTab('top')}
+            className={cn(styles.completeTabBtn, tab === 'top' && styles.completeTabActive)}
+          >
+            Top Expensive ({topSignings.length})
+          </button>
+        </div>
+
+        {tab === 'squads' ? (
+          teams.length === 0 ? (
+            <div className={styles.completeEmpty}>No active teams in this auction.</div>
+          ) : (
+            <div className={styles.completeList}>
+              {teams.map((team) => {
+                const signed = squadPlayers(team.id, pool);
+                const maxSquad = effectiveMaxSquad(auction, team);
+                const totalSpent = signed.reduce((sum, p) => sum + (p.sale_price ?? 0), 0);
+                const isOpen = expandedTeamId === team.id;
+
+                return (
+                  <div key={team.id} className={styles.completeRowWrap}>
+                    <button
+                      type="button"
+                      aria-expanded={isOpen}
+                      onClick={() => setExpandedTeamId((cur) => (cur === team.id ? null : team.id))}
+                      className={styles.completeTeamBtn}
+                    >
+                      <div className={styles.completeTeamLeft}>
+                        <TeamLogo team={team} size="xs" />
+                        <span className={styles.completeTeamName}>{team.name}</span>
+                      </div>
+                      <div className={styles.completeTeamRight}>
+                        <span className={styles.completeRosterCount}>
+                          {signed.length} / {maxSquad}
+                        </span>
+                        <span className={styles.completeSpend}>{formatMoney(totalSpent, auction)}</span>
+                        <ChevronDown
+                          size={15}
+                          className={cn('text-[#8a949e] transition-transform duration-150', isOpen && 'rotate-180')}
+                          aria-hidden="true"
+                        />
+                      </div>
+                    </button>
+
+                    {isOpen && (
+                      <div className={styles.completePlayersList}>
+                        {signed.length === 0 ? (
+                          <div className="pt-2.5 text-xs text-[#8a949e]">No players signed.</div>
+                        ) : (
+                          signed.map((entry) => (
+                            <div key={entry.id} className={styles.completePlayerItem}>
+                              <div className={styles.completePlayerMain}>
+                                <span className={styles.completePlayerIgn}>{entry.player.ign}</span>
+                                <span className={styles.completePlayerMeta}>
+                                  {ROLE_LABELS[entry.player.role]} · {entry.player.rank}
+                                </span>
+                              </div>
+                              <span className={styles.completeSpend}>
+                                {formatMoney(entry.sale_price ?? 0, auction)}
+                              </span>
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )
+        ) : topSignings.length === 0 ? (
+          <div className={styles.completeEmpty}>No sold players recorded yet.</div>
+        ) : (
+          <div className={styles.completeList}>
+            {topSignings.map((entry, idx) => {
+              const buyer = entry.team_id ? teamById.get(entry.team_id) : null;
+              return (
+                <div key={entry.id} className={styles.completeTopRow}>
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className={styles.completeRank}>#{idx + 1}</span>
+                    <div className="min-w-0">
+                      <div className={styles.completePlayerIgn}>{entry.player.ign}</div>
+                      <div className={styles.completePlayerMeta}>
+                        {ROLE_LABELS[entry.player.role]} · {buyer?.name ?? 'Unknown Team'}
+                      </div>
+                    </div>
+                  </div>
+                  <span className={styles.completeSpend}>{formatMoney(entry.sale_price ?? 0, auction)}</span>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </section>
   );
 }
 
@@ -689,8 +889,12 @@ export default function LiveAuctionPage() {
           </div>
         )}
 
-        {/* Main 3-column tactical HUD (>= 1024px) / single stacked column (< 1024px) */}
-        <section className={styles.hudGrid} aria-label="Live auction stage">
+        {auction.status === 'completed' ? (
+          <CompletedAuctionSummary auction={auction} teams={activeTeams} pool={pool} />
+        ) : (
+          <>
+            {/* Main 3-column tactical HUD (>= 1024px) / single stacked column (< 1024px) */}
+            <section className={styles.hudGrid} aria-label="Live auction stage">
           {/* LEFT: CURRENT LOT */}
           <HudCard
             heading="CURRENT LOT"
@@ -814,23 +1018,19 @@ export default function LiveAuctionPage() {
             ) : (
               <div className="py-6 text-center">
                 <div className="mx-auto flex h-12 w-12 items-center justify-center rounded border border-[#F28316]/35 bg-[#26211F] text-[#F28316]">
-                  {auction.status === 'completed' ? <Trophy size={22} /> : <Gavel size={22} />}
+                  <Gavel size={22} />
                 </div>
                 <div className="mt-4 text-sm font-bold uppercase tracking-wider text-[#D7D7D7]">
-                  {auction.status === 'completed'
-                    ? 'Auction Complete'
-                    : auction.status === 'cancelled'
-                      ? 'Auction Cancelled'
-                      : auction.status === 'live'
-                        ? 'Waiting for next lot'
-                        : 'We haven\'t started yet'}
+                  {auction.status === 'cancelled'
+                    ? 'Auction Cancelled'
+                    : auction.status === 'live'
+                      ? 'Waiting for next lot'
+                      : 'We haven\'t started yet'}
                 </div>
                 <p className="mt-2 text-xs leading-relaxed text-[#B0A8A2]">
-                  {auction.status === 'completed'
-                    ? 'Check the final squads and big signings, or grab the CSV.'
-                    : auction.status === 'live'
-                      ? 'Next player\'s coming up.'
-                      : 'An admin can kick things off from the Admin Console.'}
+                  {auction.status === 'live'
+                    ? 'Next player\'s coming up.'
+                    : 'An admin can kick things off from the Admin Console.'}
                 </p>
               </div>
             )}
@@ -841,6 +1041,7 @@ export default function LiveAuctionPage() {
             <OrbReticleStage
               auction={auction}
               lot={lot}
+              player={livePool?.player ?? null}
               soldCount={soldCount}
               totalCount={pool.length}
               bidCount={bids.filter((b) => b.status !== 'voided').length}
@@ -852,7 +1053,6 @@ export default function LiveAuctionPage() {
               minBid={minBid}
               soldTeamName={soldTeam?.name}
               pulseKey={pulseKey}
-              pulseStrength={pulseStrength}
               onUrgentChange={setUrgent}
             />
 
@@ -868,16 +1068,10 @@ export default function LiveAuctionPage() {
                       <Play size={15} /> Run Demo Auction
                     </button>
                   )}
-                  {auction.status === 'completed' ? (
-                    <Link to="/results" className={styles.hudBtn}>
-                      <Trophy size={15} /> View results
-                    </Link>
-                  ) : (
-                    <Link to="/players" className={styles.hudBtn}>
-                      <Users size={15} /> Browse players
-                    </Link>
-                  )}
-                  {viewer?.role === 'admin' && auction.status !== 'completed' && (
+                  <Link to="/players" className={styles.hudBtn}>
+                    <Users size={15} /> Browse players
+                  </Link>
+                  {viewer?.role === 'admin' && (
                     <Link to="/admin" className={styles.ctaBtn}>
                       <Radio size={15} /> Open Admin Console
                     </Link>
@@ -1238,6 +1432,8 @@ export default function LiveAuctionPage() {
             </div>
           </div>
         </section>
+          </>
+        )}
       </div>
     </div>
   );
