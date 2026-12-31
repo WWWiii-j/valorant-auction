@@ -587,10 +587,13 @@
 }
 
 .portraitFrame {
-  position: relative;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
   z-index: 2;
-  width: 56%;
-  height: 56%;
+  width: 58%;
+  height: 58%;
   border-radius: 50%;
   overflow: hidden;
   display: flex;
@@ -606,7 +609,7 @@
 }
 
 .orbArenaPulsing .portraitFrame {
-  transform: scale(1.025);
+  transform: translate(-50%, -50%) scale(1.025);
   border-color: rgba(242, 131, 22, 0.85);
 }
 
@@ -720,13 +723,15 @@
 }
 
 .reticleOrbitCw {
-  transform-origin: 230px 230px;
+  transform-box: view-box;
+  transform-origin: 50% 50%;
   animation: reticle-orbit-cw 34s linear infinite;
   will-change: transform;
 }
 
 .reticleOrbitCcw {
-  transform-origin: 230px 230px;
+  transform-box: view-box;
+  transform-origin: 50% 50%;
   animation: reticle-orbit-ccw 52s linear infinite;
   will-change: transform;
 }
