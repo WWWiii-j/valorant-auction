@@ -8,6 +8,7 @@ import { useAuction } from '../contexts/AuctionContext';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
 import { useCountdown } from '../components/Countdown';
+import { serverNow } from '../lib/serverClock';
 import { PlayerAvatar, TeamLogo } from '../components/Brand';
 import { EmptyState, LoadingBlock, TrackerButton } from '../components/common';
 import { TabularNumber } from '../components/TabularNumber';
@@ -298,6 +299,21 @@ function OrbReticleStage({
         : isSettled && lot?.next_advance_at
           ? `${nextTimer.seconds}s`
           : '';
+  const isAntiSnipeCapped = Boolean(
+    lot
+    && (
+      (lot.extension_count ?? 0) >= 25
+      || (lot.max_ends_at && new Date(lot.max_ends_at).getTime() <= serverNow())
+    ),
+  );
+  const inLateWindow = Boolean(
+    isBidding
+    && timer.msLeft < (auction.late_bid_window_seconds || 0) * 1000,
+  );
+  const activeExtSeconds = inLateWindow
+    ? (auction.late_extension_seconds ?? auction.bid_extension_seconds)
+    : auction.bid_extension_seconds;
+
   const clockNote = !lot
     ? auction.status === 'completed'
       ? 'All lots closed'
@@ -311,7 +327,9 @@ function OrbReticleStage({
       : isPausedScouting
         ? 'Scouting clock frozen by admin'
         : isBidding
-          ? `+${auction.bid_extension_seconds}s extension on new bid · Min ${formatMoney(minBid, auction)}`
+          ? isAntiSnipeCapped
+            ? `Max extension cap reached · Min ${formatMoney(minBid, auction)}`
+            : `+${activeExtSeconds}s extension on new bid · Min ${formatMoney(minBid, auction)}`
           : isPaused
             ? 'Waiting for admin to resume bidding'
             : isSettled && lot.next_advance_at

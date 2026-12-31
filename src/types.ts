@@ -180,6 +180,8 @@ export interface Lot {
   closed_reason: string | null;
   next_advance_at: string | null;
   bid_count: number;
+  extension_count?: number;
+  max_ends_at?: string | null;
   version: number;
   created_at: string;
   updated_at: string;
