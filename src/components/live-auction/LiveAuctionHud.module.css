@@ -1226,147 +1226,162 @@
 .completeShell {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 18px;
 }
 
 .completeHeader {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
-  gap: 14px;
-  padding: 18px 20px;
-  border-radius: 4px;
-  border: 1px solid #2a3038;
-  background: #171c21;
+  gap: 16px;
+  padding: 4px 0 18px 16px;
+  border-left: 2px solid #E15F03;
+  border-bottom: 1px solid rgba(215, 215, 215, 0.14);
 }
 
 .completeTitleWrap {
-  display: flex;
-  align-items: center;
-  gap: 12px;
   min-width: 0;
 }
 
-.completeIcon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 4px;
-  border: 1px solid rgba(242, 131, 22, 0.45);
-  background: rgba(225, 95, 3, 0.14);
+.completeEyebrow {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   color: #F28316;
-  flex-shrink: 0;
 }
 
 .completeTitle {
+  margin-top: 2px;
   font-family: var(--font-display);
-  font-size: clamp(22px, 2.4vw, 28px);
-  font-weight: 800;
-  line-height: 1.05;
+  font-size: clamp(28px, 3vw, 36px);
+  font-weight: 700;
+  line-height: 1.02;
   letter-spacing: 0.03em;
   text-transform: uppercase;
-  color: #ece8e1;
-}
-
-.completeSub {
-  margin-top: 2px;
-  font-size: 12px;
-  color: #8a949e;
+  color: #D7D7D7;
 }
 
 .completeMeta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 18px;
+}
+
+.completeInlineStats {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  font-variant-numeric: tabular-nums;
 }
 
 .completeStat {
   display: inline-flex;
   align-items: baseline;
   gap: 6px;
-  padding: 6px 11px;
-  border-radius: 3px;
-  border: 1px solid #2a3038;
-  background: #0f1215;
-  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
 .completeStatLabel {
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.05em;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: #8a949e;
+  color: #B0A8A2;
 }
 
 .completeStatVal {
-  font-size: 12px;
+  font-family: var(--font-display);
+  font-size: 18px;
   font-weight: 700;
-  color: #ece8e1;
+  letter-spacing: 0.02em;
+  color: #D7D7D7;
+}
+
+.completeStatDivider {
+  width: 1px;
+  height: 16px;
+  background: rgba(215, 215, 215, 0.16);
 }
 
 .completeLink {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  font-size: 12px;
-  font-weight: 600;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 3px;
+  border: 1px solid rgba(242, 131, 22, 0.45);
+  background: rgba(225, 95, 3, 0.14);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   color: #F28316;
   text-decoration: none;
   white-space: nowrap;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .completeLink:hover {
-  text-decoration: underline;
+  background: #E15F03;
+  border-color: #F28316;
+  color: #14110F;
 }
 
 .completePanel {
   border-radius: 4px;
-  border: 1px solid #2a3038;
-  background: #171c21;
+  border: 1px solid rgba(215, 215, 215, 0.14);
+  background: rgba(29, 24, 22, 0.92);
   overflow: hidden;
 }
 
 .completeTabs {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  padding: 10px 14px;
-  border-bottom: 1px solid #2a3038;
-  background: #0f1215;
+  gap: 8px;
+  padding: 12px 18px;
+  border-bottom: 1px solid rgba(215, 215, 215, 0.12);
+  background: rgba(20, 17, 15, 0.72);
 }
 
 .completeTabBtn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 32px;
-  padding: 0 12px;
-  border-radius: 3px;
-  border: 1px solid transparent;
-  background: transparent;
-  font-size: 12px;
-  font-weight: 600;
-  color: #8a949e;
+  min-height: 34px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(215, 215, 215, 0.16);
+  background: rgba(38, 33, 31, 0.65);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #D7D7D7;
   cursor: pointer;
   white-space: nowrap;
-  transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .completeTabBtn:hover {
-  color: #ece8e1;
-  background: #171c21;
+  border-color: rgba(242, 131, 22, 0.5);
+  color: #F28316;
 }
 
 .completeTabActive {
-  border-color: rgba(242, 131, 22, 0.45);
-  background: rgba(225, 95, 3, 0.14);
-  color: #F28316;
+  border-color: #F28316;
+  background: #E15F03;
+  color: #14110F;
+}
+
+.completeTabActive:hover {
+  background: #F28316;
+  color: #14110F;
 }
 
 .completeList {
@@ -1375,7 +1390,7 @@
 }
 
 .completeRowWrap {
-  border-bottom: 1px solid #2a3038;
+  border-bottom: 1px solid rgba(215, 215, 215, 0.08);
 }
 
 .completeRowWrap:last-child {
@@ -1388,7 +1403,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px 16px;
+  padding: 12px 18px;
   background: transparent;
   border: 0;
   text-align: left;
@@ -1397,20 +1412,20 @@
 }
 
 .completeTeamBtn:hover {
-  background: rgba(255, 255, 255, 0.025);
+  background: rgba(242, 131, 22, 0.05);
 }
 
 .completeTeamLeft {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   min-width: 0;
 }
 
 .completeTeamName {
   font-size: 13.5px;
   font-weight: 600;
-  color: #ece8e1;
+  color: #D7D7D7;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1419,71 +1434,72 @@
 .completeTeamRight {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 16px;
   flex-shrink: 0;
   font-variant-numeric: tabular-nums;
 }
 
 .completeRosterCount {
   font-size: 12px;
-  font-weight: 600;
-  color: #8a949e;
+  font-weight: 500;
+  color: #B0A8A2;
   white-space: nowrap;
 }
 
 .completeSpend {
-  font-size: 12.5px;
+  font-family: var(--font-display);
+  font-size: 17px;
   font-weight: 700;
-  color: #ece8e1;
+  letter-spacing: 0.02em;
+  color: #D7D7D7;
   white-space: nowrap;
 }
 
 .completePlayersList {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 0 16px 14px 52px;
-  background: #0f1215;
-  border-top: 1px solid #2a3038;
+  gap: 2px;
+  padding: 6px 18px 12px 58px;
+  background: rgba(20, 17, 15, 0.55);
+  border-top: 1px solid rgba(215, 215, 215, 0.08);
 }
 
 .completePlayerItem {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding-top: 10px;
+  gap: 12px;
+  padding: 6px 0;
   font-size: 12.5px;
 }
 
 .completePlayerMain {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 8px;
+  align-items: center;
+  gap: 10px;
   min-width: 0;
 }
 
 .completePlayerIgn {
   font-family: var(--font-display);
-  font-size: 15px;
+  font-size: 17px;
   font-weight: 700;
   letter-spacing: 0.02em;
-  color: #ece8e1;
+  color: #D7D7D7;
 }
 
 .completePlayerMeta {
   font-size: 12px;
-  color: #8a949e;
+  color: #B0A8A2;
 }
 
 .completeTopRow {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 11px 16px;
-  border-bottom: 1px solid #2a3038;
+  gap: 14px;
+  padding: 11px 18px;
+  border-bottom: 1px solid rgba(215, 215, 215, 0.08);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1491,9 +1507,20 @@
   border-bottom: 0;
 }
 
+.completeTopTeam {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #B0A8A2;
+}
+
 .completeRank {
-  width: 26px;
-  font-size: 12px;
+  width: 24px;
+  font-family: var(--font-display);
+  font-size: 16px;
   font-weight: 700;
   color: #F28316;
   flex-shrink: 0;
@@ -1503,15 +1530,21 @@
   padding: 28px 16px;
   text-align: center;
   font-size: 12.5px;
-  color: #8a949e;
+  color: #B0A8A2;
 }
 
 @media (max-width: 639px) {
   .completeHeader {
-    padding: 14px 14px;
+    padding: 0 0 14px 12px;
+  }
+  .completeTopRow {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .completeTopTeam {
+    display: none;
   }
   .completePlayersList {
-    padding: 0 14px 12px 14px;
+    padding: 6px 14px 12px 14px;
   }
 }
 

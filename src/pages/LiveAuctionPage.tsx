@@ -538,28 +538,28 @@ function CompletedAuctionSummary({
     <section className={styles.completeShell} aria-label="Auction complete summary">
       <div className={styles.completeHeader}>
         <div className={styles.completeTitleWrap}>
-          <div className={styles.completeIcon} aria-hidden="true">
-            <Trophy size={18} />
-          </div>
-          <div className="min-w-0">
-            <h1 className={styles.completeTitle}>AUCTION COMPLETE</h1>
-            <p className={styles.completeSub}>
-              {soldPool.length} {soldPool.length === 1 ? 'player' : 'players'} signed across {teams.length}{' '}
-              {teams.length === 1 ? 'team' : 'teams'}.
-            </p>
-          </div>
+          <div className={styles.completeEyebrow}>Final Summary</div>
+          <h1 className={styles.completeTitle}>AUCTION COMPLETE</h1>
         </div>
 
         <div className={styles.completeMeta}>
-          <div className={styles.completeStat}>
-            <span className={styles.completeStatLabel}>TEAMS</span>
-            <span className={styles.completeStatVal}>{teams.length}</span>
-          </div>
-          <div className={styles.completeStat}>
-            <span className={styles.completeStatLabel}>TOP BUY</span>
-            <span className={styles.completeStatVal}>
-              {topBuy ? formatMoney(topBuy.sale_price ?? 0, auction) : '—'}
-            </span>
+          <div className={styles.completeInlineStats}>
+            <div className={styles.completeStat}>
+              <span className={styles.completeStatLabel}>Signed</span>
+              <span className={styles.completeStatVal}>{soldPool.length}</span>
+            </div>
+            <span className={styles.completeStatDivider} aria-hidden="true" />
+            <div className={styles.completeStat}>
+              <span className={styles.completeStatLabel}>Teams</span>
+              <span className={styles.completeStatVal}>{teams.length}</span>
+            </div>
+            <span className={styles.completeStatDivider} aria-hidden="true" />
+            <div className={styles.completeStat}>
+              <span className={styles.completeStatLabel}>Top Buy</span>
+              <span className={styles.completeStatVal}>
+                {topBuy ? formatMoney(topBuy.sale_price ?? 0, auction) : '—'}
+              </span>
+            </div>
           </div>
           <Link to="/results" className={styles.completeLink}>
             <span>View Full Results</span>
@@ -586,7 +586,7 @@ function CompletedAuctionSummary({
             onClick={() => setTab('top')}
             className={cn(styles.completeTabBtn, tab === 'top' && styles.completeTabActive)}
           >
-            Top Expensive ({topSignings.length})
+            Most Expensive ({topSignings.length})
           </button>
         </div>
 
@@ -620,7 +620,7 @@ function CompletedAuctionSummary({
                         <span className={styles.completeSpend}>{formatMoney(totalSpent, auction)}</span>
                         <ChevronDown
                           size={15}
-                          className={cn('text-[#8a949e] transition-transform duration-150', isOpen && 'rotate-180')}
+                          className={cn('text-[#B0A8A2] transition-transform duration-150', isOpen && 'rotate-180')}
                           aria-hidden="true"
                         />
                       </div>
@@ -629,15 +629,23 @@ function CompletedAuctionSummary({
                     {isOpen && (
                       <div className={styles.completePlayersList}>
                         {signed.length === 0 ? (
-                          <div className="pt-2.5 text-xs text-[#8a949e]">No players signed.</div>
+                          <div className="py-2 text-xs text-[#B0A8A2]">No players signed.</div>
                         ) : (
                           signed.map((entry) => (
                             <div key={entry.id} className={styles.completePlayerItem}>
                               <div className={styles.completePlayerMain}>
-                                <span className={styles.completePlayerIgn}>{entry.player.ign}</span>
-                                <span className={styles.completePlayerMeta}>
-                                  {ROLE_LABELS[entry.player.role]} · {entry.player.rank}
-                                </span>
+                                <PlayerAvatar
+                                  name={entry.player.ign}
+                                  photoUrl={entry.player.photo_url}
+                                  size="xs"
+                                  role={entry.player.role}
+                                />
+                                <div className="min-w-0">
+                                  <div className={styles.completePlayerIgn}>{entry.player.ign}</div>
+                                  <div className={styles.completePlayerMeta}>
+                                    {ROLE_LABELS[entry.player.role]} · {entry.player.rank}
+                                  </div>
+                                </div>
                               </div>
                               <span className={styles.completeSpend}>
                                 {formatMoney(entry.sale_price ?? 0, auction)}
@@ -662,12 +670,22 @@ function CompletedAuctionSummary({
                 <div key={entry.id} className={styles.completeTopRow}>
                   <div className="flex min-w-0 items-center gap-3">
                     <span className={styles.completeRank}>#{idx + 1}</span>
+                    <PlayerAvatar
+                      name={entry.player.ign}
+                      photoUrl={entry.player.photo_url}
+                      size="xs"
+                      role={entry.player.role}
+                    />
                     <div className="min-w-0">
                       <div className={styles.completePlayerIgn}>{entry.player.ign}</div>
                       <div className={styles.completePlayerMeta}>
-                        {ROLE_LABELS[entry.player.role]} · {buyer?.name ?? 'Unknown Team'}
+                        {ROLE_LABELS[entry.player.role]} · {entry.player.rank}
                       </div>
                     </div>
+                  </div>
+                  <div className={styles.completeTopTeam}>
+                    <TeamLogo team={buyer} size="xs" />
+                    <span className="truncate">{buyer?.name ?? 'Unknown Team'}</span>
                   </div>
                   <span className={styles.completeSpend}>{formatMoney(entry.sale_price ?? 0, auction)}</span>
                 </div>
