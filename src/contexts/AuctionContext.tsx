@@ -67,18 +67,18 @@ export function AuctionProvider({ service, children }: { service: AppService; ch
       if (isDemoRef.current) return;
       tickCount += 1;
       const isLive = isLiveRef.current;
-      if (!isLive && tickCount % 6 !== 0) return;
+      if (!isLive && tickCount % 2 !== 0) return;
       if (service.mode === 'local') {
         if (isLive) void service.tick();
       } else {
-        // Realtime already pushes instant updates on every bid/lot/team change.
-        // Only poll every 3s for spectators (or 1s when an admin/leader drives tick()).
+        // Realtime Broadcast + postgres_changes push instant updates on every bid/lot/status change.
+        // Fallback poll runs every 2s for spectators (or 1s when an admin/leader drives tick()).
         if (isLive && canTickRef.current) {
           void (async () => {
             try { await service.tick(); } catch { /* ignore transient errors */ }
             await refresh();
           })();
-        } else if (tickCount % 3 === 0) {
+        } else if (tickCount % 2 === 0) {
           void refresh();
         }
       }

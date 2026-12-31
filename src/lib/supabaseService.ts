@@ -33,6 +33,8 @@ export class SupabaseService implements AppService {
   private demoChannel: RealtimeChannel | null = null;
   private demoBc: BroadcastChannel | null = null;
   private demoChannelReady = false;
+  private liveSyncChannel: RealtimeChannel | null = null;
+  private liveSyncReady = false;
   private remoteDemoState: PublicState | null = null;
   private remoteDemoLastSeen = 0;
   private remoteDemoSessionId = '';
@@ -46,6 +48,7 @@ export class SupabaseService implements AppService {
       this.listeners.forEach((fn) => fn());
     });
     this.initDemoChannel();
+    this.initLiveSyncChannel();
     this.client.auth.onAuthStateChange(() => {
       this.cachedViewer = { loaded: false, value: null };
       this.viewerPromise = null;
@@ -512,9 +515,37 @@ export class SupabaseService implements AppService {
     };
   }
 
+  private initLiveSyncChannel() {
+    const channel = this.client.channel('vca-live-sync', {
+      config: { broadcast: { self: false, ack: false } },
+    });
+    channel
+      .on('broadcast', { event: 'sync' }, () => {
+        if (this.demoSandbox.isRunning() || this.remoteDemoState !== null) return;
+        this.listeners.forEach((fn) => fn());
+      })
+      .subscribe((status) => {
+        this.liveSyncReady = status === 'SUBSCRIBED';
+      });
+    this.liveSyncChannel = channel;
+  }
+
+  private broadcastLiveSync() {
+    if (this.liveSyncReady && this.liveSyncChannel) {
+      void this.liveSyncChannel.send({
+        type: 'broadcast',
+        event: 'sync',
+        payload: { ts: Date.now() },
+      });
+    }
+  }
+
   private async rpc<T = void>(fn: string, args: Record<string, unknown>): Promise<T> {
     const { data, error } = await this.client.rpc(fn, args);
     if (error) throw new Error(error.message);
+    if (fn !== 'get_server_time' && fn !== 'process_clock' && fn !== 'admin_list_player_contacts') {
+      this.broadcastLiveSync();
+    }
     return data as T;
   }
 
