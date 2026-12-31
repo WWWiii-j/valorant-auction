@@ -591,8 +591,7 @@ export class SupabaseService implements AppService {
     }
     playerFields.photo_url = validateImageUrl(playerFields.photo_url, 'Player photo URL');
     const payload = { ...playerFields, stats: { kd: cleanKd } };
-    const { data, error } = await this.client.from('players').upsert(payload).select('id').single();
-    if (error) throw new Error(error.message);
+    const playerId = await this.rpc<string>('admin_save_player', { p_input: payload });
     if (auction_player_id) {
       const patch: { base_price?: number; lot_order?: number } = {};
       if (base_price != null) patch.base_price = base_price;
@@ -600,8 +599,8 @@ export class SupabaseService implements AppService {
       if (Object.keys(patch).length > 0) {
         await this.updatePoolEntry(auction_player_id, patch);
       }
-    } else if (!input.id && data) {
-      await this.addPlayerToAuction(data.id, base_price ?? 50);
+    } else if (!input.id && playerId) {
+      await this.addPlayerToAuction(playerId, base_price ?? 50);
     }
   }
   async deletePlayer(playerId: string) {

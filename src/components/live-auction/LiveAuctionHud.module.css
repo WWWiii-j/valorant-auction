@@ -661,6 +661,28 @@
   color: var(--la-text-muted);
 }
 
+@keyframes reticle-orbit-cw {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes reticle-orbit-ccw {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(-360deg); }
+}
+
+.reticleOrbitCw {
+  transform-origin: 230px 230px;
+  animation: reticle-orbit-cw 34s linear infinite;
+  will-change: transform;
+}
+
+.reticleOrbitCcw {
+  transform-origin: 230px 230px;
+  animation: reticle-orbit-ccw 52s linear infinite;
+  will-change: transform;
+}
+
 .orbCanvas {
   position: relative;
   z-index: 2;

@@ -332,7 +332,6 @@ function OrbReticleStage({
           </g>
 
           <circle cx="230" cy="230" r="158" stroke="rgba(215,215,215,0.16)" strokeWidth="1" />
-          <circle cx="230" cy="230" r="144" stroke="rgba(215,215,215,0.12)" strokeWidth="1" strokeDasharray="2 8" />
 
           {/* Single live countdown progress arc */}
           <circle
@@ -348,7 +347,7 @@ function OrbReticleStage({
             transform="rotate(-90 230 230)"
           />
 
-          <g strokeWidth="2.2" strokeLinecap="round">
+          <g className={styles.reticleOrbitCw} strokeWidth="2.2" strokeLinecap="round">
             <path d="M254 62 A170 170 0 0 1 356 122" stroke="#F28316" opacity="0.88" />
             <path d="M206 398 A170 170 0 0 1 104 338" stroke="#F28316" opacity="0.82" />
             <path d="M372 184 A150 150 0 0 1 372 276" stroke="#F28316" strokeWidth="1.4" opacity="0.55" />
@@ -377,7 +376,10 @@ function OrbReticleStage({
             <line x1="344" y1="344" x2="332" y2="332" />
           </g>
 
-          <ReticleTicksLayer />
+          <g className={styles.reticleOrbitCcw}>
+            <circle cx="230" cy="230" r="144" stroke="rgba(215,215,215,0.12)" strokeWidth="1" strokeDasharray="2 8" />
+            <ReticleTicksLayer />
+          </g>
 
           <g stroke="rgba(255,255,255,0.28)" strokeWidth="1">
             <path d="M168 188h8m-4-4v8" />
