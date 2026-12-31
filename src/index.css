@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Barlow", "Segoe UI", Roboto, Helvetica, Arial, ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Teko", "Arial Narrow", "Roboto Condensed", Impact, ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter", "Segoe UI", Roboto, Helvetica, Arial, ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Barlow Condensed", "Arial Narrow", "Roboto Condensed", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", "Cascadia Code", Consolas, ui-monospace, monospace;
   --font-pixel: var(--font-display);
   --color-ink: #14110F;
@@ -125,7 +125,7 @@ html.tactical-cursor-active [contenteditable="true"] {
 ::-webkit-scrollbar-thumb:hover { background: rgba(242, 131, 22, 0.45); background-clip: padding-box; border: 2px solid transparent; }
 
 @layer utilities {
-  .font-pixel { font-family: var(--font-display); font-weight: 600; }
+  .font-pixel { font-family: var(--font-display); font-weight: 700; letter-spacing: 0.02em; }
   .no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
   .no-scrollbar::-webkit-scrollbar { display: none; }
   .tabular-nums { font-variant-numeric: tabular-nums; }

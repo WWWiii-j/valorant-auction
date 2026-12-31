@@ -20,7 +20,7 @@
   overflow-x: clip;
   background-color: #14110F;
   color: #D7D7D7;
-  font-family: "Bahnschrift", "DIN Alternate", "Segoe UI", system-ui, -apple-system, sans-serif;
+  font-family: var(--font-sans);
 }
 
 .stage {
@@ -71,20 +71,21 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.2em;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: #ff4655;
 }
 
 .headerTitle {
   margin-top: 4px;
-  font-size: clamp(26px, 3vw, 38px);
+  font-family: var(--font-display);
+  font-size: clamp(30px, 3.4vw, 44px);
   font-weight: 800;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.03em;
   text-transform: uppercase;
-  line-height: 1.06;
+  line-height: 1.04;
   color: #D7D7D7;
 }
 
@@ -104,14 +105,16 @@
 .countChip {
   display: inline-flex;
   align-items: center;
-  padding: 6px 11px;
+  min-height: 36px;
+  padding: 0 14px;
+  white-space: nowrap;
   border-radius: 3px;
   border: 1px solid #38312D;
   background: #26211F;
   color: #C2BAB4;
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.12em;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   font-variant-numeric: tabular-nums;
 }
@@ -195,9 +198,9 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  font-size: 10.5px;
-  font-weight: 800;
-  letter-spacing: 0.14em;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: #C2BAB4;
 }

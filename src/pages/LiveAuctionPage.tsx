@@ -9,7 +9,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
 import { useCountdown } from '../components/Countdown';
 import { PlayerAvatar, TeamLogo } from '../components/Brand';
-import { EmptyState, LoadingBlock, StatusPill, TrackerButton } from '../components/common';
+import { EmptyState, LoadingBlock, TrackerButton } from '../components/common';
 import { TabularNumber } from '../components/TabularNumber';
 import { AuctionCoreOrb } from '../components/live-auction/AuctionCoreOrb';
 import styles from '../components/live-auction/LiveAuctionHud.module.css';
@@ -61,8 +61,8 @@ function HudCard({
     <aside className={cn(styles.cardWrap, className)} aria-label={heading}>
       <div className={styles.cardTab} aria-hidden="true" />
       <svg className={styles.cardCornerAccent} viewBox="0 0 44 22" fill="none" aria-hidden="true">
-        <path d="M2 20H26L42 4" stroke="#22d3ee" strokeWidth="2.5" />
-        <path d="M24 22H28L44 6V2L24 22Z" fill="#22d3ee" opacity="0.28" />
+        <path d="M2 20H26L42 4" stroke="#F28316" strokeWidth="2.5" />
+        <path d="M24 22H28L44 6V2L24 22Z" fill="#F28316" opacity="0.28" />
       </svg>
       <div className={cn(styles.cardFrame, urgent && styles.cardFrameUrgent)}>
         <div className={styles.cardInner}>
@@ -85,22 +85,22 @@ function TacticalBackdrop() {
         <svg className={styles.backdropDeco} viewBox="0 0 1440 810" preserveAspectRatio="xMidYMid slice">
           <defs>
             <linearGradient id="la-diag-red" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="#ff4655" stopOpacity="0.28" />
-              <stop offset="100%" stopColor="#ff4655" stopOpacity="0" />
+              <stop offset="0%" stopColor="#E15F03" stopOpacity="0.28" />
+              <stop offset="100%" stopColor="#E15F03" stopOpacity="0" />
             </linearGradient>
             <linearGradient id="la-diag-cyan" x1="0" y1="1" x2="1" y2="0">
-              <stop offset="0%" stopColor="#22d3ee" stopOpacity="0.24" />
-              <stop offset="100%" stopColor="#22d3ee" stopOpacity="0" />
+              <stop offset="0%" stopColor="#F28316" stopOpacity="0.24" />
+              <stop offset="100%" stopColor="#F28316" stopOpacity="0" />
             </linearGradient>
           </defs>
-          <path d="M90 790 L230 650 L360 650 L440 570" fill="none" stroke="rgba(148,175,204,0.12)" strokeWidth="1" />
-          <path d="M1350 790 L1210 650 L1080 650 L1000 570" fill="none" stroke="rgba(148,175,204,0.12)" strokeWidth="1" />
-          <path d="M110 210 L260 210 L315 265" fill="none" stroke="rgba(148,175,204,0.09)" strokeWidth="1" />
-          <path d="M1330 210 L1180 210 L1125 265" fill="none" stroke="rgba(148,175,204,0.09)" strokeWidth="1" />
-          <circle cx="440" cy="570" r="2.5" fill="rgba(148,175,204,0.22)" />
-          <circle cx="1000" cy="570" r="2.5" fill="rgba(148,175,204,0.22)" />
-          <circle cx="315" cy="265" r="2" fill="rgba(34,211,238,0.28)" />
-          <circle cx="1125" cy="265" r="2" fill="rgba(34,211,238,0.28)" />
+          <path d="M90 790 L230 650 L360 650 L440 570" fill="none" stroke="rgba(215, 215, 215,0.12)" strokeWidth="1" />
+          <path d="M1350 790 L1210 650 L1080 650 L1000 570" fill="none" stroke="rgba(215, 215, 215,0.12)" strokeWidth="1" />
+          <path d="M110 210 L260 210 L315 265" fill="none" stroke="rgba(215, 215, 215,0.09)" strokeWidth="1" />
+          <path d="M1330 210 L1180 210 L1125 265" fill="none" stroke="rgba(215, 215, 215,0.09)" strokeWidth="1" />
+          <circle cx="440" cy="570" r="2.5" fill="rgba(215, 215, 215,0.22)" />
+          <circle cx="1000" cy="570" r="2.5" fill="rgba(215, 215, 215,0.22)" />
+          <circle cx="315" cy="265" r="2" fill="rgba(242, 131, 22,0.28)" />
+          <circle cx="1125" cy="265" r="2" fill="rgba(242, 131, 22,0.28)" />
           <line x1="20" y1="680" x2="120" y2="780" stroke="url(#la-diag-red)" strokeWidth="1.2" />
           <line x1="1420" y1="680" x2="1320" y2="780" stroke="url(#la-diag-cyan)" strokeWidth="1.2" />
         </svg>
@@ -130,7 +130,7 @@ const ReticleTicksLayer = memo(function ReticleTicksLayer() {
           y1={t.y1}
           x2={t.x2}
           y2={t.y2}
-          stroke={t.isMajor ? 'rgba(255, 255, 255, 0.52)' : 'rgba(190, 215, 235, 0.34)'}
+          stroke={t.isMajor ? 'rgba(255, 255, 255, 0.52)' : 'rgba(215, 215, 215, 0.34)'}
           strokeWidth={t.isMajor ? '1.3' : '1'}
         />
       ))}
@@ -219,11 +219,11 @@ function OrbReticleStage({
             : 0;
 
   const arcStroke = isSettled
-    ? 'rgba(34, 211, 238, 0.78)'
+    ? 'rgba(242, 131, 22, 0.78)'
     : urgent
-      ? 'rgba(255, 70, 85, 0.92)'
+      ? 'rgba(225, 95, 3, 0.92)'
       : isScouting
-        ? 'rgba(34, 211, 238, 0.72)'
+        ? 'rgba(242, 131, 22, 0.72)'
         : 'rgba(255, 226, 178, 0.56)';
 
   const teleTl = lot ? `LOT ${String(lot.lot_number).padStart(2, '0')}` : 'STANDBY';
@@ -294,15 +294,15 @@ function OrbReticleStage({
         <AuctionCoreOrb pulseKey={pulseKey} pulseStrength={pulseStrength} urgent={urgent} />
 
         <svg className={styles.reticleSvg} viewBox="0 0 460 460" fill="none" aria-hidden="true">
-          <g stroke="#ff4655" strokeWidth="2.2" strokeLinecap="square">
+          <g stroke="#E15F03" strokeWidth="2.2" strokeLinecap="square">
             <path d="M88 106V88H106" />
             <path d="M354 88H372V106" />
             <path d="M88 354V372H106" />
             <path d="M354 372H372V354" />
           </g>
 
-          <circle cx="230" cy="230" r="158" stroke="rgba(180,204,228,0.16)" strokeWidth="1" />
-          <circle cx="230" cy="230" r="144" stroke="rgba(180,204,228,0.12)" strokeWidth="1" strokeDasharray="2 8" />
+          <circle cx="230" cy="230" r="158" stroke="rgba(215,215,215,0.16)" strokeWidth="1" />
+          <circle cx="230" cy="230" r="144" stroke="rgba(215,215,215,0.12)" strokeWidth="1" strokeDasharray="2 8" />
 
           {/* Single live countdown progress arc */}
           <circle
@@ -319,17 +319,17 @@ function OrbReticleStage({
           />
 
           <g strokeWidth="2.2" strokeLinecap="round">
-            <path d="M254 62 A170 170 0 0 1 356 122" stroke="#22d3ee" opacity="0.88" />
-            <path d="M206 398 A170 170 0 0 1 104 338" stroke="#22d3ee" opacity="0.82" />
-            <path d="M372 184 A150 150 0 0 1 372 276" stroke="#22d3ee" strokeWidth="1.4" opacity="0.55" />
-            <path d="M88 184 A150 150 0 0 0 88 276" stroke="#22d3ee" strokeWidth="1.4" opacity="0.55" />
-            <path d="M74 172 A166 166 0 0 1 132 94" stroke="#ff4655" opacity="0.88" />
-            <path d="M386 288 A166 166 0 0 1 328 366" stroke="#ff4655" opacity="0.88" />
-            <path d="M126 368 A172 172 0 0 0 218 402" stroke="#ff4655" strokeWidth="1.3" opacity="0.7" />
-            <path d="M334 92 A172 172 0 0 0 242 58" stroke="#ff4655" strokeWidth="1.3" opacity="0.65" />
+            <path d="M254 62 A170 170 0 0 1 356 122" stroke="#F28316" opacity="0.88" />
+            <path d="M206 398 A170 170 0 0 1 104 338" stroke="#F28316" opacity="0.82" />
+            <path d="M372 184 A150 150 0 0 1 372 276" stroke="#F28316" strokeWidth="1.4" opacity="0.55" />
+            <path d="M88 184 A150 150 0 0 0 88 276" stroke="#F28316" strokeWidth="1.4" opacity="0.55" />
+            <path d="M74 172 A166 166 0 0 1 132 94" stroke="#E15F03" opacity="0.88" />
+            <path d="M386 288 A166 166 0 0 1 328 366" stroke="#E15F03" opacity="0.88" />
+            <path d="M126 368 A172 172 0 0 0 218 402" stroke="#E15F03" strokeWidth="1.3" opacity="0.7" />
+            <path d="M334 92 A172 172 0 0 0 242 58" stroke="#E15F03" strokeWidth="1.3" opacity="0.65" />
           </g>
 
-          <g stroke="#ff4655" strokeWidth="1.6">
+          <g stroke="#E15F03" strokeWidth="1.6">
             <line x1="230" y1="62" x2="230" y2="108" />
             <line x1="224" y1="90" x2="236" y2="90" strokeWidth="1.3" />
             <line x1="230" y1="352" x2="230" y2="398" />
@@ -340,7 +340,7 @@ function OrbReticleStage({
             <line x1="382" y1="216" x2="382" y2="244" strokeWidth="1.3" />
           </g>
 
-          <g stroke="rgba(220,235,248,0.55)" strokeWidth="1.4">
+          <g stroke="rgba(215,215,215,0.55)" strokeWidth="1.4">
             <line x1="116" y1="116" x2="128" y2="128" />
             <line x1="344" y1="116" x2="332" y2="128" />
             <line x1="116" y1="344" x2="128" y2="332" />
@@ -358,24 +358,24 @@ function OrbReticleStage({
 
           <g fontSize="9.5" fontWeight="700" letterSpacing="1.1">
             {/* Top-left */}
-            <rect x="28" y="54" width="96" height="26" rx="2" fill="rgba(7,11,16,0.86)" stroke="rgba(148,175,204,0.26)" strokeWidth="0.75" />
-            <text x="35" y="65.5" fill="#f4f7fb">{teleTl}</text>
-            <text x="35" y="75.5" fontSize="7.2" fill="#22d3ee">{teleSync}</text>
+            <rect x="28" y="54" width="96" height="26" rx="2" fill="rgba(20,17,15,0.86)" stroke="rgba(215, 215, 215,0.26)" strokeWidth="0.75" />
+            <text x="35" y="65.5" fill="#D7D7D7">{teleTl}</text>
+            <text x="35" y="75.5" fontSize="7.2" fill="#F28316">{teleSync}</text>
 
             {/* Top-right */}
-            <rect x="336" y="54" width="96" height="26" rx="2" fill="rgba(7,11,16,0.86)" stroke="rgba(148,175,204,0.26)" strokeWidth="0.75" />
-            <text x="425" y="65.5" textAnchor="end" fill="#f4f7fb">{teleTr}</text>
-            <text x="425" y="75.5" textAnchor="end" fontSize="7.2" fill="#93a3b8">SOLD</text>
+            <rect x="336" y="54" width="96" height="26" rx="2" fill="rgba(20,17,15,0.86)" stroke="rgba(215, 215, 215,0.26)" strokeWidth="0.75" />
+            <text x="425" y="65.5" textAnchor="end" fill="#D7D7D7">{teleTr}</text>
+            <text x="425" y="75.5" textAnchor="end" fontSize="7.2" fill="#B0A8A2">SOLD</text>
 
             {/* Bottom-left */}
-            <rect x="28" y="382" width="96" height="26" rx="2" fill="rgba(7,11,16,0.86)" stroke="rgba(148,175,204,0.26)" strokeWidth="0.75" />
-            <text x="35" y="393.5" fill="#f4f7fb">{teleBl}</text>
-            <text x="35" y="403.5" fontSize="7.2" fill="#ff6b77">{teleBlSub}</text>
+            <rect x="28" y="382" width="96" height="26" rx="2" fill="rgba(20,17,15,0.86)" stroke="rgba(215, 215, 215,0.26)" strokeWidth="0.75" />
+            <text x="35" y="393.5" fill="#D7D7D7">{teleBl}</text>
+            <text x="35" y="403.5" fontSize="7.2" fill="#F28316">{teleBlSub}</text>
 
             {/* Bottom-right */}
-            <rect x="336" y="382" width="96" height="26" rx="2" fill="rgba(7,11,16,0.86)" stroke="rgba(148,175,204,0.26)" strokeWidth="0.75" />
-            <text x="425" y="393.5" textAnchor="end" fill="#f4f7fb">{teleBr}</text>
-            <text x="425" y="403.5" textAnchor="end" fontSize="7.2" fill="#93a3b8">{teleBrSub}</text>
+            <rect x="336" y="382" width="96" height="26" rx="2" fill="rgba(20,17,15,0.86)" stroke="rgba(215, 215, 215,0.26)" strokeWidth="0.75" />
+            <text x="425" y="393.5" textAnchor="end" fill="#D7D7D7">{teleBr}</text>
+            <text x="425" y="403.5" textAnchor="end" fontSize="7.2" fill="#B0A8A2">{teleBrSub}</text>
           </g>
         </svg>
 
@@ -428,7 +428,7 @@ function OrbReticleStage({
                 className={styles.clockFill}
                 style={{
                   width: `${Math.round(progress * 1000) / 10}%`,
-                  backgroundColor: urgent ? '#ff4655' : (isScouting || isSettled) ? '#22d3ee' : '#f4f7fb',
+                  backgroundColor: urgent ? '#E15F03' : (isScouting || isSettled) ? '#F28316' : '#D7D7D7',
                 }}
               />
             </div>
@@ -600,14 +600,30 @@ export default function LiveAuctionPage() {
       <div className={styles.stage}>
         {/* Top status bar */}
         <div className={styles.statusBar}>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <span className={styles.statusBadge}>
-              {auction.status === 'live' ? <span className="live-dot" /> : <Clock size={12} />}
-              {auction.name}
+          <div className={styles.statusTicker}>
+            <span
+              className={cn(
+                styles.statusPill,
+                auction.status === 'live'
+                  ? styles.statusPillLive
+                  : auction.status === 'completed'
+                    ? styles.statusPillCompleted
+                    : styles.statusPillIdle,
+              )}
+            >
+              {auction.status === 'live' && <span className={styles.statusPulseDot} aria-hidden="true" />}
+              <span>
+                {auction.status === 'scheduled'
+                  ? 'UPCOMING'
+                  : auction.status.toUpperCase()}
+              </span>
             </span>
-            <StatusPill status={auction.status} />
-            <span className={styles.countChip}>
-              {soldCount}/{pool.length} Sold
+
+            <span className={styles.statusTitle}>{auction.name}</span>
+
+            <span className={styles.statusCount}>
+              <span className={styles.statusCountNum}>{soldCount}</span>
+              <span className={styles.statusCountRest}> / {pool.length} SOLD</span>
             </span>
           </div>
 
@@ -642,9 +658,9 @@ export default function LiveAuctionPage() {
         </div>
 
         {isDemoMode && (
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded border border-[#22d3ee]/45 bg-[#22d3ee]/[0.08] px-4 py-2.5 text-xs text-[#c7eef5]">
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded border border-[#F28316]/45 bg-[#F28316]/[0.08] px-4 py-2.5 text-xs text-[#D7D7D7]">
             <span>
-              <strong className="uppercase tracking-[0.1em] text-[#67e8f9]">
+              <strong className="uppercase tracking-[0.1em] text-[#F28316]">
                 {isAdminDemo ? 'Demo Sandbox Active' : 'Demo Auction · Viewer Only'}
               </strong>
               {' — '}
@@ -657,14 +673,14 @@ export default function LiveAuctionPage() {
                 <button
                   type="button"
                   onClick={() => { void handlePauseResumeDemo(); }}
-                  className="text-[11px] font-bold uppercase tracking-[0.1em] text-[#67e8f9] underline hover:text-white"
+                  className="text-[11px] font-bold uppercase tracking-[0.1em] text-[#F28316] underline hover:text-white"
                 >
                   {demoPaused ? 'Resume' : 'Pause'}
                 </button>
                 <button
                   type="button"
                   onClick={() => { void handleToggleDemo(); }}
-                  className="text-[11px] font-bold uppercase tracking-[0.1em] text-[#ff9da5] underline hover:text-white"
+                  className="text-[11px] font-bold uppercase tracking-[0.1em] text-[#F28316] underline hover:text-white"
                 >
                   Exit Demo
                 </button>
@@ -780,15 +796,15 @@ export default function LiveAuctionPage() {
                 <div className="mt-4 flex flex-wrap items-center gap-2">
                   <TrackerButton url={livePool.player.tracker_url} />
                   {!isValidTrackerUrl(livePool.player.tracker_url) && (
-                    <span className="text-[11px] text-[#93a3b8]">No Tracker.gg profile linked.</span>
+                    <span className="text-[11px] text-[#B0A8A2]">No Tracker.gg profile linked.</span>
                   )}
                 </div>
                 {livePool.player.bio && (
-                  <p className="mt-3 text-xs leading-relaxed text-[#93a3b8]">{livePool.player.bio}</p>
+                  <p className="mt-3 text-xs leading-relaxed text-[#B0A8A2]">{livePool.player.bio}</p>
                 )}
 
                 {(isScouting || isPausedScouting) && (
-                  <div className="mt-4 rounded border border-[#22d3ee]/35 bg-[#22d3ee]/[0.07] px-3 py-2.5 text-xs text-[#c7eef5]">
+                  <div className="mt-4 rounded border border-[#F28316]/35 bg-[#F28316]/[0.07] px-3 py-2.5 text-xs text-[#D7D7D7]">
                     {isPausedScouting
                       ? 'The scouting clock is paused. Bidding stays closed until it resumes.'
                       : 'Check the player profile now. Bidding opens when the countdown reaches zero.'}
@@ -797,10 +813,10 @@ export default function LiveAuctionPage() {
               </>
             ) : (
               <div className="py-6 text-center">
-                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded border border-[#22d3ee]/35 bg-[#0b1320] text-[#22d3ee]">
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded border border-[#F28316]/35 bg-[#26211F] text-[#F28316]">
                   {auction.status === 'completed' ? <Trophy size={22} /> : <Gavel size={22} />}
                 </div>
-                <div className="mt-4 text-sm font-bold uppercase tracking-wider text-[#f4f7fb]">
+                <div className="mt-4 text-sm font-bold uppercase tracking-wider text-[#D7D7D7]">
                   {auction.status === 'completed'
                     ? 'Auction Complete'
                     : auction.status === 'cancelled'
@@ -809,7 +825,7 @@ export default function LiveAuctionPage() {
                         ? 'Waiting for next lot'
                         : 'We haven\'t started yet'}
                 </div>
-                <p className="mt-2 text-xs leading-relaxed text-[#93a3b8]">
+                <p className="mt-2 text-xs leading-relaxed text-[#B0A8A2]">
                   {auction.status === 'completed'
                     ? 'Check the final squads and big signings, or grab the CSV.'
                     : auction.status === 'live'
@@ -873,10 +889,10 @@ export default function LiveAuctionPage() {
             {/* LEADER READ-ONLY NOTICE DURING DEMO */}
             {isDemoMode && viewer?.role === 'leader' && (
               <div className={styles.deskPanel}>
-                <div className="flex items-center gap-2 text-xs text-[#c7eef5]">
-                  <AlertCircle size={15} className="shrink-0 text-[#22d3ee]" />
+                <div className="flex items-center gap-2 text-xs text-[#D7D7D7]">
+                  <AlertCircle size={15} className="shrink-0 text-[#F28316]" />
                   <span>
-                    <strong className="uppercase tracking-[0.08em] text-[#67e8f9]">Viewer Only</strong>
+                    <strong className="uppercase tracking-[0.08em] text-[#F28316]">Viewer Only</strong>
                     {' — '}Bidding is disabled while the admin runs the demo auction.
                   </span>
                 </div>
@@ -890,9 +906,9 @@ export default function LiveAuctionPage() {
                   <div className="flex items-center gap-3">
                     <TeamLogo team={myTeam} size="md" />
                     <div>
-                      <div className="text-xs font-extrabold uppercase tracking-[0.08em] text-[#f4f7fb]">{myTeam.name} Desk</div>
-                      <div className="text-[11px] text-[#93a3b8]">
-                        Budget <span className="font-bold text-[#f4f7fb]">{formatMoney(myTeam.budget_remaining, auction)}</span>
+                      <div className="text-xs font-extrabold uppercase tracking-[0.08em] text-[#D7D7D7]">{myTeam.name} Desk</div>
+                      <div className="text-[11px] text-[#B0A8A2]">
+                        Budget <span className="font-bold text-[#D7D7D7]">{formatMoney(myTeam.budget_remaining, auction)}</span>
                         {' · '}
                         Squad {mySquad.length}/{effectiveMaxSquad(auction, myTeam)}
                       </div>
@@ -906,8 +922,8 @@ export default function LiveAuctionPage() {
                 </div>
 
                 {leaderBlockReason ? (
-                  <div className="mt-3 flex items-center gap-2 rounded border border-[#22d3ee]/25 bg-[#070b10]/80 px-3 py-2.5 text-xs text-[#c7d5e5]">
-                    <AlertCircle size={14} className="shrink-0 text-[#ff4655]" />
+                  <div className="mt-3 flex items-center gap-2 rounded border border-[#F28316]/25 bg-[#14110F]/80 px-3 py-2.5 text-xs text-[#D7D7D7]">
+                    <AlertCircle size={14} className="shrink-0 text-[#E15F03]" />
                     <span>{leaderBlockReason}</span>
                   </div>
                 ) : (
@@ -961,7 +977,7 @@ export default function LiveAuctionPage() {
             {/* ADMIN INLINE STAGE CONTROLS */}
             {livePool && lot && viewer?.role === 'admin' && !demoRunning && (
               <div className={styles.adminPanel}>
-                <span className="mr-1 text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#ff4655]">
+                <span className="mr-1 text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#E15F03]">
                   Admin controls
                 </span>
                 {isScouting && (
@@ -1013,7 +1029,7 @@ export default function LiveAuctionPage() {
                     <button
                       type="button"
                       disabled={busy || Boolean(lot.leading_bid_id)}
-                      className={cn(styles.hudBtn, '!border-[#ff4655]/50 !text-[#ff9da5]')}
+                      className={cn(styles.hudBtn, '!border-[#E15F03]/50 !text-[#F28316]')}
                       onClick={() => { void runAdminAction('Marked unsold', () => service.adminMarkUnsold(lot.id)); }}
                     >
                       <XCircle size={13} /> Unsold
@@ -1040,7 +1056,7 @@ export default function LiveAuctionPage() {
                     <SkipForward size={13} /> Next lot
                   </button>
                 )}
-                <Link to="/admin" className="ml-auto text-[11px] font-bold text-[#22d3ee] hover:underline">
+                <Link to="/admin" className="ml-auto text-[11px] font-bold text-[#F28316] hover:underline">
                   Full console →
                 </Link>
               </div>
@@ -1048,8 +1064,8 @@ export default function LiveAuctionPage() {
 
             {/* SPECTATOR CTA */}
             {!viewer && (
-              <div className="mt-4 flex w-full flex-wrap items-center justify-between gap-3 rounded border border-[#22d3ee]/25 bg-[#0b1320]/85 px-4 py-3">
-                <div className="text-xs text-[#93a3b8]">
+              <div className="mt-4 flex w-full flex-wrap items-center justify-between gap-3 rounded border border-[#F28316]/25 bg-[#26211F]/85 px-4 py-3">
+                <div className="text-xs text-[#B0A8A2]">
                   You're watching live. Team leaders, sign in to bid.
                 </div>
                 <Link to="/login" state={{ from: '/live' }} className={cn(styles.ctaBtn, '!min-h-9 !px-4 !text-[11px]')}>
@@ -1071,8 +1087,8 @@ export default function LiveAuctionPage() {
           >
             <div className={styles.purseList}>
               {activeTeams.length === 0 ? (
-                <div className="flex items-center gap-2 py-4 text-xs text-[#93a3b8]">
-                  <Wallet size={14} className="text-[#22d3ee]" /> No active teams yet.
+                <div className="flex items-center gap-2 py-4 text-xs text-[#B0A8A2]">
+                  <Wallet size={14} className="text-[#F28316]" /> No active teams yet.
                 </div>
               ) : (
                 activeTeams.map((team) => {
@@ -1138,7 +1154,7 @@ export default function LiveAuctionPage() {
             </div>
             {bids.length === 0 ? (
               <div className={styles.intelEmpty}>
-                <Gavel size={16} className="text-[#22d3ee]/70" />
+                <Gavel size={16} className="text-[#F28316]/70" />
                 <span>No bids on this lot yet.</span>
               </div>
             ) : (
@@ -1158,17 +1174,17 @@ export default function LiveAuctionPage() {
                       <div className="flex min-w-0 items-center gap-2.5">
                         <TeamLogo team={team} size="xs" />
                         <div className="min-w-0">
-                          <div className="truncate text-xs font-bold text-[#f4f7fb]">{team?.name || 'Unknown'}</div>
-                          <div className="truncate text-[10px] text-[#93a3b8]">
+                          <div className="truncate text-xs font-bold text-[#D7D7D7]">{team?.name || 'Unknown'}</div>
+                          <div className="truncate text-[10px] text-[#B0A8A2]">
                             {bid.placed_by_name} · {formatTime(bid.created_at)}
                           </div>
                         </div>
                       </div>
                       <div className="text-right">
-                        <div className="text-xs font-extrabold tabular-nums text-[#f4f7fb]">
+                        <div className="text-xs font-extrabold tabular-nums text-[#D7D7D7]">
                           <TabularNumber value={formatMoney(bid.amount, auction)} />
                         </div>
-                        <div className="text-[9px] font-bold uppercase tracking-wider text-[#22d3ee]">{bid.status}</div>
+                        <div className="text-[9px] font-bold uppercase tracking-wider text-[#F28316]">{bid.status}</div>
                       </div>
                     </div>
                   );
@@ -1183,22 +1199,22 @@ export default function LiveAuctionPage() {
               <Link to="/players" className={styles.cardSub}>Full pool →</Link>
             </div>
             {upcoming.length === 0 ? (
-              <div className="py-6 text-center text-xs text-[#93a3b8]">No one's waiting.</div>
+              <div className="py-6 text-center text-xs text-[#B0A8A2]">No one's waiting.</div>
             ) : (
               <div className="space-y-2">
                 {upcoming.map((entry, idx) => (
                   <div key={entry.id} data-cursor="blade" className={styles.intelRow}>
                     <div className="flex min-w-0 items-center gap-2.5">
-                      <span className="w-5 text-center text-[10px] font-bold tabular-nums text-[#22d3ee]">
+                      <span className="w-5 text-center text-[10px] font-bold tabular-nums text-[#F28316]">
                         <TabularNumber value={idx + 1} />
                       </span>
                       <PlayerAvatar name={entry.player.ign} photoUrl={entry.player.photo_url} size="xs" role={entry.player.role} />
                       <div className="min-w-0">
-                        <div className="truncate text-xs font-bold text-[#f4f7fb]">{entry.player.ign}</div>
-                        <div className="truncate text-[10px] text-[#93a3b8]">{ROLE_LABELS[entry.player.role]} · {entry.player.college}</div>
+                        <div className="truncate text-xs font-bold text-[#D7D7D7]">{entry.player.ign}</div>
+                        <div className="truncate text-[10px] text-[#B0A8A2]">{ROLE_LABELS[entry.player.role]} · {entry.player.college}</div>
                       </div>
                     </div>
-                    <span className="shrink-0 text-[11px] font-bold tabular-nums text-[#f4f7fb]">
+                    <span className="shrink-0 text-[11px] font-bold tabular-nums text-[#D7D7D7]">
                       <TabularNumber value={formatMoney(entry.base_price, auction)} />
                     </span>
                   </div>
@@ -1214,9 +1230,9 @@ export default function LiveAuctionPage() {
             </div>
             <div className="max-h-72 space-y-2.5 overflow-y-auto pr-1" data-lenis-prevent>
               {activity.slice(0, 20).map((evt) => (
-                <div key={evt.id} className="flex items-start justify-between gap-3 border-b border-[#93a3b8]/15 pb-2 text-xs last:border-0 last:pb-0">
+                <div key={evt.id} className="flex items-start justify-between gap-3 border-b border-[#B0A8A2]/15 pb-2 text-xs last:border-0 last:pb-0">
                   <span className="leading-snug text-[#d4dfec]">{evt.message}</span>
-                  <span className="shrink-0 text-[10px] text-[#93a3b8]">{timeAgo(evt.created_at)}</span>
+                  <span className="shrink-0 text-[10px] text-[#B0A8A2]">{timeAgo(evt.created_at)}</span>
                 </div>
               ))}
             </div>
