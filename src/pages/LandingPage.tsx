@@ -817,7 +817,7 @@ const AuctionScene = memo(forwardRef<AuctionSceneHandle, { bids: StoryBid[] }>(f
         style={{ opacity: 0, transform: 'translate3d(0, 54px, 0)' }}
       >
         <div ref={cardRiseRef} className="relative aspect-[3/4] w-full origin-center">
-          <div className="relative flex h-full w-full flex-col overflow-hidden rounded-2xl border border-[#D7D7D7]/15 bg-[linear-gradient(160deg,#26211F,#14110F)] p-[9%] shadow-[0_20px_36px_-18px_rgba(0,0,0,0.9)]">
+          <div className="relative flex h-full w-full flex-col overflow-hidden rounded-2xl border border-[#D7D7D7]/15 bg-[linear-gradient(160deg,#26211F,#14110F)] p-[9%] shadow-[0_20px_36px_-18px_rgba(20,17,15,0.9)]">
             <div className="absolute inset-x-0 top-0 h-[3px] bg-[#E15F03]" />
             <div className="absolute inset-0 opacity-[0.18]" style={{ backgroundImage: 'radial-gradient(rgba(215,215,215,0.6) 0.5px, transparent 0.5px)', backgroundSize: '8px 8px' }} />
             <div className="relative flex items-center justify-end text-[7px] font-pixel uppercase tracking-wider sm:text-[8px] lg:text-[9px]">
@@ -996,7 +996,7 @@ function DesktopStory() {
                         className={cn(
                           'relative overflow-hidden rounded-2xl border p-4 transition-all duration-500 lg:p-5',
                           active
-                            ? 'translate-x-1 border-[#E15F03]/60 bg-[#26211F]/85 opacity-100 shadow-[0_16px_40px_rgba(0,0,0,0.3)]'
+                            ? 'translate-x-1 border-[#E15F03]/60 bg-[#26211F]/85 opacity-100 shadow-[0_16px_40px_rgba(225,95,3,0.14)]'
                             : 'border-[#D7D7D7]/10 bg-transparent opacity-45',
                         )}
                       >

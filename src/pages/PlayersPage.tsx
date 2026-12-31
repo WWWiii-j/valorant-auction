@@ -303,7 +303,7 @@ export default function PlayersPage() {
                           <span className="truncate">{team.short_name}</span>
                         </span>
                       ) : (
-                        <span className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#8a949e]">
+                        <span className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#A69E98]">
                           No tracker
                         </span>
                       )}

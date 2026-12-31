@@ -34,7 +34,7 @@ export function Modal({ open, onClose, title, subtitle, children, footer, size =
         className={cn(
           'relative z-10 flex max-h-[92dvh] w-full flex-col overflow-hidden',
           isHud
-            ? 'rounded-t-md border border-[#22d3ee]/45 bg-[#0a121d] text-[#f4f7fb] shadow-[0_30px_80px_rgba(0,0,0,0.92),0_0_32px_rgba(34,211,238,0.12)] sm:rounded-md'
+            ? 'rounded-t-md border border-[#22d3ee]/45 bg-[#0a121d] text-[#f4f7fb] shadow-[0_30px_80px_rgba(8,24,38,0.85),0_0_32px_rgba(34,211,238,0.16)] sm:rounded-md'
             : 'rounded-t-[1.75rem] border border-[#D7D7D7]/15 bg-[#26211F] shadow-[0_30px_80px_rgba(20,17,15,0.9)] sm:rounded-[1.75rem]',
           widths,
         )}
@@ -147,7 +147,7 @@ export function StatusPill({ status }: { status: string }) {
     bidding: 'border-[#F28316]/45 bg-[#E15F03]/20 text-[#F28316]',
     paused: 'border-[#F28316]/35 bg-[#26211F] text-[#F28316]',
     pending: 'border-[#D7D7D7]/15 bg-[#14110F]/70 text-[#D7D7D7]/75',
-    withdrawn: 'border-[#D7D7D7]/12 bg-[#14110F] text-[#D7D7D7]/45',
+    withdrawn: 'border-[#D7D7D7]/20 bg-[#14110F] text-[#D7D7D7]/65',
     leading: 'border-[#F28316]/45 bg-[#E15F03]/20 text-[#F28316]',
     winning: 'border-[#F28316]/45 bg-[#E15F03]/20 text-[#F28316]',
     outbid: 'border-[#D7D7D7]/15 bg-[#14110F] text-[#D7D7D7]/60',
@@ -169,5 +169,13 @@ export function LoadingBlock({ label = 'Loading…' }: { label?: string }) {
 
 export function InlineError({ message }: { message: string | null }) {
   if (!message) return null;
-  return <div className="rounded-xl border border-[#E15F03]/45 bg-[#E15F03]/15 px-3.5 py-2.5 text-xs leading-relaxed text-[#F28316]">{message}</div>;
+  return (
+    <div role="alert" className="flex items-start gap-2 rounded-xl border border-[#E15F03]/50 bg-[#E15F03]/15 px-3.5 py-2.5 text-xs font-medium leading-relaxed text-[#D7D7D7]">
+      <AlertTriangle size={14} className="mt-0.5 shrink-0 text-[#F28316]" aria-hidden="true" />
+      <span>
+        <strong className="font-extrabold uppercase tracking-wider text-[#F28316]">Error: </strong>
+        {message}
+      </span>
+    </div>
+  );
 }

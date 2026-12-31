@@ -3,6 +3,7 @@
 @theme {
   --font-sans: "Barlow", "Segoe UI", Roboto, Helvetica, Arial, ui-sans-serif, system-ui, sans-serif;
   --font-display: "Teko", "Arial Narrow", "Roboto Condensed", Impact, ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Code", Consolas, ui-monospace, monospace;
   --font-pixel: var(--font-display);
   --color-ink: #14110F;
   --color-surface: #26211F;
@@ -21,19 +22,54 @@
 
 * { box-sizing: border-box; }
 
-html { scroll-behavior: smooth; }
+html { scroll-behavior: smooth; overflow-x: clip; max-width: 100%; }
 html.lenis { scroll-behavior: auto !important; }
+@media (min-width: 1024px) { html { scrollbar-gutter: stable; } }
 
 body {
   margin: 0;
   min-width: 320px;
-  min-height: 100vh;
+  max-width: 100%;
+  min-height: 100dvh;
   background: #14110F;
   color: #D7D7D7;
   font-family: var(--font-sans);
   font-synthesis-weight: none;
   -webkit-font-smoothing: antialiased;
   overflow-x: clip;
+  overflow-anchor: auto;
+}
+
+#root {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+/* Slashed zeros for all code/monospace snippets */
+code, pre, kbd, samp, .font-mono, .slashed-zero {
+  font-family: var(--font-mono);
+  font-variant-numeric: slashed-zero tabular-nums;
+  font-feature-settings: "zero" 1, "tnum" 1;
+}
+
+/* Keep small text crisp and never hairline */
+small {
+  font-weight: 500;
+}
+
+/* Hang opening/closing quotes outside the text edge */
+blockquote, q, .hang-quotes {
+  hanging-punctuation: first allow-end last;
+}
+.hang-quotes {
+  text-indent: -0.45em;
+  padding-left: 0.45em;
+}
+
+/* Preserve visible keyboard focus outlines everywhere */
+:focus-visible {
+  outline: 2px solid #F28316;
+  outline-offset: 3px;
 }
 
 button, a, input, select, textarea { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
@@ -102,9 +138,9 @@ html.tactical-cursor-active [contenteditable="true"] {
   z-index: -10;
   pointer-events: none;
   background:
-    radial-gradient(ellipse 80% 55% at 50% -12%, rgba(242, 131, 22, 0.09), transparent 60%),
-    radial-gradient(ellipse 55% 40% at 88% 12%, rgba(225, 95, 3, 0.12), transparent 65%),
-    linear-gradient(180deg, #14110F, #14110F);
+    radial-gradient(ellipse 85% 60% at 50% -10%, rgba(242, 131, 22, 0.085) 0%, rgba(242, 131, 22, 0.025) 45%, transparent 78%),
+    radial-gradient(ellipse 60% 45% at 88% 12%, rgba(225, 95, 3, 0.1) 0%, rgba(225, 95, 3, 0.03) 42%, transparent 78%),
+    #14110F;
 }
 .page-bg::after {
   content: "";
@@ -137,11 +173,11 @@ html.tactical-cursor-active [contenteditable="true"] {
   color: #D7D7D7;
   padding: 0.65rem 0.85rem;
   font-size: 0.875rem;
-  outline: none;
   transition: border-color 160ms ease, background-color 160ms ease;
 }
-.field::placeholder { color: rgba(215, 215, 215, 0.4); }
+.field::placeholder { color: rgba(215, 215, 215, 0.55); }
 .field:focus { border-color: #F28316; background: rgba(38, 33, 31, 0.9); }
+.field:focus-visible { outline: 2px solid rgba(242, 131, 22, 0.65); outline-offset: 2px; }
 .field:disabled { opacity: 0.55; }
 select.field { appearance: auto; }
 select.field option { background: #26211F; color: #D7D7D7; }
@@ -163,15 +199,16 @@ textarea.field { resize: vertical; min-height: 88px; }
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  transition: transform 150ms ease, background-color 150ms ease;
-  box-shadow: 0 12px 32px rgba(225, 95, 3, 0.22);
+  white-space: nowrap;
+  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1), background-color 150ms ease;
+  box-shadow: 0 12px 32px rgba(225, 95, 3, 0.34);
 }
 .btn-primary::after {
   content: "";
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(110deg, transparent 25%, rgba(255, 255, 255, 0.28) 50%, transparent 75%);
+  background: linear-gradient(110deg, transparent 15%, rgba(255, 255, 255, 0.2) 50%, transparent 85%);
   transform: translateX(-130%);
   transition: transform 480ms cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -196,7 +233,8 @@ textarea.field { resize: vertical; min-height: 88px; }
   font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.05em;
-  transition: background-color 150ms ease, border-color 150ms ease, transform 150ms ease;
+  white-space: nowrap;
+  transition: background-color 150ms ease, border-color 150ms ease, transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 .btn-ghost:hover { background: rgba(38, 33, 31, 0.95); border-color: rgba(242, 131, 22, 0.45); color: #F28316; }
 .btn-ghost:active { transform: scale(0.98); }
@@ -216,7 +254,9 @@ textarea.field { resize: vertical; min-height: 88px; }
   font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.05em;
-  transition: background-color 150ms ease, transform 150ms ease;
+  white-space: nowrap;
+  box-shadow: 0 10px 26px rgba(225, 95, 3, 0.18);
+  transition: background-color 150ms ease, transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 .btn-danger:hover { background: rgba(225, 95, 3, 0.28); color: #D7D7D7; }
 .btn-danger:active { transform: scale(0.98); }
@@ -335,8 +375,7 @@ textarea.field { resize: vertical; min-height: 88px; }
   inset: 0;
   pointer-events: none;
   background:
-    linear-gradient(180deg, transparent 55%, rgba(20, 17, 15, 0.55) 100%),
-    repeating-linear-gradient(135deg, rgba(215, 215, 215, 0.04) 0 1px, transparent 1px 7px);
+    radial-gradient(ellipse 85% 60% at 50% 100%, rgba(20, 17, 15, 0.52) 0%, transparent 72%);
 }
 
 .captain-card .angle-frame { background: rgba(242, 131, 22, 0.58); }
@@ -355,9 +394,9 @@ textarea.field { resize: vertical; min-height: 88px; }
 @keyframes stamp-in { 0% { opacity: 0; transform: scale(1.7) rotate(-22deg); } 65% { opacity: 1; transform: scale(0.94) rotate(-12deg); } 100% { opacity: 0.96; transform: scale(1) rotate(-12deg); } }
 @keyframes float-soft { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
 @keyframes register-pulse {
-  0% { box-shadow: 0 0 0 0 rgba(242, 131, 22, 0.72); }
-  70% { box-shadow: 0 0 0 16px rgba(242, 131, 22, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(242, 131, 22, 0); }
+  0% { transform: scale(1); opacity: 0.9; }
+  70% { transform: scale(1.06); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
 }
 @keyframes bar-shrink { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 @keyframes glow-breathe { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
@@ -650,19 +689,21 @@ textarea.field { resize: vertical; min-height: 88px; }
 
 @keyframes register-pill-halo {
   0% {
-    box-shadow: 0 0 0 0 rgba(242, 131, 22, 0.52);
-    opacity: 1;
+    transform: scale(0.98);
+    opacity: 0.55;
   }
   75% {
-    box-shadow: 0 0 0 12px rgba(242, 131, 22, 0);
+    transform: scale(1.16);
     opacity: 0;
   }
   100% {
-    box-shadow: 0 0 0 0 rgba(242, 131, 22, 0);
+    transform: scale(1.16);
     opacity: 0;
   }
 }
 
 .register-pill-halo {
+  border: 1.5px solid rgba(242, 131, 22, 0.65);
   animation: register-pill-halo 2.2s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  will-change: transform, opacity;
 }

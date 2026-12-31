@@ -111,7 +111,7 @@ export default function ResultsPage() {
           <span className={statusChipClass(auction.status)}>{auction.status}</span>
           <button
             type="button"
-            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-[3px] border border-[#2a3038] bg-[#222830] px-3.5 text-[11px] font-bold uppercase tracking-[0.1em] text-[#ece8e1] transition-colors hover:border-[#ff4655] hover:text-[#ff4655]"
+            className="inline-flex min-h-[36px] items-center gap-1.5 whitespace-nowrap rounded-[3px] border border-[#38312D] bg-[#26211F] px-3.5 text-[11px] font-bold uppercase tracking-[0.1em] text-[#D7D7D7] transition-colors hover:border-[#ff4655] hover:text-[#ff4655]"
             onClick={exportCsv}
           >
             <Download size={14} /> Export CSV
@@ -136,19 +136,19 @@ export default function ResultsPage() {
           <div
             key={item.label}
             className={cn(
-              'rounded-[3px] border border-[#2a3038] bg-[#171c21] px-4 py-4 sm:px-5',
+              'rounded-[3px] border border-[#38312D] bg-[#1E1A18] px-4 py-4 sm:px-5',
               item.sold && 'border-t-2 border-t-[#22c55e]',
               item.accent && 'border-t-2 border-t-[#ff4655]',
             )}
           >
-            <div className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#8a949e]">{item.label}</div>
+            <div className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#A69E98]">{item.label}</div>
             <div className={cn(
               'mt-2 text-2xl font-black tabular-nums leading-none sm:text-[26px]',
-              item.sold ? 'text-[#22c55e]' : 'text-[#ece8e1]',
+              item.sold ? 'text-[#22c55e]' : 'text-[#D7D7D7]',
             )}>
               {item.value}
             </div>
-            <div className="mt-1.5 truncate text-[11px] font-medium text-[#8a949e]">{item.sub}</div>
+            <div className="mt-1.5 truncate text-[11px] font-medium text-[#A69E98]">{item.sub}</div>
           </div>
         ))}
       </div>
@@ -182,12 +182,12 @@ export default function ResultsPage() {
               <p className={pageStyles.emptyText}>Signings show up here, priciest first.</p>
             </div>
           ) : (
-            <div className="overflow-hidden rounded-[3px] border border-[#2a3038] bg-[#171c21]">
-              <div className="flex items-center justify-between border-b border-[#2a3038] bg-[#12161a] px-4 py-2.5 text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#8a949e] sm:px-6">
+            <div className="overflow-hidden rounded-[3px] border border-[#38312D] bg-[#1E1A18]">
+              <div className="flex items-center justify-between border-b border-[#38312D] bg-[#191513] px-4 py-2.5 text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#A69E98] sm:px-6">
                 <span>Leaderboard · Sorted by Fee</span>
                 <span>{stats.sold.length} Signed</span>
               </div>
-              <div className="divide-y divide-[#2a3038]">
+              <div className="divide-y divide-[#38312D]">
                 {stats.sold.map((entry, idx) => {
                   const team = teams.find((t) => t.id === entry.team_id);
                   const rank = parseRank(entry.player.rank);
@@ -199,25 +199,25 @@ export default function ResultsPage() {
                       <span
                         className={cn(
                           'w-7 shrink-0 text-center text-sm font-black tabular-nums',
-                          idx < 3 ? 'text-[#ff4655]' : 'text-[#8a949e]',
+                          idx < 3 ? 'text-[#ff4655]' : 'text-[#A69E98]',
                         )}
                       >
                         {String(idx + 1).padStart(2, '0')}
                       </span>
-                      <div className="h-11 w-10 shrink-0 overflow-hidden rounded-[2px] border border-[#2a3038] bg-[#222830]">
+                      <div className="h-11 w-10 shrink-0 overflow-hidden rounded-[2px] border border-[#38312D] bg-[#26211F]">
                         {entry.player.photo_url ? (
                           <img src={entry.player.photo_url} alt={entry.player.ign} className="h-full w-full object-cover object-top" loading="lazy" />
                         ) : (
-                          <div className="flex h-full w-full items-center justify-center text-xs font-extrabold text-[#ece8e1]">
+                          <div className="flex h-full w-full items-center justify-center text-xs font-extrabold text-[#D7D7D7]">
                             {entry.player.ign.slice(0, 2).toUpperCase()}
                           </div>
                         )}
                       </div>
                       <div className="min-w-0 flex-1">
-                        <div className="truncate text-sm font-extrabold uppercase tracking-[0.03em] text-[#ece8e1]">
+                        <div className="truncate text-sm font-extrabold uppercase tracking-[0.03em] text-[#D7D7D7]">
                           {entry.player.ign}
                         </div>
-                        <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-[#8a949e]">
+                        <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-[#A69E98]">
                           <span className="truncate">{entry.player.full_name}</span>
                           {rank.iconPath && <img src={rank.iconPath} alt="" className="h-3.5 w-3.5 object-contain" loading="lazy" />}
                           <span>{rank.label}</span>
@@ -226,13 +226,13 @@ export default function ResultsPage() {
                       <span className={cn(pageStyles.chip, 'hidden sm:inline-flex')}>{ROLE_LABELS[entry.player.role]}</span>
                       <div className="hidden items-center gap-2 md:flex">
                         <TeamLogo team={team} size="xs" />
-                        <span className="text-xs font-bold text-[#ece8e1]">{team?.name || '—'}</span>
+                        <span className="text-xs font-bold text-[#D7D7D7]">{team?.name || '—'}</span>
                       </div>
                       <div className="shrink-0 text-right">
                         <div className="text-sm font-black tabular-nums text-[#22c55e]">
                           {formatMoney(entry.sale_price, auction)}
                         </div>
-                        <div className="text-[10px] font-semibold text-[#8a949e]">
+                        <div className="text-[10px] font-semibold text-[#A69E98]">
                           Base {formatMoney(entry.base_price, auction)}
                         </div>
                       </div>
@@ -256,21 +256,21 @@ export default function ResultsPage() {
                 <article
                   key={team.id}
                   data-cursor="blade"
-                  className="overflow-hidden rounded-[3px] border border-[#2a3038] bg-[#171c21]"
+                  className="overflow-hidden rounded-[3px] border border-[#38312D] bg-[#1E1A18]"
                 >
-                  <div className="flex items-center justify-between gap-3 border-b border-[#2a3038] bg-[#12161a] px-4 py-3.5">
+                  <div className="flex items-center justify-between gap-3 border-b border-[#38312D] bg-[#191513] px-4 py-3.5">
                     <div className="flex min-w-0 items-center gap-3">
                       <TeamLogo team={team} size="md" />
                       <div className="min-w-0">
-                        <div className="truncate text-sm font-black uppercase tracking-[0.06em] text-[#ece8e1]">{team.name}</div>
-                        <div className="text-[11px] text-[#8a949e]">
+                        <div className="truncate text-sm font-black uppercase tracking-[0.06em] text-[#D7D7D7]">{team.name}</div>
+                        <div className="text-[11px] text-[#A69E98]">
                           {squad.length} drafted · {formatMoney(spent, auction)} spent
                         </div>
                       </div>
                     </div>
                     <div className="shrink-0 text-right">
                       <div className="text-sm font-black tabular-nums text-[#ff4655]">{formatMoney(team.budget_remaining, auction)}</div>
-                      <div className="text-[9.5px] font-bold uppercase tracking-[0.1em] text-[#8a949e]">left</div>
+                      <div className="text-[9.5px] font-bold uppercase tracking-[0.1em] text-[#A69E98]">left</div>
                     </div>
                   </div>
 
@@ -287,10 +287,10 @@ export default function ResultsPage() {
                         className="flex items-center justify-between gap-2 rounded-[2px] border border-[#ff4655]/35 bg-[#ff4655]/10 px-3 py-2 text-xs"
                       >
                         <div className="flex min-w-0 items-center gap-2">
-                          <span className="truncate font-extrabold text-[#ece8e1]">
+                          <span className="truncate font-extrabold text-[#D7D7D7]">
                             {leader.ign || leader.display_name}
                           </span>
-                          <span className="hidden truncate text-[#8a949e] sm:inline">
+                          <span className="hidden truncate text-[#A69E98] sm:inline">
                             {leader.role ? ROLE_LABELS[leader.role] : 'Captain'}
                           </span>
                         </div>
@@ -300,16 +300,16 @@ export default function ResultsPage() {
                       </div>
                     ))}
                     {teamLeaders.length === 0 && squad.length === 0 ? (
-                      <div className="py-4 text-center text-xs text-[#8a949e]">No players drafted yet.</div>
+                      <div className="py-4 text-center text-xs text-[#A69E98]">No players drafted yet.</div>
                     ) : (
                       squad.map((p) => (
                         <div
                           key={p.id}
-                          className="flex items-center justify-between gap-2 rounded-[2px] border border-[#2a3038] bg-[#12161a] px-3 py-2 text-xs"
+                          className="flex items-center justify-between gap-2 rounded-[2px] border border-[#38312D] bg-[#191513] px-3 py-2 text-xs"
                         >
                           <div className="min-w-0 truncate">
-                            <span className="font-bold text-[#ece8e1]">{p.player.ign}</span>{' '}
-                            <span className="text-[#8a949e]">· {ROLE_LABELS[p.player.role]}</span>
+                            <span className="font-bold text-[#D7D7D7]">{p.player.ign}</span>{' '}
+                            <span className="text-[#A69E98]">· {ROLE_LABELS[p.player.role]}</span>
                           </div>
                           <span className="shrink-0 font-bold tabular-nums text-[#22c55e]">
                             {formatMoney(p.sale_price, auction)}
@@ -319,7 +319,7 @@ export default function ResultsPage() {
                     )}
                   </div>
 
-                  <div className="flex items-center justify-between gap-2 border-t border-[#2a3038] bg-[#13171b] px-4 py-2.5 text-[11px]">
+                  <div className="flex items-center justify-between gap-2 border-t border-[#38312D] bg-[#191513] px-4 py-2.5 text-[11px]">
                     {issues.length === 0 ? (
                       <span className="inline-flex items-center gap-1.5 font-semibold text-[#22c55e]">
                         <CheckCircle2 size={12} /> Complete roster
@@ -331,7 +331,7 @@ export default function ResultsPage() {
                     )}
                     <button
                       type="button"
-                      className="inline-flex items-center gap-1 rounded-[2px] border border-[#2a3038] bg-[#222830] px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.08em] text-[#ece8e1] transition-colors hover:border-[#ff4655] hover:text-[#ff4655]"
+                      className="inline-flex items-center gap-1 rounded-[2px] border border-[#38312D] bg-[#26211F] px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.08em] text-[#D7D7D7] transition-colors hover:border-[#ff4655] hover:text-[#ff4655]"
                       onClick={() => {
                         const text = [
                           `${team.name} (${team.short_name}) — ${formatMoney(team.budget_remaining, auction)} left`,
@@ -424,12 +424,12 @@ export default function ResultsPage() {
               <div className={pageStyles.emptyTitle}>No lots recorded yet</div>
             </div>
           ) : (
-            <div className="overflow-hidden rounded-[3px] border border-[#2a3038] bg-[#171c21]">
-              <div className="flex items-center justify-between border-b border-[#2a3038] bg-[#12161a] px-4 py-2.5 text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#8a949e] sm:px-6">
+            <div className="overflow-hidden rounded-[3px] border border-[#38312D] bg-[#1E1A18]">
+              <div className="flex items-center justify-between border-b border-[#38312D] bg-[#191513] px-4 py-2.5 text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#A69E98] sm:px-6">
                 <span>Recent Lots</span>
                 <span>{recentLots.length} Recorded</span>
               </div>
-              <div className="divide-y divide-[#2a3038]">
+              <div className="divide-y divide-[#38312D]">
                 {recentLots.map((lot) => {
                   const player = pool.find((p) => p.player_id === lot.player_id)?.player;
                   const team = lot.sold_to_team_id
@@ -446,22 +446,22 @@ export default function ResultsPage() {
                       <div className="flex items-center gap-3">
                         <span className={pageStyles.cardLot}>LOT {String(lot.lot_number).padStart(2, '0')}</span>
                         <div>
-                          <div className="text-sm font-extrabold uppercase tracking-[0.03em] text-[#ece8e1]">
+                          <div className="text-sm font-extrabold uppercase tracking-[0.03em] text-[#D7D7D7]">
                             {player?.ign || 'Unknown player'}
                           </div>
-                          <div className="text-[11px] text-[#8a949e]">
+                          <div className="text-[11px] text-[#A69E98]">
                             {formatTime(lot.closed_at || lot.starts_at)} · {lot.bid_count} bid{lot.bid_count === 1 ? '' : 's'}
                           </div>
                         </div>
                       </div>
                       <div className="flex items-center gap-3">
                         {team && (
-                          <div className="flex items-center gap-1.5 text-xs font-bold text-[#ece8e1]">
+                          <div className="flex items-center gap-1.5 text-xs font-bold text-[#D7D7D7]">
                             <TeamLogo team={team} size="xs" />
                             <span className="hidden sm:inline">{team.short_name}</span>
                           </div>
                         )}
-                        <span className={cn('text-sm font-black tabular-nums', isSold ? 'text-[#22c55e]' : 'text-[#ece8e1]')}>
+                        <span className={cn('text-sm font-black tabular-nums', isSold ? 'text-[#22c55e]' : 'text-[#D7D7D7]')}>
                           {lot.sold_price != null
                             ? formatMoney(lot.sold_price, auction)
                             : lot.current_bid != null

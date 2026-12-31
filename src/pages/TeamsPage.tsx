@@ -128,7 +128,7 @@ function PlayerCard({
                 onClick={(e) => e.stopPropagation()}
               />
             ) : (
-              <span className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#8a949e]">
+              <span className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#A69E98]">
                 No tracker
               </span>
             )}
@@ -241,7 +241,7 @@ function CaptainCard({ leader, team, onSelect }: { leader: PublicLeader; team: T
                 onClick={(e) => e.stopPropagation()}
               />
             ) : (
-              <span className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#8a949e]">
+              <span className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#A69E98]">
                 No tracker
               </span>
             )}
@@ -387,18 +387,18 @@ export default function TeamsPage() {
       <section aria-labelledby="franchise-picker-heading">
         <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
           <div>
-            <h2 id="franchise-picker-heading" className="text-xs font-extrabold uppercase tracking-[0.16em] text-[#ece8e1]">
+            <h2 id="franchise-picker-heading" className="text-xs font-extrabold uppercase tracking-[0.16em] text-[#D7D7D7]">
               Pick a franchise
             </h2>
-            <p className="mt-1 text-xs text-[#8a949e]">
+            <p className="mt-1 text-xs text-[#A69E98]">
               {totals.activeCount} active team{totals.activeCount === 1 ? '' : 's'} · {totals.totalSigned} signing{totals.totalSigned === 1 ? '' : 's'} ·{' '}
-              <span className="font-bold tabular-nums text-[#ece8e1]">
+              <span className="font-bold tabular-nums text-[#D7D7D7]">
                 <TabularNumber value={formatMoney(totals.totalSpent, auction)} />
               </span>{' '}
               spent
             </p>
           </div>
-          <span className="hidden text-[10px] font-bold uppercase tracking-[0.12em] text-[#8a949e] sm:inline">
+          <span className="hidden text-[10px] font-bold uppercase tracking-[0.12em] text-[#A69E98] sm:inline">
             Click a crest to load its squad
           </span>
         </div>
@@ -465,20 +465,20 @@ export default function TeamsPage() {
                         </span>
                       )}
                     </div>
-                    <p className="mt-2 text-xs text-[#8a949e]">
+                    <p className="mt-2 text-xs text-[#A69E98]">
                       Total Purse:{' '}
-                      <span className="font-bold tabular-nums text-[#ece8e1]">
+                      <span className="font-bold tabular-nums text-[#D7D7D7]">
                         <TabularNumber value={formatMoney(selectedTeam.budget_total, auction)} />
                       </span>
                     </p>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-x-8 gap-y-2 border-t border-[#2a3038] pt-4 sm:flex sm:items-center sm:gap-10 xl:border-0 xl:pt-0">
+                <div className="grid grid-cols-2 gap-x-8 gap-y-2 border-t border-[#38312D] pt-4 sm:flex sm:items-center sm:gap-10 xl:border-0 xl:pt-0">
                   <div>
                     <div className={pageStyles.figLabel}>Spent</div>
-                    <div className="mt-1 flex items-center gap-1.5 text-xl font-extrabold leading-none tabular-nums text-[#ece8e1]">
-                      <Wallet size={15} className="shrink-0 text-[#8a949e]" />
+                    <div className="mt-1 flex items-center gap-1.5 text-xl font-extrabold leading-none tabular-nums text-[#D7D7D7]">
+                      <Wallet size={15} className="shrink-0 text-[#A69E98]" />
                       <TabularNumber value={formatMoney(selectedSpent, auction)} />
                     </div>
                   </div>
@@ -494,7 +494,7 @@ export default function TeamsPage() {
               <div className="mt-5">
                 <div className={pageStyles.purseMeta}>
                   <span>Budget used</span>
-                  <span className="font-bold tabular-nums text-[#ece8e1]">
+                  <span className="font-bold tabular-nums text-[#D7D7D7]">
                     <TabularNumber value={`${Math.round(selectedSpendPct)}%`} />
                   </span>
                 </div>
@@ -512,13 +512,13 @@ export default function TeamsPage() {
                     key={role}
                     className={cn(
                       pageStyles.chip,
-                      selectedCounts[role] > 0 && 'text-[#ece8e1]',
+                      selectedCounts[role] > 0 && 'text-[#D7D7D7]',
                     )}
                   >
                     {ROLE_LABELS[role]} {selectedCounts[role]}
                   </span>
                 ))}
-                <span className="mx-1 hidden h-4 w-px bg-[#2a3038] sm:inline-block" aria-hidden="true" />
+                <span className="mx-1 hidden h-4 w-px bg-[#38312D] sm:inline-block" aria-hidden="true" />
                 {selectedIssues.length === 0 ? (
                   <span className={cn(pageStyles.chip, pageStyles.chipSold)}>
                     <CheckCircle2 size={11} /> Roster requirements met
@@ -541,7 +541,7 @@ export default function TeamsPage() {
                 <div className={pageStyles.sectionEyebrow}>Team roster</div>
                 <h2 id="signed-squad-heading" className={pageStyles.sectionTitle}>
                   {selectedTeam.name}{' '}
-                  <span className="text-[#8a949e]">/ {rosterCount} player{rosterCount === 1 ? '' : 's'}</span>
+                  <span className="text-[#A69E98]">/ {rosterCount} player{rosterCount === 1 ? '' : 's'}</span>
                 </h2>
               </div>
               {rosterCount > 0 && (

@@ -36,6 +36,57 @@ const ResultsPage = lazyWithRetry(() => import('./pages/ResultsPage'));
 const LoginPage = lazyWithRetry(() => import('./pages/LoginPage'));
 const AdminPage = lazyWithRetry(() => import('./pages/AdminPage'));
 
+const ROUTE_META: Record<string, { title: string; description: string }> = {
+  '/': {
+    title: 'GITAM Vizag Valorant Auction | Esports Club VSP',
+    description: "GITAM Vizag's VALORANT player auction, hosted by Esports Club VSP at KRC. Watch teams bid live and track every budget and squad.",
+  },
+  '/live': {
+    title: 'Live Auction | GITAM Vizag Valorant Auction',
+    description: 'Real-time VALORANT player bidding floor, live countdown clock, bid ladder, and team purse tracker.',
+  },
+  '/teams': {
+    title: 'Teams | GITAM Vizag Valorant Auction',
+    description: 'Franchise rosters, remaining purse budgets, team captains, and open squad slots.',
+  },
+  '/players': {
+    title: 'Players | GITAM Vizag Valorant Auction',
+    description: 'Full draft pool of VALORANT players, ranks, roles, K/D stats, and auction status.',
+  },
+  '/results': {
+    title: 'Results | GITAM Vizag Valorant Auction',
+    description: 'Final auction signings, top bids, team spending breakdown, and unsold player summary.',
+  },
+  '/login': {
+    title: 'Sign In | GITAM Vizag Valorant Auction',
+    description: 'Sign in as a team leader or auction administrator for the GITAM Vizag Valorant Auction.',
+  },
+  '/admin': {
+    title: 'Admin Console | GITAM Vizag Valorant Auction',
+    description: 'Manage auction lots, teams, players, team leaders, and live bidding controls.',
+  },
+};
+
+function RouteMeta() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    const meta = ROUTE_META[pathname] ?? {
+      title: 'Page Not Found | GITAM Vizag Valorant Auction',
+      description: 'The requested page could not be found in the GITAM Vizag Valorant Auction portal.',
+    };
+    document.title = meta.title;
+    const setMeta = (selector: string, content: string) => {
+      document.querySelector(selector)?.setAttribute('content', content);
+    };
+    setMeta('meta[name="description"]', meta.description);
+    setMeta('meta[property="og:title"]', meta.title);
+    setMeta('meta[property="og:description"]', meta.description);
+    setMeta('meta[name="twitter:title"]', meta.title);
+    setMeta('meta[name="twitter:description"]', meta.description);
+  }, [pathname]);
+  return null;
+}
+
 function ScrollToTop() {
   const { pathname } = useLocation();
   useEffect(() => {
@@ -114,6 +165,7 @@ export default function App() {
     <MotionConfig reducedMotion="never">
       <CursorProvider>
         <SmoothScroll />
+        <RouteMeta />
         <ScrollToTop />
         <Routes>
           <Route path="/" element={<PublicLayout><LandingPage /></PublicLayout>} />

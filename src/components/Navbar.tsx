@@ -155,7 +155,7 @@ export function Navbar() {
               <button
                 type="button"
                 onClick={() => setOpen((v) => !v)}
-                className="nav-cut-button flex h-11 w-11 items-center justify-center bg-[#26211F] text-[#D7D7D7] transition-colors hover:bg-[#E15F03]/20 hover:text-[#F28316] focus-visible:outline-none"
+                className={cn('nav-cut-button flex h-11 w-11 items-center justify-center bg-[#26211F] text-[#D7D7D7] transition-colors hover:bg-[#E15F03]/20 hover:text-[#F28316]', linkFocus)}
                 aria-label="Toggle menu"
                 aria-expanded={open}
                 aria-controls="mobile-nav-menu"
@@ -204,7 +204,7 @@ export function Navbar() {
                   <span className="nav-cut-frame nav-cut-frame-brand w-full">
                     <Link
                       to={viewer.role === 'admin' ? '/admin' : '/live'}
-                      className="nav-cut-button flex h-11 w-full items-center justify-center gap-2 bg-[#E15F03] px-4 text-[11px] font-extrabold uppercase tracking-[0.07em] text-[#14110F] transition-colors hover:bg-[#F28316] focus-visible:outline-none"
+                      className={cn('nav-cut-button flex h-11 w-full items-center justify-center gap-2 whitespace-nowrap bg-[#E15F03] px-4 text-[11px] font-extrabold uppercase tracking-[0.07em] text-[#14110F] transition-colors hover:bg-[#F28316]', linkFocus)}
                     >
                       {viewer.role === 'admin' ? <LayoutDashboard size={15} /> : <Radio size={15} />}
                       {viewer.role === 'admin' ? 'Admin Console' : 'Leader Desk'}
@@ -215,7 +215,7 @@ export function Navbar() {
                   <button
                     type="button"
                     onClick={() => { void handleSignOut(); }}
-                    className="nav-cut-button flex h-11 w-full items-center justify-center gap-2 bg-[#26211F] px-4 text-[11px] font-bold uppercase tracking-[0.06em] text-[#D7D7D7] transition-colors hover:bg-[#E15F03]/15 hover:text-[#F28316] focus-visible:outline-none"
+                    className={cn('nav-cut-button flex h-11 w-full items-center justify-center gap-2 whitespace-nowrap bg-[#26211F] px-4 text-[11px] font-bold uppercase tracking-[0.06em] text-[#D7D7D7] transition-colors hover:bg-[#E15F03]/15 hover:text-[#F28316]', linkFocus)}
                     aria-label="Sign out"
                   >
                     <LogOut size={15} /> Sign out
@@ -226,7 +226,7 @@ export function Navbar() {
               <span className="nav-cut-frame nav-cut-frame-brand w-full">
                 <Link
                   to="/login"
-                  className="nav-cut-button flex h-11 w-full items-center justify-center gap-2 bg-[#E15F03] px-4 text-[11px] font-extrabold uppercase tracking-[0.08em] text-[#14110F] transition-colors hover:bg-[#F28316] focus-visible:outline-none"
+                  className={cn('nav-cut-button flex h-11 w-full items-center justify-center gap-2 whitespace-nowrap bg-[#E15F03] px-4 text-[11px] font-extrabold uppercase tracking-[0.08em] text-[#14110F] transition-colors hover:bg-[#F28316]', linkFocus)}
                 >
                   <LogIn size={15} /> Sign In
                 </Link>
