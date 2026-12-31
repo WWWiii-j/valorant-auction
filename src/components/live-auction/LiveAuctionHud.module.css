@@ -644,12 +644,60 @@
   color: #F28316;
 }
 
+@keyframes standby-logo-breathe {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(0, -4px, 0) scale(1.045);
+  }
+}
+
+@keyframes standby-glow-breathe {
+  0%, 100% {
+    opacity: 0.48;
+    transform: scale(0.9);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.12);
+  }
+}
+
+.portraitStandbyWrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 68%;
+}
+
+.portraitStandbyGlow {
+  position: absolute;
+  inset: -18%;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(
+    closest-side,
+    rgba(225, 95, 3, 0.42) 0%,
+    rgba(242, 131, 22, 0.2) 42%,
+    rgba(242, 131, 22, 0.04) 72%,
+    transparent 100%
+  );
+  animation: standby-glow-breathe 4.8s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
 .portraitStandbyLogo {
-  width: 64%;
+  position: relative;
+  z-index: 1;
+  width: 100%;
   height: auto;
   object-fit: contain;
-  opacity: 0.92;
   user-select: none;
+  filter: drop-shadow(0 6px 18px rgba(225, 95, 3, 0.28));
+  animation: standby-logo-breathe 4.8s ease-in-out infinite;
+  will-change: transform;
 }
 
 .portraitStandbyText {

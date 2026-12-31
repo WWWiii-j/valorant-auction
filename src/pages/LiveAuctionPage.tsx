@@ -314,12 +314,15 @@ function OrbReticleStage({
             )
           ) : (
             <>
-              <img
-                src="/esports-club-logo.png"
-                alt="Esports Club VSP"
-                className={styles.portraitStandbyLogo}
-                draggable={false}
-              />
+              <div className={styles.portraitStandbyWrap}>
+                <span className={styles.portraitStandbyGlow} aria-hidden="true" />
+                <img
+                  src="/esports-club-logo.png"
+                  alt="Esports Club VSP"
+                  className={styles.portraitStandbyLogo}
+                  draggable={false}
+                />
+              </div>
               <span className={styles.portraitStandbyText}>Waiting for lot</span>
             </>
           )}
