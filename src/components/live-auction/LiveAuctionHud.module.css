@@ -638,11 +638,25 @@
   color: #D7D7D7;
 }
 
-.portraitFallbackRole {
+.portraitFallbackIgn {
   margin-top: 6px;
+  max-width: 82%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-display);
+  font-size: clamp(16px, 2vw, 20px);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #D7D7D7;
+}
+
+.portraitFallbackRole {
+  margin-top: 2px;
   font-size: 10px;
   font-weight: 600;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: #F28316;
 }
@@ -887,12 +901,12 @@
 .heroTitle {
   margin-top: 4px;
   font-family: var(--font-display);
-  font-size: clamp(28px, 3vw, 42px);
-  font-weight: 800;
+  font-size: clamp(26px, 2.8vw, 38px);
+  font-weight: 700;
   letter-spacing: 0.03em;
   text-transform: uppercase;
-  color: #ffffff;
-  line-height: 1.04;
+  color: #D7D7D7;
+  line-height: 1.05;
   text-shadow: 0 2px 18px rgba(20, 17, 15, 0.65);
 }
 
@@ -952,12 +966,12 @@
 
 .clockValue {
   font-family: var(--font-display);
-  font-size: clamp(32px, 4vw, 44px);
-  font-weight: 800;
+  font-size: clamp(30px, 3.6vw, 40px);
+  font-weight: 700;
   line-height: 1;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.02em;
   font-variant-numeric: tabular-nums;
-  color: #ffffff;
+  color: #D7D7D7;
 }
 
 .clockTrack {

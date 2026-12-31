@@ -76,6 +76,31 @@ function HudCard({
   );
 }
 
+const LA_TRACE_FWD = [
+  'M90 790 L230 650 L360 650 L440 570',
+  'M110 210 L260 210 L315 265',
+  'M20 680 L120 780',
+  'M-40 460 C240 330, 520 510, 820 390 C1080 290, 1260 400, 1480 330',
+];
+
+const LA_TRACE_REV = [
+  'M1350 790 L1210 650 L1080 650 L1000 570',
+  'M1330 210 L1180 210 L1125 265',
+  'M1420 680 L1320 780',
+  'M-40 560 C280 430, 560 610, 880 480 C1140 375, 1300 475, 1480 410',
+];
+
+function makeLiveMaskUrl(paths: string[]): string {
+  const strokes = paths
+    .map((d) => `<path d='${d}' fill='none' stroke='white' stroke-width='2' stroke-linecap='round'/>`)
+    .join('');
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 810' preserveAspectRatio='xMidYMid slice'>${strokes}</svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+}
+
+const LA_MASK_FWD = makeLiveMaskUrl(LA_TRACE_FWD);
+const LA_MASK_REV = makeLiveMaskUrl(LA_TRACE_REV);
+
 function TacticalBackdrop() {
   return (
     <div className={styles.backdropSticky} aria-hidden="true">
@@ -96,6 +121,8 @@ function TacticalBackdrop() {
           <path d="M1350 790 L1210 650 L1080 650 L1000 570" fill="none" stroke="rgba(215, 215, 215,0.12)" strokeWidth="1" />
           <path d="M110 210 L260 210 L315 265" fill="none" stroke="rgba(215, 215, 215,0.09)" strokeWidth="1" />
           <path d="M1330 210 L1180 210 L1125 265" fill="none" stroke="rgba(215, 215, 215,0.09)" strokeWidth="1" />
+          <path d="M-40 460 C240 330, 520 510, 820 390 C1080 290, 1260 400, 1480 330" fill="none" stroke="rgba(242, 131, 22, 0.1)" strokeWidth="1.1" />
+          <path d="M-40 560 C280 430, 560 610, 880 480 C1140 375, 1300 475, 1480 410" fill="none" stroke="rgba(225, 95, 3, 0.09)" strokeWidth="1.1" />
           <circle cx="440" cy="570" r="2.5" fill="rgba(215, 215, 215,0.22)" />
           <circle cx="1000" cy="570" r="2.5" fill="rgba(215, 215, 215,0.22)" />
           <circle cx="315" cy="265" r="2" fill="rgba(242, 131, 22,0.28)" />
@@ -103,6 +130,18 @@ function TacticalBackdrop() {
           <line x1="20" y1="680" x2="120" y2="780" stroke="url(#la-diag-red)" strokeWidth="1.2" />
           <line x1="1420" y1="680" x2="1320" y2="780" stroke="url(#la-diag-cyan)" strokeWidth="1.2" />
         </svg>
+        <div
+          className="contour-mask-layer absolute inset-0 opacity-95"
+          style={{ WebkitMaskImage: LA_MASK_FWD, maskImage: LA_MASK_FWD }}
+        >
+          <span className="contour-wave-bar-fwd" />
+        </div>
+        <div
+          className="contour-mask-layer absolute inset-0 opacity-90"
+          style={{ WebkitMaskImage: LA_MASK_REV, maskImage: LA_MASK_REV }}
+        >
+          <span className="contour-wave-bar-rev" />
+        </div>
         <div className={styles.backdropFadeBottom} />
       </div>
       <div className={styles.brackets}>
@@ -309,6 +348,7 @@ function OrbReticleStage({
             ) : (
               <>
                 <span className={styles.portraitInitials}>{initials(player.ign)}</span>
+                <span className={styles.portraitFallbackIgn}>{player.ign}</span>
                 <span className={styles.portraitFallbackRole}>{ROLE_LABELS[player.role]}</span>
               </>
             )
