@@ -759,13 +759,21 @@ export class SupabaseService implements AppService {
   }
   async updatePoolEntry(auctionPlayerId: string, patch: { base_price?: number; lot_order?: number; pool_status?: PoolStatus }) {
     if (patch.pool_status !== undefined) {
-      throw new Error('pool_status cannot be updated directly; use auction state RPCs.');
+      if (patch.pool_status === 'withdrawn') {
+        await this.rpc('admin_set_pool_withdrawn', { p_auction_player_id: auctionPlayerId, p_withdrawn: true });
+      } else if (patch.pool_status === 'pending') {
+        await this.rpc('admin_set_pool_withdrawn', { p_auction_player_id: auctionPlayerId, p_withdrawn: false });
+      } else {
+        throw new Error('pool_status cannot be updated directly; use auction state RPCs.');
+      }
     }
-    await this.rpc('admin_update_pool_entry', {
-      p_auction_player_id: auctionPlayerId,
-      p_base_price: patch.base_price ?? null,
-      p_lot_order: patch.lot_order ?? null,
-    });
+    if (patch.base_price !== undefined || patch.lot_order !== undefined) {
+      await this.rpc('admin_update_pool_entry', {
+        p_auction_player_id: auctionPlayerId,
+        p_base_price: patch.base_price ?? null,
+        p_lot_order: patch.lot_order ?? null,
+      });
+    }
   }
   async randomizeQueue() { await this.rpc('randomize_queue', {}); }
   async importPlayers(rows: ImportPlayerRow[]): Promise<number> {
