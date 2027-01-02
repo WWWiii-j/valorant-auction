@@ -1397,7 +1397,7 @@ export default function LandingPage() {
       <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-[#D7D7D7]/10 bg-[#26211F]/55 lg:grid-cols-4">
           {[
-            { icon: Mail, label: 'Eligibility', text: 'GITAM', sub: 'Student mail only' },
+            { icon: Mail, label: 'Eligibility', text: 'GITAM', sub: 'GITAM students only' },
             { icon: Users, label: 'Squad format', text: `${minSquad}–${maxSquad}`, sub: 'Players per team' },
             { icon: MapPin, label: 'Venue', text: venueShort, sub: 'Live auction desk' },
             { icon: ShieldCheck, label: 'Transparency', num: 100, suffix: '%', sub: 'Every bid logged' },
