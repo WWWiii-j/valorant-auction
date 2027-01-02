@@ -5,7 +5,7 @@ import { useAuction } from '../contexts/AuctionContext';
 import { TeamLogo } from '../components/Brand';
 import { LoadingBlock } from '../components/common';
 import { TabularNumber } from '../components/TabularNumber';
-import { BroadcastAvatar, HudCard, HudPageShell } from '../components/hud/TacticalHud';
+import { HudCard, HudPageShell, TradingCardPortrait, ValorantRoleBadge } from '../components/hud/TacticalHud';
 import { BroadcastTrackerLink, CaptainDetailModal, PlayerDetailModal } from '../components/hud/PlayerDetailModal';
 import pageStyles from '../components/hud/HudPages.module.css';
 import { ROLE_LABELS, ROLE_ORDER, type Auction, type AuctionPlayerView, type PublicLeader, type Team } from '../types';
@@ -60,64 +60,55 @@ function PlayerCard({
           </div>
         </div>
 
-        <div className={pageStyles.cardBody}>
-          <span className={pageStyles.cardWatermark} aria-hidden="true">{lotNum}</span>
-
-          <div className={pageStyles.heroRow}>
-            <BroadcastAvatar
-              name={displayIgn(entry.player.ign)}
-              photoUrl={photoUrl ?? entry.player.photo_url}
-            />
+        <div className={pageStyles.tradingBody}>
+          <div className={pageStyles.tradingInfo}>
             <div className={pageStyles.heroIdentity}>
               <div className={pageStyles.cardRealName}>{entry.player.full_name}</div>
               <div className={pageStyles.cardIgn}>{displayIgn(entry.player.ign)}</div>
-              <div className={pageStyles.heroRoleLine}>
-                <span className={pageStyles.chip}>
-                  {ROLE_LABELS[entry.player.role]}
-                  {secondary && secondary !== entry.player.role ? ` / ${ROLE_LABELS[secondary]}` : ''}
+            </div>
+
+            <div className={pageStyles.tradingMetaStack}>
+              <div className={pageStyles.tradingStatRow}>
+                <span className={pageStyles.tradingStatLabel}>Rank</span>
+                <span className={cn(pageStyles.statValue, 'inline-flex items-center gap-1.5 min-w-0')}>
+                  {rankMeta.iconPath && !iconFailed && (
+                    <img
+                      src={rankMeta.iconPath}
+                      alt=""
+                      loading="lazy"
+                      decoding="async"
+                      onError={() => setIconFailed(true)}
+                      className="h-6 w-6 shrink-0 object-contain"
+                    />
+                  )}
+                  <span className="truncate">{rankMeta.label}</span>
                 </span>
               </div>
+              <div className={pageStyles.tradingStatRow}>
+                <span className={pageStyles.tradingStatLabel}>Roles</span>
+                <div className="flex items-center gap-1.5">
+                  <ValorantRoleBadge role={entry.player.role} />
+                  {secondary && secondary !== entry.player.role && (
+                    <ValorantRoleBadge role={secondary} />
+                  )}
+                </div>
+              </div>
             </div>
-          </div>
 
-          {entry.player.main_agents && entry.player.main_agents.length > 0 && (
-            <div className="relative z-[1] mb-3.5 flex flex-wrap gap-1.5">
-              {entry.player.main_agents.slice(0, 3).map((agent) => (
-                <span key={agent} className={pageStyles.chip}>{agent}</span>
-              ))}
-            </div>
-          )}
-
-          <div className={pageStyles.statStrip}>
-            <div className={pageStyles.statCell}>
-              <span className={pageStyles.statLabel}>Rank</span>
-              <span className={cn(pageStyles.statValue, 'inline-flex items-center gap-1.5')}>
-                {rankMeta.iconPath && !iconFailed && (
-                  <img
-                    src={rankMeta.iconPath}
-                    alt=""
-                    loading="lazy"
-                    decoding="async"
-                    onError={() => setIconFailed(true)}
-                    className="h-4 w-4 shrink-0 object-contain"
-                  />
-                )}
-                <span className="truncate">{rankMeta.label}</span>
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-t border-[#38312D] pt-2.5">
+              <span className="text-[11px] font-semibold text-[#A69E98]">
+                K/D <span className="text-[#D7D7D7]">{entry.player.kd != null ? entry.player.kd.toFixed(2) : '—'}</span>
               </span>
-            </div>
-            <div className={pageStyles.statCell}>
-              <span className={pageStyles.statLabel}>K/D</span>
-              <span className={pageStyles.statValue}>
-                {entry.player.kd != null ? entry.player.kd.toFixed(2) : '—'}
-              </span>
-            </div>
-            <div className={cn(pageStyles.statCell, pageStyles.statCellRight)}>
-              <span className={pageStyles.statLabel}>Paid</span>
               <span className={cn(pageStyles.statValue, pageStyles.statValueLg, captain ? pageStyles.statValueAccent : pageStyles.statValueSold)}>
                 <TabularNumber value={formatMoney(entry.sale_price, auction)} />
               </span>
             </div>
           </div>
+
+          <TradingCardPortrait
+            name={displayIgn(entry.player.ign)}
+            photoUrl={photoUrl ?? entry.player.photo_url}
+          />
         </div>
 
         <div className={pageStyles.cardFooter}>
@@ -172,65 +163,61 @@ function CaptainCard({ leader, team, onSelect }: { leader: PublicLeader; team: T
           </div>
         </div>
 
-        <div className={pageStyles.cardBody}>
-          <span className={pageStyles.cardWatermark} aria-hidden="true">C</span>
-
-          <div className={pageStyles.heroRow}>
-            <BroadcastAvatar
-              name={displayIgn(leader.ign) || leader.display_name}
-              photoUrl={leader.photo_url}
-            />
+        <div className={pageStyles.tradingBody}>
+          <div className={pageStyles.tradingInfo}>
             <div className={pageStyles.heroIdentity}>
               <div className={pageStyles.cardRealName}>{leader.display_name}</div>
               <div className={pageStyles.cardIgn}>{displayIgn(leader.ign) || leader.display_name}</div>
-              <div className={pageStyles.heroRoleLine}>
-                <span className={pageStyles.chip}>
-                  {leader.role
-                    ? `${ROLE_LABELS[leader.role]}${leader.secondary_role && leader.secondary_role !== leader.role ? ` / ${ROLE_LABELS[leader.secondary_role]}` : ''}`
-                    : 'Franchise Lead'}
+            </div>
+
+            <div className={pageStyles.tradingMetaStack}>
+              <div className={pageStyles.tradingStatRow}>
+                <span className={pageStyles.tradingStatLabel}>Rank</span>
+                <span className={cn(pageStyles.statValue, 'inline-flex items-center gap-1.5 min-w-0')}>
+                  {rankMeta?.iconPath && !iconFailed && (
+                    <img
+                      src={rankMeta.iconPath}
+                      alt=""
+                      loading="lazy"
+                      decoding="async"
+                      onError={() => setIconFailed(true)}
+                      className="h-6 w-6 shrink-0 object-contain"
+                    />
+                  )}
+                  <span className="truncate">{rankMeta ? rankMeta.label : '—'}</span>
                 </span>
               </div>
+              <div className={pageStyles.tradingStatRow}>
+                <span className={pageStyles.tradingStatLabel}>Roles</span>
+                <div className="flex items-center gap-1.5">
+                  {leader.role ? (
+                    <>
+                      <ValorantRoleBadge role={leader.role} />
+                      {leader.secondary_role && leader.secondary_role !== leader.role && (
+                        <ValorantRoleBadge role={leader.secondary_role} />
+                      )}
+                    </>
+                  ) : (
+                    <span className={pageStyles.chip}>Captain</span>
+                  )}
+                </div>
+              </div>
             </div>
-          </div>
 
-          {leader.main_agents && leader.main_agents.length > 0 && (
-            <div className="relative z-[1] mb-3.5 flex flex-wrap gap-1.5">
-              {leader.main_agents.slice(0, 3).map((agent) => (
-                <span key={agent} className={pageStyles.chip}>{agent}</span>
-              ))}
-            </div>
-          )}
-
-          <div className={pageStyles.statStrip}>
-            <div className={pageStyles.statCell}>
-              <span className={pageStyles.statLabel}>Rank</span>
-              <span className={cn(pageStyles.statValue, 'inline-flex items-center gap-1.5')}>
-                {rankMeta?.iconPath && !iconFailed && (
-                  <img
-                    src={rankMeta.iconPath}
-                    alt=""
-                    loading="lazy"
-                    decoding="async"
-                    onError={() => setIconFailed(true)}
-                    className="h-4 w-4 shrink-0 object-contain"
-                  />
-                )}
-                <span className="truncate">{rankMeta ? rankMeta.label : '—'}</span>
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-t border-[#38312D] pt-2.5">
+              <span className="text-[11px] font-semibold text-[#A69E98]">
+                K/D <span className="text-[#D7D7D7]">{leader.kd != null ? leader.kd.toFixed(2) : '—'}</span>
               </span>
-            </div>
-            <div className={pageStyles.statCell}>
-              <span className={pageStyles.statLabel}>K/D</span>
-              <span className={pageStyles.statValue}>
-                {leader.kd != null ? leader.kd.toFixed(2) : '—'}
-              </span>
-            </div>
-            <div className={cn(pageStyles.statCell, pageStyles.statCellRight)}>
-              <span className={pageStyles.statLabel}>Role</span>
               <span className={cn(pageStyles.statValue, pageStyles.statValueAccent)}>
                 IGL / CAP
               </span>
             </div>
           </div>
+
+          <TradingCardPortrait
+            name={displayIgn(leader.ign) || leader.display_name}
+            photoUrl={leader.photo_url}
+          />
         </div>
 
         <div className={pageStyles.cardFooter}>

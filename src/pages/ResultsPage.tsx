@@ -6,7 +6,7 @@ import { useAuction } from '../contexts/AuctionContext';
 import { useToast } from '../contexts/ToastContext';
 import { TeamLogo } from '../components/Brand';
 import { LoadingBlock } from '../components/common';
-import { BroadcastAvatar, HudPageShell } from '../components/hud/TacticalHud';
+import { HudPageShell, TradingCardPortrait, ValorantRoleBadge } from '../components/hud/TacticalHud';
 import pageStyles from '../components/hud/HudPages.module.css';
 import { ROLE_LABELS } from '../types';
 import { cn, displayIgn, formatMoney, formatTime, resolveImageUrl, squadPlayers, teamRequirementIssues } from '../lib/format';
@@ -378,37 +378,46 @@ export default function ResultsPage() {
                         <span className={pageStyles.cardLot}>LOT {lotNum}</span>
                       </div>
                     </div>
-                    <div className={pageStyles.cardBody}>
-                      <span className={pageStyles.cardWatermark} aria-hidden="true">{lotNum}</span>
-                      <div className={pageStyles.heroRow}>
-                        <BroadcastAvatar name={displayIgn(entry.player.ign)} photoUrl={entry.player.photo_url} />
+                    <div className={pageStyles.tradingBody}>
+                      <div className={pageStyles.tradingInfo}>
                         <div className={pageStyles.heroIdentity}>
                           <div className={pageStyles.cardRealName}>{entry.player.full_name}</div>
                           <div className={pageStyles.cardIgn}>{displayIgn(entry.player.ign)}</div>
-                          <div className={pageStyles.heroRoleLine}>
-                            <span className={pageStyles.chip}>{ROLE_LABELS[entry.player.role]}</span>
+                        </div>
+
+                        <div className={pageStyles.tradingMetaStack}>
+                          <div className={pageStyles.tradingStatRow}>
+                            <span className={pageStyles.tradingStatLabel}>Rank</span>
+                            <span className={cn(pageStyles.statValue, 'inline-flex items-center gap-1.5 min-w-0')}>
+                              {rank.iconPath && <img src={rank.iconPath} alt="" className="h-6 w-6 shrink-0 object-contain" loading="lazy" />}
+                              <span className="truncate">{rank.label}</span>
+                            </span>
+                          </div>
+                          <div className={pageStyles.tradingStatRow}>
+                            <span className={pageStyles.tradingStatLabel}>Roles</span>
+                            <div className="flex items-center gap-1.5">
+                              <ValorantRoleBadge role={entry.player.role} />
+                              {entry.player.secondary_role && entry.player.secondary_role !== entry.player.role && (
+                                <ValorantRoleBadge role={entry.player.secondary_role} />
+                              )}
+                            </div>
                           </div>
                         </div>
-                      </div>
-                      <div className={pageStyles.statStrip}>
-                        <div className={pageStyles.statCell}>
-                          <span className={pageStyles.statLabel}>Rank</span>
-                          <span className={cn(pageStyles.statValue, 'inline-flex items-center gap-1.5')}>
-                            {rank.iconPath && <img src={rank.iconPath} alt="" className="h-4 w-4 shrink-0 object-contain" loading="lazy" />}
-                            <span className="truncate">{rank.label}</span>
+
+                        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-t border-[#38312D] pt-2.5">
+                          <span className="text-[11px] font-semibold text-[#A69E98]">
+                            K/D <span className="text-[#D7D7D7]">{entry.player.kd != null ? entry.player.kd.toFixed(2) : '—'}</span>
                           </span>
-                        </div>
-                        <div className={pageStyles.statCell}>
-                          <span className={pageStyles.statLabel}>K/D</span>
-                          <span className={pageStyles.statValue}>{entry.player.kd != null ? entry.player.kd.toFixed(2) : '—'}</span>
-                        </div>
-                        <div className={cn(pageStyles.statCell, pageStyles.statCellRight)}>
-                          <span className={pageStyles.statLabel}>Base</span>
                           <span className={cn(pageStyles.statValue, pageStyles.statValueLg)}>
                             {formatMoney(entry.base_price, auction)}
                           </span>
                         </div>
                       </div>
+
+                      <TradingCardPortrait
+                        name={displayIgn(entry.player.ign)}
+                        photoUrl={entry.player.photo_url}
+                      />
                     </div>
                   </article>
                 );
