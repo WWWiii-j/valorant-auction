@@ -1295,7 +1295,6 @@ export default function LandingPage() {
   };
 
   const sold = pool.filter((p) => p.pool_status === 'sold');
-  const activeTeams = teams.filter((t) => t.is_active);
   const viewer = state?.viewer;
   const canSeeTeams = canViewPublicAuction(viewer, auction);
   const venueShort = auction?.venue?.trim().split(',')[0]?.trim() || 'KRC';
@@ -1479,11 +1478,13 @@ export default function LandingPage() {
             </div>
           ) : (
             <div className="mt-5 space-y-2.5">
-              {[...activeTeams].sort((a, b) => b.budget_remaining - a.budget_remaining).slice(0, 5).map((team) => {
+              {[...teams]
+                .sort((a, b) => Number(b.is_active) - Number(a.is_active) || b.budget_remaining - a.budget_remaining || a.sort_order - b.sort_order)
+                .map((team) => {
                 const spent = team.budget_total - team.budget_remaining;
                 const squadCount = sold.filter((p) => p.team_id === team.id).length;
                 return (
-                  <Link to="/teams" key={team.id} data-cursor="blade" data-cursor-magnet className="flex items-center gap-3 rounded-2xl border border-[#D7D7D7]/10 bg-[#14110F]/65 p-3 transition-colors hover:border-[#D7D7D7]/20 hover:bg-[#E15F03]/[0.035]">
+                  <Link to="/teams" key={team.id} data-cursor="blade" data-cursor-magnet className={cn('flex items-center gap-3 rounded-2xl border border-[#D7D7D7]/10 bg-[#14110F]/65 p-3 transition-colors hover:border-[#D7D7D7]/20 hover:bg-[#E15F03]/[0.035]', !team.is_active && 'opacity-65')}>
                     <TeamLogo team={team} size="md" />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
