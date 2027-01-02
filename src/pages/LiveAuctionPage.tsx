@@ -1488,8 +1488,8 @@ export default function LiveAuctionPage() {
                       </span>
                       <PlayerAvatar name={displayIgn(entry.player.ign)} photoUrl={entry.player.photo_url} size="xs" role={entry.player.role} />
                       <div className="min-w-0">
-                        <div className="truncate text-xs font-bold text-[#D7D7D7]">{displayIgn(entry.player.ign)}</div>
-                        <div className="truncate text-[10px] text-[#B0A8A2]">{ROLE_LABELS[entry.player.role]} · {entry.player.college}</div>
+                        <div className="truncate text-xs font-bold text-[#D7D7D7]">{entry.player.full_name || displayIgn(entry.player.ign)}</div>
+                        <div className="truncate text-[10px] text-[#B0A8A2]">{displayIgn(entry.player.ign)} · {ROLE_LABELS[entry.player.role]}</div>
                       </div>
                     </div>
                     <span className="shrink-0 text-[11px] font-bold tabular-nums text-[#D7D7D7]">
