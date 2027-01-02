@@ -334,10 +334,10 @@
   position: relative;
   z-index: 1;
   display: grid;
-  grid-template-columns: 120px minmax(0, 1fr);
-  gap: 14px;
+  grid-template-columns: 136px minmax(0, 1fr);
+  gap: 16px;
   align-items: center;
-  margin-bottom: 14px;
+  margin-bottom: 16px;
 }
 
 .heroIdentity {
@@ -478,8 +478,8 @@
 
 .avatarBox {
   position: relative;
-  width: 120px;
-  height: 136px;
+  width: 136px;
+  height: 158px;
   flex-shrink: 0;
   display: flex;
   align-items: center;
@@ -513,8 +513,8 @@
 }
 
 .avatarBoxLarge {
-  width: 144px;
-  height: 162px;
+  width: 164px;
+  height: 190px;
 }
 
 .avatarImg {
@@ -1018,7 +1018,7 @@
 
 .cardGridItem {
   content-visibility: auto;
-  contain-intrinsic-size: auto 290px;
+  contain-intrinsic-size: auto 340px;
 }
 
 .viewHint {
