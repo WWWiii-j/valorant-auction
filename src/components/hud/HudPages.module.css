@@ -348,15 +348,14 @@
 }
 
 .cardRealName {
-  font-size: 21px;
-  font-weight: 900;
-  line-height: 1.05;
-  letter-spacing: 0.03em;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.18;
+  letter-spacing: 0.02em;
   text-transform: uppercase;
   color: #D7D7D7;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: break-word;
   transition: color 0.15s ease;
 }
 
