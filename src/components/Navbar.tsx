@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { Menu, X, LogIn, LayoutDashboard, LogOut, Radio } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
@@ -47,6 +47,8 @@ function LiveDot({ className }: { className?: string }) {
 
 export function Navbar() {
   const [open, setOpen] = useState(false);
+  const [hidden, setHidden] = useState(false);
+  const lastScrollY = useRef(0);
   const { viewer, loading: authLoading, signOut } = useAuth();
   const { state } = useAuction();
   const isLive = state?.auction?.status === 'live';
@@ -55,7 +57,41 @@ export function Navbar() {
   const location = useLocation();
   const navigate = useNavigate();
 
-  useEffect(() => { setOpen(false); }, [location.pathname]);
+  useEffect(() => {
+    setOpen(false);
+    setHidden(false);
+    lastScrollY.current = typeof window !== 'undefined' ? window.scrollY : 0;
+  }, [location.pathname]);
+
+  useEffect(() => {
+    lastScrollY.current = window.scrollY;
+    let rafId = 0;
+
+    const handleScroll = () => {
+      if (rafId) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        const currentY = Math.max(0, window.scrollY);
+        const delta = currentY - lastScrollY.current;
+
+        if (open || currentY <= 72) {
+          setHidden(false);
+        } else if (delta > 6) {
+          setHidden(true);
+        } else if (delta < -6) {
+          setHidden(false);
+        }
+
+        lastScrollY.current = currentY;
+      });
+    };
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', handleScroll);
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, [open]);
 
   const handleSignOut = async () => {
     await signOut();
@@ -63,7 +99,12 @@ export function Navbar() {
   };
 
   return (
-    <header className="sticky top-0 z-50 w-full">
+    <header
+      className={cn(
+        'sticky top-0 z-50 w-full transition-transform duration-300 ease-out will-change-transform',
+        hidden && !open ? '-translate-y-[calc(100%+10px)] pointer-events-none' : 'translate-y-0',
+      )}
+    >
       <div className="relative z-10 w-full bg-[#14110F]">
         <div className="mx-auto grid h-16 max-w-7xl grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 sm:px-6 lg:h-[72px] lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:gap-4 lg:px-8 xl:gap-6">
           <NavBrand />
