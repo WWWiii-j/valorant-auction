@@ -6,7 +6,7 @@ import { useAuction } from '../contexts/AuctionContext';
 import { useToast } from '../contexts/ToastContext';
 import { TeamLogo } from '../components/Brand';
 import { LoadingBlock } from '../components/common';
-import { HudPageShell, TradingCardPortrait, ValorantRoleBadge } from '../components/hud/TacticalHud';
+import { HudPageShell, RoleLegend, TradingCardPortrait, ValorantRoleBadge } from '../components/hud/TacticalHud';
 import pageStyles from '../components/hud/HudPages.module.css';
 import { ROLE_LABELS } from '../types';
 import { cn, displayIgn, formatMoney, formatTime, resolveImageUrl, squadPlayers, teamRequirementIssues } from '../lib/format';
@@ -362,7 +362,9 @@ export default function ResultsPage() {
               <p className={pageStyles.emptyText}>So far, everyone who&apos;s gone up has found a team.</p>
             </div>
           ) : (
-            <div className={pageStyles.cardGrid}>
+            <>
+              <RoleLegend className="mt-0 mb-3" />
+              <div className={pageStyles.cardGrid}>
               {stats.unsold.map((entry) => {
                 const rank = parseRank(entry.player.rank);
                 const lotNum = String(entry.lot_order).padStart(2, '0');
@@ -423,6 +425,7 @@ export default function ResultsPage() {
                 );
               })}
             </div>
+            </>
           )
         )}
 

@@ -4,7 +4,7 @@ import { ArrowUpRight, ChevronRight, Search, Users } from 'lucide-react';
 import { useAuction } from '../contexts/AuctionContext';
 import { LoadingBlock } from '../components/common';
 import { TabularNumber } from '../components/TabularNumber';
-import { HudPageShell, TradingCardPortrait, ValorantRoleBadge } from '../components/hud/TacticalHud';
+import { HudPageShell, RoleLegend, TradingCardPortrait, ValorantRoleBadge } from '../components/hud/TacticalHud';
 import { BroadcastTrackerLink, PlayerDetailModal } from '../components/hud/PlayerDetailModal';
 import pageStyles from '../components/hud/HudPages.module.css';
 import { ROLE_LABELS, ROLE_ORDER, type AuctionPlayerView, type PlayerRole, type PoolStatus } from '../types';
@@ -170,6 +170,8 @@ export default function PlayersPage() {
           <option value="ign_asc">Sort: IGN A–Z</option>
         </select>
       </div>
+
+      <RoleLegend />
 
       {/* Grid */}
       {filtered.length === 0 ? (

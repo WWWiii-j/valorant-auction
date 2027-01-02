@@ -5,7 +5,7 @@ import { useAuction } from '../contexts/AuctionContext';
 import { TeamLogo } from '../components/Brand';
 import { LoadingBlock } from '../components/common';
 import { TabularNumber } from '../components/TabularNumber';
-import { HudCard, HudPageShell, TradingCardPortrait, ValorantRoleBadge } from '../components/hud/TacticalHud';
+import { HudCard, HudPageShell, RoleLegend, TradingCardPortrait, ValorantRoleBadge } from '../components/hud/TacticalHud';
 import { BroadcastTrackerLink, CaptainDetailModal, PlayerDetailModal } from '../components/hud/PlayerDetailModal';
 import pageStyles from '../components/hud/HudPages.module.css';
 import { ROLE_LABELS, ROLE_ORDER, type Auction, type AuctionPlayerView, type PublicLeader, type Team } from '../types';
@@ -537,6 +537,7 @@ export default function TeamsPage() {
             </div>
 
             <div ref={squadContentRef}>
+              {rosterCount > 0 && <RoleLegend className="mb-1" />}
               {rosterCount === 0 ? (
                 <div className={cn(pageStyles.emptyBox, 'mt-6')}>
                   <span className={pageStyles.emptyIcon}><Users size={20} /></span>

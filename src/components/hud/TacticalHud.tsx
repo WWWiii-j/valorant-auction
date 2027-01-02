@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import pageStyles from './HudPages.module.css';
-import { ROLE_LABELS, type PlayerRole } from '../../types';
+import { ROLE_LABELS, ROLE_ORDER, type PlayerRole } from '../../types';
 import { cn, initials, resolveImageUrl } from '../../lib/format';
 
 export function HudCard({
@@ -73,10 +73,14 @@ export function BroadcastAvatar({
   );
 }
 
-export function ValorantRoleBadge({ role }: { role: PlayerRole }) {
+export function ValorantRoleBadge({ role, size = 'md' }: { role: PlayerRole; size?: 'sm' | 'md' }) {
+  const isSm = size === 'sm';
   return (
-    <span className={pageStyles.tradingRoleBadge} title={ROLE_LABELS[role]}>
-      <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor" aria-hidden="true">
+    <span
+      className={cn(pageStyles.tradingRoleBadge, isSm && '!h-5 !w-5')}
+      title={ROLE_LABELS[role]}
+    >
+      <svg viewBox="0 0 24 24" className={isSm ? 'h-3 w-3' : 'h-4 w-4'} fill="currentColor" aria-hidden="true">
         {role === 'duelist' && (
           <path d="M12 2L19 14L14.5 14L12 10.2L9.5 14L5 14L12 2ZM12 13.5L15.2 21H8.8L12 13.5Z" />
         )}
@@ -94,6 +98,23 @@ export function ValorantRoleBadge({ role }: { role: PlayerRole }) {
         )}
       </svg>
     </span>
+  );
+}
+
+export function RoleLegend({ className }: { className?: string }) {
+  return (
+    <div
+      className={cn('mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] font-medium text-[#A69E98]', className)}
+      aria-label="Role symbol legend"
+    >
+      <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#A69E98]">Roles</span>
+      {ROLE_ORDER.map((role) => (
+        <span key={role} className="inline-flex items-center gap-1.5 text-[#D7D7D7]">
+          <ValorantRoleBadge role={role} size="sm" />
+          <span>{ROLE_LABELS[role]}</span>
+        </span>
+      ))}
+    </div>
   );
 }
 
