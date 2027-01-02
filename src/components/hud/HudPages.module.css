@@ -358,9 +358,9 @@
 }
 
 .cardRealName {
-  font-size: 15px;
+  font-size: clamp(18px, 1.45vw, 22px);
   font-weight: 800;
-  line-height: 1.18;
+  line-height: 1.14;
   letter-spacing: 0.02em;
   text-transform: uppercase;
   color: #D7D7D7;
