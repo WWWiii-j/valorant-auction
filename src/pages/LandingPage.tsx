@@ -117,7 +117,7 @@ function ScrollProgressBar() {
   return createPortal(
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed inset-x-0 top-[62px] z-[60] h-[3px] bg-[#26211F]/90 lg:top-[70px]"
+      className="pointer-events-none fixed inset-x-0 top-0 z-[60] h-[3px] bg-[#26211F]/80"
     >
       <motion.div
         style={{ scaleX }}
