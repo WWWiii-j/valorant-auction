@@ -29,7 +29,7 @@ export function Modal({ open, onClose, title, subtitle, children, footer, size =
   const isHud = variant === 'hud';
   const content = (
     <div className="fixed inset-0 z-[150] flex items-end justify-center sm:items-center sm:p-5" role="dialog" aria-modal="true" aria-label={title} data-lenis-prevent>
-      <button type="button" aria-label="Close dialog" onClick={onClose} className={cn('absolute inset-0 cursor-default backdrop-blur-sm', isHud ? 'bg-[#05080d]/85' : 'bg-[#14110F]/85')} />
+      <button type="button" aria-label="Close dialog" onClick={onClose} className={cn('absolute inset-0 cursor-default', isHud ? 'bg-[#05080d]/90' : 'bg-[#14110F]/92')} />
       <div
         className={cn(
           'relative z-10 flex max-h-[92dvh] w-full flex-col overflow-hidden',
