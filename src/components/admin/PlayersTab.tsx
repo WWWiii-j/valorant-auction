@@ -1,6 +1,6 @@
 import { useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
-  ArrowDown, ArrowUp, Crown, Download, Edit2, EyeOff, ImagePlus, Plus, RotateCcw,
+  ArrowDown, ArrowUp, Crop, Crown, Download, Edit2, EyeOff, ImagePlus, Plus, RotateCcw,
   Search, Shuffle, Trash2, Upload, UserCheck,
 } from 'lucide-react';
 import type { AdminState, AuctionPlayerView, LeaderStatus, LeaderView, PlayerInput, PlayerRole } from '../../types';
@@ -8,8 +8,9 @@ import { basePriceForRank, ROLE_LABELS, ROLE_ORDER } from '../../types';
 import type { AppService } from '../../lib/service';
 import { PlayerAvatar } from '../Brand';
 import { ConfirmDialog, Modal, StatusPill, TrackerButton } from '../common';
+import { PhotoCropModal } from './PhotoCropModal';
 import { useToast } from '../../contexts/ToastContext';
-import { formatMoney } from '../../lib/format';
+import { formatMoney, resolveImageUrl } from '../../lib/format';
 import { parseValorantPlayersCsv, SAMPLE_VALO_CSV } from '../../lib/csv';
 import { isInvalidTrackerInput } from '../../lib/tracker';
 
@@ -40,7 +41,7 @@ function readImageAsDataUrl(file: File): Promise<string> {
       const img = new Image();
       img.onerror = () => resolve(String(reader.result));
       img.onload = () => {
-        const max = 256;
+        const max = 1200;
         const scale = Math.min(1, max / Math.max(img.width, img.height));
         const canvas = document.createElement('canvas');
         canvas.width = Math.max(1, Math.round(img.width * scale));
@@ -48,7 +49,7 @@ function readImageAsDataUrl(file: File): Promise<string> {
         const ctx = canvas.getContext('2d');
         if (!ctx) { resolve(String(reader.result)); return; }
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        resolve(canvas.toDataURL('image/webp', 0.85));
+        resolve(canvas.toDataURL('image/webp', 0.92));
       };
       img.src = String(reader.result);
     };
@@ -107,6 +108,7 @@ export default function PlayersTab({ state, service, refresh }: {
 
   const [deleteTarget, setDeleteTarget] = useState<AuctionPlayerView | null>(null);
   const [clearAllOpen, setClearAllOpen] = useState(false);
+  const [cropSrc, setCropSrc] = useState<string | null>(null);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -176,11 +178,11 @@ export default function PlayersTab({ state, service, refresh }: {
 
   const handlePhotoUpload = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
     try {
       const dataUrl = await readImageAsDataUrl(file);
-      setForm((prev) => ({ ...prev, photo_url: dataUrl }));
-      toast.info('Photo loaded');
+      setCropSrc(dataUrl);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Image upload failed.');
     }
@@ -543,9 +545,18 @@ export default function PlayersTab({ state, service, refresh }: {
                   <input type="file" accept="image/*" className="hidden" onChange={(e) => { void handlePhotoUpload(e); }} />
                 </label>
                 {form.photo_url && (
-                  <button type="button" className="btn-danger !min-h-10 !px-3 !text-[11px]" onClick={() => setForm({ ...form, photo_url: null })}>
-                    Clear
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      className="btn-ghost !min-h-10 !px-3 !text-[11px]"
+                      onClick={() => setCropSrc(resolveImageUrl(form.photo_url) || form.photo_url)}
+                    >
+                      <Crop size={14} /> Adjust / Crop
+                    </button>
+                    <button type="button" className="btn-danger !min-h-10 !px-3 !text-[11px]" onClick={() => setForm({ ...form, photo_url: null })}>
+                      Clear
+                    </button>
+                  </>
                 )}
               </div>
             </div>
@@ -957,6 +968,18 @@ export default function PlayersTab({ state, service, refresh }: {
           This removes all {state.pool.length} player{state.pool.length === 1 ? '' : 's'} for good and resets active lots, bids and team budgets.
         </p>
       </ConfirmDialog>
+
+      <PhotoCropModal
+        open={Boolean(cropSrc)}
+        imageSrc={cropSrc}
+        playerName={form.ign || form.full_name || undefined}
+        onClose={() => setCropSrc(null)}
+        onApply={(croppedDataUrl) => {
+          setForm((prev) => ({ ...prev, photo_url: croppedDataUrl }));
+          setCropSrc(null);
+          toast.info('Photo cropped & updated');
+        }}
+      />
     </div>
   );
 }
