@@ -14,20 +14,6 @@ import { isValidTrackerUrl } from '../lib/tracker';
 
 type SortKey = 'lot_order' | 'base_desc' | 'price_desc' | 'ign_asc';
 
-function statusChipClass(status: PoolStatus): string {
-  if (status === 'active') return cn(pageStyles.chip, pageStyles.chipRed);
-  if (status === 'sold') return cn(pageStyles.chip, pageStyles.chipSold);
-  if (status === 'unsold') return cn(pageStyles.chip, pageStyles.chipUnsold);
-  return pageStyles.chip;
-}
-
-function statusHeading(status: PoolStatus): string {
-  if (status === 'active') return 'LIVE ON BLOCK';
-  if (status === 'sold') return 'SIGNED';
-  if (status === 'unsold') return 'UNSOLD';
-  return 'IN QUEUE';
-}
-
 export default function PlayersPage() {
   const { state, loading } = useAuction();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -187,7 +173,6 @@ export default function PlayersPage() {
             const rank = parseRank(entry.player.rank);
             const isActive = entry.pool_status === 'active';
             const isSold = entry.pool_status === 'sold';
-            const lotNum = String(entry.lot_order).padStart(2, '0');
 
             return (
               <div
@@ -206,28 +191,6 @@ export default function PlayersPage() {
                     isSold && pageStyles.cardAccentSold,
                   )}
                 >
-                  {/* Broadcast header strip */}
-                  <div className={pageStyles.cardHeaderBand}>
-                    <span className={pageStyles.cardHeaderLeft}>
-                      <span
-                        className={cn(
-                          pageStyles.cardHeaderDot,
-                          isActive && pageStyles.cardHeaderDotLive,
-                          isSold && pageStyles.cardHeaderDotSold,
-                        )}
-                      />
-                      <span>{statusHeading(entry.pool_status)}</span>
-                    </span>
-                    <div className="flex items-center gap-1.5">
-                      <span className={statusChipClass(entry.pool_status)}>
-                        {isActive ? 'LIVE' : entry.pool_status === 'pending' ? 'QUEUE' : entry.pool_status}
-                      </span>
-                      <span className={cn(pageStyles.cardLot, isActive && pageStyles.cardLotLive, isSold && pageStyles.cardLotSold)}>
-                        LOT {lotNum}
-                      </span>
-                    </div>
-                  </div>
-
                   {/* Trading-card 2-column body: info left + full-height portrait right */}
                   <div className={pageStyles.tradingBody}>
                     <div className={pageStyles.tradingInfo}>

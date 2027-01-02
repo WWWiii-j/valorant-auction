@@ -31,7 +31,6 @@ function PlayerCard({
   const rankMeta = parseRank(entry.player.rank);
   const [iconFailed, setIconFailed] = useState(false);
   useEffect(() => { setIconFailed(false); }, [rankMeta.iconPath]);
-  const lotNum = entry.lot_order ? String(entry.lot_order).padStart(2, '0') : 'CP';
 
   return (
     <div
@@ -43,23 +42,6 @@ function PlayerCard({
       className={cn('h-full', pageStyles.cardGridItem, pageStyles.cardInteractive)}
     >
       <article className={cn(pageStyles.card, captain ? pageStyles.cardAccentTop : pageStyles.cardAccentSold)}>
-        <div className={pageStyles.cardHeaderBand}>
-          <span className={pageStyles.cardHeaderLeft}>
-            <span className={cn(pageStyles.cardHeaderDot, captain ? pageStyles.cardHeaderDotLive : pageStyles.cardHeaderDotSold)} />
-            <span>{captain ? 'Team Captain' : 'Signed Player'}</span>
-          </span>
-          <div className="flex items-center gap-1.5">
-            {captain && (
-              <span className={cn(pageStyles.chip, pageStyles.chipRed)}>
-                <Shield size={10} /> CAP
-              </span>
-            )}
-            <span className={cn(pageStyles.cardLot, captain ? pageStyles.cardLotLive : pageStyles.cardLotSold)}>
-              {entry.lot_order ? `LOT ${lotNum}` : 'SIGNED'}
-            </span>
-          </div>
-        </div>
-
         <div className={pageStyles.tradingBody}>
           <div className={pageStyles.tradingInfo}>
             <div className={pageStyles.heroIdentity}>
@@ -148,21 +130,6 @@ function CaptainCard({ leader, team, onSelect }: { leader: PublicLeader; team: T
       className={cn('h-full', pageStyles.cardGridItem, pageStyles.cardInteractive)}
     >
       <article className={cn(pageStyles.card, pageStyles.cardAccentTop)}>
-        <div className={pageStyles.cardHeaderBand}>
-          <span className={pageStyles.cardHeaderLeft}>
-            <span className={cn(pageStyles.cardHeaderDot, pageStyles.cardHeaderDotLive)} />
-            <span>Team Captain</span>
-          </span>
-          <div className="flex items-center gap-1.5">
-            <span className={cn(pageStyles.chip, pageStyles.chipRed)}>
-              <Shield size={10} /> CAP
-            </span>
-            <span className={cn(pageStyles.cardLot, pageStyles.cardLotLive)}>
-              {team.short_name}
-            </span>
-          </div>
-        </div>
-
         <div className={pageStyles.tradingBody}>
           <div className={pageStyles.tradingInfo}>
             <div className={pageStyles.heroIdentity}>

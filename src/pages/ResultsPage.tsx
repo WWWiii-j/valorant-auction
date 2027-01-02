@@ -367,19 +367,8 @@ export default function ResultsPage() {
               <div className={pageStyles.cardGrid}>
               {stats.unsold.map((entry) => {
                 const rank = parseRank(entry.player.rank);
-                const lotNum = String(entry.lot_order).padStart(2, '0');
                 return (
                   <article key={entry.id} data-cursor="blade" className={pageStyles.card}>
-                    <div className={pageStyles.cardHeaderBand}>
-                      <span className={pageStyles.cardHeaderLeft}>
-                        <span className={pageStyles.cardHeaderDot} />
-                        <span>Unsold</span>
-                      </span>
-                      <div className="flex items-center gap-1.5">
-                        <span className={cn(pageStyles.chip, pageStyles.chipUnsold)}>UNSOLD</span>
-                        <span className={pageStyles.cardLot}>LOT {lotNum}</span>
-                      </div>
-                    </div>
                     <div className={pageStyles.tradingBody}>
                       <div className={pageStyles.tradingInfo}>
                         <div className={pageStyles.heroIdentity}>
