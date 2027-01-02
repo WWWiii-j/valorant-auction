@@ -104,7 +104,7 @@ export function ValorantRoleBadge({ role, size = 'md' }: { role: PlayerRole; siz
 export function RoleLegend({ className }: { className?: string }) {
   return (
     <div
-      className={cn('mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] font-medium text-[#A69E98]', className)}
+      className={cn('mt-5 flex flex-wrap items-center gap-x-6 gap-y-2 text-[11px] font-medium text-[#A69E98]', className)}
       aria-label="Role symbol legend"
     >
       <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#A69E98]">Roles</span>
