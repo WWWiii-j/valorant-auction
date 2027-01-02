@@ -204,7 +204,7 @@ export default function PlayersPage() {
                           <span className={pageStyles.tradingStatLabel}>Rank</span>
                           <span className={cn(pageStyles.statValue, 'inline-flex items-center gap-1.5 min-w-0')}>
                             {rank.iconPath && (
-                              <img src={rank.iconPath} alt="" className="h-6 w-6 shrink-0 object-contain" loading="lazy" />
+                              <img src={rank.iconPath} alt="" className="h-8 w-8 shrink-0 object-contain" loading="lazy" />
                             )}
                             <span className="truncate">{rank.label}</span>
                           </span>

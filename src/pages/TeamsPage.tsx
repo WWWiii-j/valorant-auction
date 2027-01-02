@@ -60,7 +60,7 @@ function PlayerCard({
                       loading="lazy"
                       decoding="async"
                       onError={() => setIconFailed(true)}
-                      className="h-6 w-6 shrink-0 object-contain"
+                      className="h-8 w-8 shrink-0 object-contain"
                     />
                   )}
                   <span className="truncate">{rankMeta.label}</span>
@@ -148,7 +148,7 @@ function CaptainCard({ leader, team, onSelect }: { leader: PublicLeader; team: T
                       loading="lazy"
                       decoding="async"
                       onError={() => setIconFailed(true)}
-                      className="h-6 w-6 shrink-0 object-contain"
+                      className="h-8 w-8 shrink-0 object-contain"
                     />
                   )}
                   <span className="truncate">{rankMeta ? rankMeta.label : '—'}</span>

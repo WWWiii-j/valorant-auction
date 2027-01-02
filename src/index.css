@@ -86,6 +86,14 @@ html.tactical-cursor-active textarea,
 html.tactical-cursor-active [contenteditable="true"] {
   cursor: text !important;
 }
+html.tactical-cursor-active [data-cursor="native"],
+html.tactical-cursor-active [data-cursor="native"] * {
+  cursor: grab !important;
+}
+html.tactical-cursor-active [data-cursor="native"][data-dragging="true"],
+html.tactical-cursor-active [data-cursor="native"][data-dragging="true"] * {
+  cursor: grabbing !important;
+}
 .tactical-pointer svg[data-cursor-variant="blade"] {
   display: block;
 }

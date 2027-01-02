@@ -8,7 +8,7 @@ function hasFinePointer(): boolean {
 
 function isTextInputTarget(el: Element | null): boolean {
   if (!el) return false;
-  if (el.closest('textarea, [contenteditable="true"]')) return true;
+  if (el.closest('textarea, [contenteditable="true"], [data-cursor="native"]')) return true;
   const input = el.closest('input');
   if (!input) return false;
   const t = (input.getAttribute('type') || 'text').toLowerCase();

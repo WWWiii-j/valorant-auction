@@ -80,7 +80,7 @@ export function ValorantRoleBadge({ role, size = 'md' }: { role: PlayerRole; siz
       className={cn(pageStyles.tradingRoleBadge, isSm && '!h-6 !w-6')}
       title={ROLE_LABELS[role]}
     >
-      <svg viewBox="0 0 24 24" className={isSm ? 'h-3.5 w-3.5' : 'h-4 w-4'} fill="currentColor" aria-hidden="true">
+      <svg viewBox="0 0 24 24" className={isSm ? 'h-3.5 w-3.5' : 'h-5 w-5'} fill="currentColor" aria-hidden="true">
         {role === 'duelist' && (
           <>
             <path d="M12 2L19.5 14.2L15.4 14.2L12 8.4L8.6 14.2L4.5 14.2L12 2Z" />

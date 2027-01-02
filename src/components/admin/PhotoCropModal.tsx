@@ -2,10 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { Check, Move, RotateCcw, ZoomIn, ZoomOut } from 'lucide-react';
 import { Modal } from '../common';
 
-const VIEW_W = 240;
-const VIEW_H = 320;
-const OUT_W = 360;
-const OUT_H = 480;
+const VIEW_W = 260;
+const VIEW_H = 278;
+const OUT_W = 420;
+const OUT_H = 449;
 
 interface PhotoCropModalProps {
   open: boolean;
@@ -161,6 +161,8 @@ export function PhotoCropModal({
     >
       <div className="flex flex-col items-center gap-4">
         <div
+          data-cursor="native"
+          data-dragging={dragging ? 'true' : 'false'}
           className="relative overflow-hidden rounded-lg border border-[#F28316]/50 bg-[#14110F] select-none touch-none"
           style={{
             width: VIEW_W,
