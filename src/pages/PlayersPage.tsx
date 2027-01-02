@@ -236,8 +236,8 @@ export default function PlayersPage() {
                         photoUrl={entry.player.photo_url}
                       />
                       <div className={pageStyles.heroIdentity}>
-                        <div className={pageStyles.cardIgn}>{entry.player.ign}</div>
                         <div className={pageStyles.cardRealName}>{entry.player.full_name}</div>
+                        <div className={pageStyles.cardIgn}>{entry.player.ign}</div>
                         <div className={pageStyles.heroRoleLine}>
                           <span className={pageStyles.chip}>
                             {ROLE_LABELS[entry.player.role]}

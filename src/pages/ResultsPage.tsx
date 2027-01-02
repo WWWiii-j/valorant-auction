@@ -383,8 +383,8 @@ export default function ResultsPage() {
                       <div className={pageStyles.heroRow}>
                         <BroadcastAvatar name={entry.player.ign} photoUrl={entry.player.photo_url} />
                         <div className={pageStyles.heroIdentity}>
-                          <div className={pageStyles.cardIgn}>{entry.player.ign}</div>
                           <div className={pageStyles.cardRealName}>{entry.player.full_name}</div>
+                          <div className={pageStyles.cardIgn}>{entry.player.ign}</div>
                           <div className={pageStyles.heroRoleLine}>
                             <span className={pageStyles.chip}>{ROLE_LABELS[entry.player.role]}</span>
                           </div>

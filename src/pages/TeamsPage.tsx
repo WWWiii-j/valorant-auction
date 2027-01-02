@@ -69,8 +69,8 @@ function PlayerCard({
               photoUrl={photoUrl ?? entry.player.photo_url}
             />
             <div className={pageStyles.heroIdentity}>
-              <div className={pageStyles.cardIgn}>{entry.player.ign}</div>
               <div className={pageStyles.cardRealName}>{entry.player.full_name}</div>
+              <div className={pageStyles.cardIgn}>{entry.player.ign}</div>
               <div className={pageStyles.heroRoleLine}>
                 <span className={pageStyles.chip}>
                   {ROLE_LABELS[entry.player.role]}
@@ -181,8 +181,8 @@ function CaptainCard({ leader, team, onSelect }: { leader: PublicLeader; team: T
               photoUrl={leader.photo_url}
             />
             <div className={pageStyles.heroIdentity}>
-              <div className={pageStyles.cardIgn}>{leader.ign || leader.display_name}</div>
               <div className={pageStyles.cardRealName}>{leader.display_name}</div>
+              <div className={pageStyles.cardIgn}>{leader.ign || leader.display_name}</div>
               <div className={pageStyles.heroRoleLine}>
                 <span className={pageStyles.chip}>
                   {leader.role
