@@ -382,7 +382,7 @@
 /* Current Lot profile */
 .lotProfile {
   display: grid;
-  grid-template-columns: 92px minmax(0, 1fr);
+  grid-template-columns: 108px minmax(0, 1fr);
   gap: 14px;
   align-items: center;
   margin-bottom: 16px;
@@ -390,8 +390,8 @@
 
 .avatarBox {
   position: relative;
-  width: 92px;
-  height: 92px;
+  width: 108px;
+  height: 108px;
   display: flex;
   align-items: center;
   justify-content: center;

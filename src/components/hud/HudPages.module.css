@@ -334,7 +334,7 @@
   position: relative;
   z-index: 1;
   display: grid;
-  grid-template-columns: 96px minmax(0, 1fr);
+  grid-template-columns: 120px minmax(0, 1fr);
   gap: 14px;
   align-items: center;
   margin-bottom: 14px;
@@ -478,8 +478,8 @@
 
 .avatarBox {
   position: relative;
-  width: 96px;
-  height: 108px;
+  width: 120px;
+  height: 136px;
   flex-shrink: 0;
   display: flex;
   align-items: center;
@@ -513,8 +513,8 @@
 }
 
 .avatarBoxLarge {
-  width: 112px;
-  height: 126px;
+  width: 144px;
+  height: 162px;
 }
 
 .avatarImg {
@@ -525,7 +525,7 @@
 }
 
 .avatarInitials {
-  font-size: 24px;
+  font-size: 28px;
   font-weight: 800;
   letter-spacing: 0.04em;
   color: #D7D7D7;
