@@ -390,8 +390,8 @@
 .tradingBody {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 152px;
-  gap: 14px;
+  grid-template-columns: minmax(0, 1fr) 196px;
+  gap: 12px;
   flex: 1;
   min-height: 238px;
   overflow: hidden;
@@ -461,8 +461,6 @@
   display: block;
   object-fit: cover;
   object-position: top;
-  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 18%, #000 100%);
-  mask-image: linear-gradient(to right, transparent 0%, #000 18%, #000 100%);
 }
 
 .tradingSilhouetteWrap {
@@ -483,7 +481,7 @@
 
 @media (max-width: 400px) {
   .tradingBody {
-    grid-template-columns: minmax(0, 1fr) 118px;
+    grid-template-columns: minmax(0, 1fr) 136px;
   }
 }
 

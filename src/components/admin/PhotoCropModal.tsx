@@ -189,12 +189,6 @@ export function PhotoCropModal({
             />
           )}
 
-          {/* Card fade preview on left edge matching .tradingPortraitImg */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 left-0 w-10 bg-gradient-to-r from-[#1E1A18]/85 to-transparent"
-          />
-
           {/* Subtle rule-of-thirds guides */}
           <div aria-hidden="true" className="pointer-events-none absolute inset-0">
             <div className="absolute inset-x-0 top-1/3 h-px bg-[#D7D7D7]/15" />

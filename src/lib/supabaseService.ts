@@ -223,9 +223,13 @@ export class SupabaseService implements AppService {
     this.listeners.add(listener);
     this.channelSeq += 1;
     const channel = this.client.channel(`vca-realtime-${this.channelSeq}`);
-    const tables = ['auctions', 'teams', 'auction_players', 'lots', 'bids', 'activity_events'] as const;
+    const tables = ['auctions', 'teams', 'players', 'leaders', 'auction_players', 'lots', 'bids', 'activity_events'] as const;
     for (const table of tables) {
-      channel.on('postgres_changes', { event: '*', schema: 'public', table }, () => this.scheduleNotify());
+      channel.on('postgres_changes', { event: '*', schema: 'public', table }, () => {
+        if (table === 'players') this.invalidateStaticCaches(true, false);
+        else if (table === 'leaders') this.invalidateStaticCaches(false, true);
+        this.scheduleNotify();
+      });
     }
     channel.subscribe();
     return () => {
@@ -591,6 +595,7 @@ export class SupabaseService implements AppService {
     });
     channel
       .on('broadcast', { event: 'sync' }, () => {
+        this.invalidateStaticCaches(true, true);
         this.scheduleNotify();
       })
       .subscribe((status) => {
@@ -609,6 +614,11 @@ export class SupabaseService implements AppService {
     }
   }
 
+  private notifySync() {
+    this.broadcastLiveSync();
+    this.scheduleNotify();
+  }
+
   private invalidateStaticCaches(clearPlayers = true, clearLeaders = true) {
     if (clearPlayers) {
       this.playerCache.clear();
@@ -623,7 +633,7 @@ export class SupabaseService implements AppService {
     const { data, error } = await this.client.rpc(fn, args);
     if (error) throw new Error(error.message);
     if (fn !== 'get_server_time' && fn !== 'process_clock' && fn !== 'admin_list_player_contacts') {
-      this.broadcastLiveSync();
+      this.notifySync();
     }
     return data as T;
   }
@@ -678,6 +688,7 @@ export class SupabaseService implements AppService {
         );
       }
     }
+    this.notifySync();
   }
   async saveTeam(input: TeamInput) {
     const cleanLogo = validateImageUrl(input.logo_url, 'Team logo URL');
@@ -753,6 +764,8 @@ export class SupabaseService implements AppService {
       lot_order: meta.nextOrder, pool_status: 'pending',
     });
     if (error) throw new Error(error.message);
+    this.invalidateStaticCaches(true, false);
+    this.notifySync();
   }
   async removePlayerFromAuction(auctionPlayerId: string) {
     await this.rpc('admin_remove_player_from_auction', { p_auction_player_id: auctionPlayerId });
@@ -825,6 +838,8 @@ export class SupabaseService implements AppService {
       const { error: poolError } = await this.client.from('auction_players').insert(poolRows);
       if (poolError) throw new Error(poolError.message);
     }
+    this.invalidateStaticCaches(true, false);
+    this.notifySync();
     return poolRows.length;
   }
   async applyRankBasePrices(): Promise<number> {
@@ -916,6 +931,8 @@ export class SupabaseService implements AppService {
       });
       if (insertError) throw new Error(insertError.message);
     }
+    this.invalidateStaticCaches(false, true);
+    this.notifySync();
   }
   async importLeaders(
     rows: ImportLeaderRow[],
@@ -979,10 +996,14 @@ export class SupabaseService implements AppService {
     if ((count || 0) > 0) throw new Error('This leader has bid history. Suspend the account instead.');
     const { error } = await this.client.from('leaders').delete().eq('id', leaderId);
     if (error) throw new Error(error.message);
+    this.invalidateStaticCaches(false, true);
+    this.notifySync();
   }
   async clearAllLeaders() {
     const { error } = await this.client.from('leaders').delete().not('id', 'is', null);
     if (error) throw new Error(error.message);
+    this.invalidateStaticCaches(false, true);
+    this.notifySync();
   }
   async adminAdjustBudget(teamId: string, delta: number, reason: string) { await this.rpc('admin_adjust_budget', { p_team_id: teamId, p_delta: delta, p_reason: reason }); }
   async adminReverseTransaction(transactionId: string, reason: string) { await this.rpc('admin_reverse_transaction', { p_transaction_id: transactionId, p_reason: reason }); }

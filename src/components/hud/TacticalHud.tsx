@@ -77,24 +77,43 @@ export function ValorantRoleBadge({ role, size = 'md' }: { role: PlayerRole; siz
   const isSm = size === 'sm';
   return (
     <span
-      className={cn(pageStyles.tradingRoleBadge, isSm && '!h-5 !w-5')}
+      className={cn(pageStyles.tradingRoleBadge, isSm && '!h-6 !w-6')}
       title={ROLE_LABELS[role]}
     >
-      <svg viewBox="0 0 24 24" className={isSm ? 'h-3 w-3' : 'h-4 w-4'} fill="currentColor" aria-hidden="true">
+      <svg viewBox="0 0 24 24" className={isSm ? 'h-3.5 w-3.5' : 'h-4 w-4'} fill="currentColor" aria-hidden="true">
         {role === 'duelist' && (
-          <path d="M12 2L19 14L14.5 14L12 10.2L9.5 14L5 14L12 2ZM12 13.5L15.2 21H8.8L12 13.5Z" />
+          <>
+            <path d="M12 2L19.5 14.2L15.4 14.2L12 8.4L8.6 14.2L4.5 14.2L12 2Z" />
+            <path d="M12 12.2L15.2 17.6L12 22L8.8 17.6L12 12.2Z" />
+          </>
         )}
         {role === 'controller' && (
-          <path d="M12 3a9 9 0 1 0 9 9 9 9 0 0 0-9-9Zm0 3.2a5.8 5.8 0 0 1 4.1 9.9L7.9 7.9A5.77 5.77 0 0 1 12 6.2ZM7.9 16.1a5.8 5.8 0 0 1 0-8.2l8.2 8.2a5.8 5.8 0 0 1-8.2 0Z" />
+          <>
+            <path d="M12 2.5C6.75 2.5 2.5 6.75 2.5 12c0 2.08.67 4.01 1.8 5.58l2.15-2.15A6.5 6.5 0 0 1 15.43 6.45l2.15-2.15A9.45 9.45 0 0 0 12 2.5Z" />
+            <path d="M19.7 6.42l-2.15 2.15a6.5 6.5 0 0 1-8.98 8.98l-2.15 2.15A9.45 9.45 0 0 0 12 21.5c5.25 0 9.5-4.25 9.5-9.5 0-2.08-.67-4.01-1.8-5.58Z" />
+            <circle cx="12" cy="12" r="2.2" />
+          </>
         )}
         {role === 'initiator' && (
-          <path d="M13.5 3L21 10.5L18.8 12.7L15 8.9V21H12V8.9L8.2 12.7L6 10.5L13.5 3ZM4 15.5L8.5 20L6.7 21.8L2.2 17.3L4 15.5Z" />
+          <>
+            <path d="M12 2L16.4 8.4H13.4V15.4L17 19L15 21L12 18L9 21L7 19L10.6 15.4V8.4H7.6L12 2Z" />
+            <path d="M3.6 9.6L6.8 12.8L5.1 14.5L1.9 11.3L3.6 9.6Z" />
+            <path d="M20.4 9.6L22.1 11.3L18.9 14.5L17.2 12.8L20.4 9.6Z" />
+          </>
         )}
         {role === 'sentinel' && (
-          <path d="M12 2.5L20 6V12.2C20 16.9 16.6 20.8 12 22C7.4 20.8 4 16.9 4 12.2V6L12 2.5ZM12 5.4L6.8 7.7V12.2C6.8 15.4 9 18.2 12 19.3C15 18.2 17.2 15.4 17.2 12.2V7.7L12 5.4Z" />
+          <>
+            <path
+              fillRule="evenodd"
+              clipRule="evenodd"
+              d="M12 2.2L20 5.4V11.8C20 16.7 16.5 20.5 12 22C7.5 20.5 4 16.7 4 11.8V5.4L12 2.2ZM12 4.8L6.5 7V11.7C6.5 15.2 8.9 18 12 19.3C15.1 18 17.5 15.2 17.5 11.7V7L12 4.8Z"
+            />
+            <path d="M11.1 7.4H12.9V16.6H11.1V7.4Z" />
+            <path d="M8.6 10.6H15.4V12.4H8.6V10.6Z" />
+          </>
         )}
         {role === 'flex' && (
-          <path d="M12 3L14.8 9.2L21 12L14.8 14.8L12 21L9.2 14.8L3 12L9.2 9.2L12 3Z" />
+          <path d="M12 2.5L14.6 9.4L21.5 12L14.6 14.6L12 21.5L9.4 14.6L2.5 12L9.4 9.4L12 2.5Z" />
         )}
       </svg>
     </span>
