@@ -16,7 +16,7 @@ import styles from '../components/live-auction/LiveAuctionHud.module.css';
 import { ROLE_LABELS, SCOUTING_SECONDS, type Auction, type AuctionPlayerView, type Lot, type Player, type Team } from '../types';
 import { isValidTrackerUrl } from '../lib/tracker';
 import {
-  bidConstraintError, cn, effectiveMaxSquad, formatMoney, formatTime, initials, nextMinBid,
+  bidConstraintError, cn, displayIgn, effectiveMaxSquad, formatMoney, formatTime, initials, nextMinBid,
   resolveImageUrl, squadPlayers, tierIncrement, timeAgo,
 } from '../lib/format';
 
@@ -365,8 +365,8 @@ function OrbReticleStage({
               />
             ) : (
               <>
-                <span className={styles.portraitInitials}>{initials(player.ign)}</span>
-                <span className={styles.portraitFallbackIgn}>{player.ign}</span>
+                <span className={styles.portraitInitials}>{initials(displayIgn(player.ign))}</span>
+                <span className={styles.portraitFallbackIgn}>{displayIgn(player.ign)}</span>
                 <span className={styles.portraitFallbackRole}>{ROLE_LABELS[player.role]}</span>
               </>
             )
@@ -653,13 +653,13 @@ function CompletedAuctionSummary({
                             <div key={entry.id} className={styles.completePlayerItem}>
                               <div className={styles.completePlayerMain}>
                                 <PlayerAvatar
-                                  name={entry.player.ign}
+                                  name={displayIgn(entry.player.ign)}
                                   photoUrl={entry.player.photo_url}
                                   size="xs"
                                   role={entry.player.role}
                                 />
                                 <div className="min-w-0">
-                                  <div className={styles.completePlayerIgn}>{entry.player.ign}</div>
+                                  <div className={styles.completePlayerIgn}>{displayIgn(entry.player.ign)}</div>
                                   <div className={styles.completePlayerMeta}>
                                     {ROLE_LABELS[entry.player.role]} · {entry.player.rank}
                                   </div>
@@ -689,13 +689,13 @@ function CompletedAuctionSummary({
                   <div className="flex min-w-0 items-center gap-3">
                     <span className={styles.completeRank}>#{idx + 1}</span>
                     <PlayerAvatar
-                      name={entry.player.ign}
+                      name={displayIgn(entry.player.ign)}
                       photoUrl={entry.player.photo_url}
                       size="xs"
                       role={entry.player.role}
                     />
                     <div className="min-w-0">
-                      <div className={styles.completePlayerIgn}>{entry.player.ign}</div>
+                      <div className={styles.completePlayerIgn}>{displayIgn(entry.player.ign)}</div>
                       <div className={styles.completePlayerMeta}>
                         {ROLE_LABELS[entry.player.role]} · {entry.player.rank}
                       </div>
@@ -993,7 +993,7 @@ export default function LiveAuctionPage() {
                 <div className={styles.lotProfile}>
                   <div className={styles.avatarBox}>
                     <PlayerAvatar
-                      name={livePool.player.ign}
+                      name={displayIgn(livePool.player.ign)}
                       photoUrl={livePool.player.photo_url}
                       size="md"
                       role={livePool.player.role}
@@ -1002,7 +1002,7 @@ export default function LiveAuctionPage() {
                   <div className={styles.metaList}>
                     <div className={styles.metaLine}>
                       <span className={styles.metaLabel}>IGN:</span>
-                      <span className={styles.metaValue}>{livePool.player.ign}</span>
+                      <span className={styles.metaValue}>{displayIgn(livePool.player.ign)}</span>
                     </div>
                     <div className={styles.metaLine}>
                       <span className={styles.metaLabel}>Rank:</span>
@@ -1486,9 +1486,9 @@ export default function LiveAuctionPage() {
                       <span className="w-5 text-center text-[10px] font-bold tabular-nums text-[#F28316]">
                         <TabularNumber value={idx + 1} />
                       </span>
-                      <PlayerAvatar name={entry.player.ign} photoUrl={entry.player.photo_url} size="xs" role={entry.player.role} />
+                      <PlayerAvatar name={displayIgn(entry.player.ign)} photoUrl={entry.player.photo_url} size="xs" role={entry.player.role} />
                       <div className="min-w-0">
-                        <div className="truncate text-xs font-bold text-[#D7D7D7]">{entry.player.ign}</div>
+                        <div className="truncate text-xs font-bold text-[#D7D7D7]">{displayIgn(entry.player.ign)}</div>
                         <div className="truncate text-[10px] text-[#B0A8A2]">{ROLE_LABELS[entry.player.role]} · {entry.player.college}</div>
                       </div>
                     </div>

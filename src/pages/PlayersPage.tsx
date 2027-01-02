@@ -8,7 +8,7 @@ import { BroadcastAvatar, HudPageShell } from '../components/hud/TacticalHud';
 import { BroadcastTrackerLink, PlayerDetailModal } from '../components/hud/PlayerDetailModal';
 import pageStyles from '../components/hud/HudPages.module.css';
 import { ROLE_LABELS, ROLE_ORDER, type AuctionPlayerView, type PlayerRole, type PoolStatus } from '../types';
-import { cn, formatMoney } from '../lib/format';
+import { cn, displayIgn, formatMoney } from '../lib/format';
 import { parseRank } from '../lib/ranks';
 import { isValidTrackerUrl } from '../lib/tracker';
 
@@ -232,12 +232,12 @@ export default function PlayersPage() {
 
                     <div className={pageStyles.heroRow}>
                       <BroadcastAvatar
-                        name={entry.player.ign}
+                        name={displayIgn(entry.player.ign)}
                         photoUrl={entry.player.photo_url}
                       />
                       <div className={pageStyles.heroIdentity}>
                         <div className={pageStyles.cardRealName}>{entry.player.full_name}</div>
-                        <div className={pageStyles.cardIgn}>{entry.player.ign}</div>
+                        <div className={pageStyles.cardIgn}>{displayIgn(entry.player.ign)}</div>
                         <div className={pageStyles.heroRoleLine}>
                           <span className={pageStyles.chip}>
                             {ROLE_LABELS[entry.player.role]}

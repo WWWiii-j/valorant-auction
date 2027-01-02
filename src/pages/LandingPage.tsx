@@ -11,7 +11,7 @@ import { TabularNumber } from '../components/TabularNumber';
 import { useCountdown } from '../components/Countdown';
 import { scrollToElement } from '../lib/smoothScroll';
 import { ROLE_LABELS, SCOUTING_SECONDS, type Lot, type Team } from '../types';
-import { cn, formatMoney, formatNumber } from '../lib/format';
+import { cn, displayIgn, formatMoney, formatNumber } from '../lib/format';
 import { canViewPublicAuction } from '../lib/access';
 
 const CONTOUR_PATHS = [
@@ -1553,9 +1553,9 @@ export default function LandingPage() {
                     className="flex items-center gap-3 rounded-2xl border border-[#D7D7D7]/10 bg-[#14110F]/65 p-3 transition-colors hover:border-[#F28316]/35 hover:bg-[#26211F]/65"
                   >
                     <span className="w-5 text-center font-pixel text-[11px] text-[#D7D7D7]/50">{String(idx + 1).padStart(2, '0')}</span>
-                    <PlayerAvatar name={entry.player.ign} photoUrl={entry.player.photo_url} size="sm" role={entry.player.role} />
+                    <PlayerAvatar name={displayIgn(entry.player.ign)} photoUrl={entry.player.photo_url} size="sm" role={entry.player.role} />
                     <div className="min-w-0 flex-1">
-                      <div className="truncate text-sm font-bold text-[#D7D7D7]">{entry.player.ign}</div>
+                      <div className="truncate text-sm font-bold text-[#D7D7D7]">{displayIgn(entry.player.ign)}</div>
                       <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[#D7D7D7]/50">
                         <TeamLogo team={team} size="xs" /> <span className="truncate">{team?.name || 'Free agent'}</span>
                       </div>

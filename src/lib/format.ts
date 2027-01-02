@@ -213,8 +213,15 @@ export function teamRequirementIssues(team: Team, auction: Auction, pool: Auctio
   return issues;
 }
 
+export function displayIgn(ign: string | null | undefined): string {
+  const raw = (ign || '').trim();
+  if (!raw) return '';
+  const hashIdx = raw.indexOf('#');
+  return hashIdx > 0 ? raw.slice(0, hashIdx).trim() : raw;
+}
+
 export function playerLabel(p: Pick<Player, 'ign' | 'full_name'>): string {
-  return p.ign || p.full_name;
+  return displayIgn(p.ign) || p.full_name;
 }
 
 export function cn(...parts: (string | false | null | undefined)[]): string {

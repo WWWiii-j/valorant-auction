@@ -5,7 +5,7 @@ import { TeamLogo } from '../Brand';
 import { BroadcastAvatar } from './TacticalHud';
 import pageStyles from './HudPages.module.css';
 import { ROLE_LABELS, type Auction, type AuctionPlayerView, type PoolStatus, type PublicLeader, type Team } from '../../types';
-import { cn, formatMoney } from '../../lib/format';
+import { cn, displayIgn, formatMoney } from '../../lib/format';
 import { parseRank } from '../../lib/ranks';
 import { isValidTrackerUrl, normalizeTrackerUrl } from '../../lib/tracker';
 import { lockSmoothScroll } from '../../lib/smoothScroll';
@@ -114,14 +114,14 @@ export function PlayerDetailModal({
     <BroadcastModal
       open={Boolean(entry)}
       onClose={onClose}
-      title={entry ? entry.player.ign : 'Player'}
+      title={entry ? displayIgn(entry.player.ign) : 'Player'}
       subtitle={entry ? entry.player.full_name : undefined}
     >
       {entry && (
         <div className="space-y-5">
           <div className="flex items-start gap-4">
             <BroadcastAvatar
-              name={entry.player.ign}
+              name={displayIgn(entry.player.ign)}
               photoUrl={photoUrl ?? entry.player.photo_url}
               large
             />
@@ -221,7 +221,7 @@ export function CaptainDetailModal({
   onClose: () => void;
 }) {
   const rank = leader?.rank ? parseRank(leader.rank) : null;
-  const heading = leader?.ign || leader?.display_name || 'Captain';
+  const heading = displayIgn(leader?.ign) || leader?.display_name || 'Captain';
   const subtitle = leader?.ign ? leader.display_name : (team ? `${team.name} · Team Captain` : 'Team Captain');
 
   return (
@@ -235,7 +235,7 @@ export function CaptainDetailModal({
         <div className="space-y-5">
           <div className="flex items-start gap-4">
             <BroadcastAvatar
-              name={leader.ign || leader.display_name}
+              name={displayIgn(leader.ign) || leader.display_name}
               photoUrl={leader.photo_url}
               large
             />

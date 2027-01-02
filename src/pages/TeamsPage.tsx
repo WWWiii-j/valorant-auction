@@ -9,7 +9,7 @@ import { BroadcastAvatar, HudCard, HudPageShell } from '../components/hud/Tactic
 import { BroadcastTrackerLink, CaptainDetailModal, PlayerDetailModal } from '../components/hud/PlayerDetailModal';
 import pageStyles from '../components/hud/HudPages.module.css';
 import { ROLE_LABELS, ROLE_ORDER, type Auction, type AuctionPlayerView, type PublicLeader, type Team } from '../types';
-import { cn, effectiveMaxSquad, effectiveMinSquad, formatMoney, roleCounts, squadPlayers, teamRequirementIssues } from '../lib/format';
+import { cn, displayIgn, effectiveMaxSquad, effectiveMinSquad, formatMoney, roleCounts, squadPlayers, teamRequirementIssues } from '../lib/format';
 import { parseRank } from '../lib/ranks';
 import { scrollToElement } from '../lib/smoothScroll';
 import { isValidTrackerUrl } from '../lib/tracker';
@@ -65,12 +65,12 @@ function PlayerCard({
 
           <div className={pageStyles.heroRow}>
             <BroadcastAvatar
-              name={entry.player.ign}
+              name={displayIgn(entry.player.ign)}
               photoUrl={photoUrl ?? entry.player.photo_url}
             />
             <div className={pageStyles.heroIdentity}>
               <div className={pageStyles.cardRealName}>{entry.player.full_name}</div>
-              <div className={pageStyles.cardIgn}>{entry.player.ign}</div>
+              <div className={pageStyles.cardIgn}>{displayIgn(entry.player.ign)}</div>
               <div className={pageStyles.heroRoleLine}>
                 <span className={pageStyles.chip}>
                   {ROLE_LABELS[entry.player.role]}
@@ -177,12 +177,12 @@ function CaptainCard({ leader, team, onSelect }: { leader: PublicLeader; team: T
 
           <div className={pageStyles.heroRow}>
             <BroadcastAvatar
-              name={leader.ign || leader.display_name}
+              name={displayIgn(leader.ign) || leader.display_name}
               photoUrl={leader.photo_url}
             />
             <div className={pageStyles.heroIdentity}>
               <div className={pageStyles.cardRealName}>{leader.display_name}</div>
-              <div className={pageStyles.cardIgn}>{leader.ign || leader.display_name}</div>
+              <div className={pageStyles.cardIgn}>{displayIgn(leader.ign) || leader.display_name}</div>
               <div className={pageStyles.heroRoleLine}>
                 <span className={pageStyles.chip}>
                   {leader.role

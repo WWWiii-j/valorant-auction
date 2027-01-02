@@ -9,7 +9,7 @@ import { LoadingBlock } from '../components/common';
 import { BroadcastAvatar, HudPageShell } from '../components/hud/TacticalHud';
 import pageStyles from '../components/hud/HudPages.module.css';
 import { ROLE_LABELS } from '../types';
-import { cn, formatMoney, formatTime, resolveImageUrl, squadPlayers, teamRequirementIssues } from '../lib/format';
+import { cn, displayIgn, formatMoney, formatTime, resolveImageUrl, squadPlayers, teamRequirementIssues } from '../lib/format';
 import { parseRank } from '../lib/ranks';
 
 type Tab = 'signings' | 'squads' | 'unsold' | 'lots';
@@ -127,7 +127,7 @@ export default function ResultsPage() {
           {
             label: 'Top signing',
             value: stats.highest ? formatMoney(stats.highest.sale_price, auction) : '—',
-            sub: stats.highest ? stats.highest.player.ign : 'No sales yet',
+            sub: stats.highest ? displayIgn(stats.highest.player.ign) : 'No sales yet',
             accent: false,
             sold: Boolean(stats.highest),
           },
@@ -206,16 +206,16 @@ export default function ResultsPage() {
                       </span>
                       <div className="h-11 w-10 shrink-0 overflow-hidden rounded-[2px] border border-[#38312D] bg-[#26211F]">
                         {resolveImageUrl(entry.player.photo_url) ? (
-                          <img src={resolveImageUrl(entry.player.photo_url)!} alt={entry.player.ign} className="h-full w-full object-cover object-top" loading="lazy" />
+                          <img src={resolveImageUrl(entry.player.photo_url)!} alt={displayIgn(entry.player.ign)} className="h-full w-full object-cover object-top" loading="lazy" />
                         ) : (
                           <div className="flex h-full w-full items-center justify-center text-xs font-extrabold text-[#D7D7D7]">
-                            {entry.player.ign.slice(0, 2).toUpperCase()}
+                            {displayIgn(entry.player.ign).slice(0, 2).toUpperCase()}
                           </div>
                         )}
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-sm font-extrabold uppercase tracking-[0.03em] text-[#D7D7D7]">
-                          {entry.player.ign}
+                          {displayIgn(entry.player.ign)}
                         </div>
                         <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-[#A69E98]">
                           <span className="truncate">{entry.player.full_name}</span>
@@ -288,7 +288,7 @@ export default function ResultsPage() {
                       >
                         <div className="flex min-w-0 items-center gap-2">
                           <span className="truncate font-extrabold text-[#D7D7D7]">
-                            {leader.ign || leader.display_name}
+                            {displayIgn(leader.ign) || leader.display_name}
                           </span>
                           <span className="hidden truncate text-[#A69E98] sm:inline">
                             {leader.role ? ROLE_LABELS[leader.role] : 'Captain'}
@@ -308,7 +308,7 @@ export default function ResultsPage() {
                           className="flex items-center justify-between gap-2 rounded-[2px] border border-[#38312D] bg-[#191513] px-3 py-2 text-xs"
                         >
                           <div className="min-w-0 truncate">
-                            <span className="font-bold text-[#D7D7D7]">{p.player.ign}</span>{' '}
+                            <span className="font-bold text-[#D7D7D7]">{displayIgn(p.player.ign)}</span>{' '}
                             <span className="text-[#A69E98]">· {ROLE_LABELS[p.player.role]}</span>
                           </div>
                           <span className="shrink-0 font-bold tabular-nums text-[#22c55e]">
@@ -381,10 +381,10 @@ export default function ResultsPage() {
                     <div className={pageStyles.cardBody}>
                       <span className={pageStyles.cardWatermark} aria-hidden="true">{lotNum}</span>
                       <div className={pageStyles.heroRow}>
-                        <BroadcastAvatar name={entry.player.ign} photoUrl={entry.player.photo_url} />
+                        <BroadcastAvatar name={displayIgn(entry.player.ign)} photoUrl={entry.player.photo_url} />
                         <div className={pageStyles.heroIdentity}>
                           <div className={pageStyles.cardRealName}>{entry.player.full_name}</div>
-                          <div className={pageStyles.cardIgn}>{entry.player.ign}</div>
+                          <div className={pageStyles.cardIgn}>{displayIgn(entry.player.ign)}</div>
                           <div className={pageStyles.heroRoleLine}>
                             <span className={pageStyles.chip}>{ROLE_LABELS[entry.player.role]}</span>
                           </div>
@@ -447,7 +447,7 @@ export default function ResultsPage() {
                         <span className={pageStyles.cardLot}>LOT {String(lot.lot_number).padStart(2, '0')}</span>
                         <div>
                           <div className="text-sm font-extrabold uppercase tracking-[0.03em] text-[#D7D7D7]">
-                            {player?.ign || 'Unknown player'}
+                            {displayIgn(player?.ign) || 'Unknown player'}
                           </div>
                           <div className="text-[11px] text-[#A69E98]">
                             {formatTime(lot.closed_at || lot.starts_at)} · {lot.bid_count} bid{lot.bid_count === 1 ? '' : 's'}
